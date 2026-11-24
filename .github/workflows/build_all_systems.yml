@@ -1,0 +1,286 @@
+name: Build y-mt-dna-analyzer for all systems
+
+on:
+  workflow_dispatch:
+    inputs:
+      official:
+        description: "Official version: a release vX.Y.Z (from app_version.py) that is never overwritten"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # כרגע נבנים רק Windows x64, Linux x64 ו-Mac (חוסך דקות). כדי להחזיר מערכת - מוחקים את ה-# בשורות שלה
+          - os: windows-latest
+            os_short_name: win
+            ext: .exe
+            sep: ";"
+            arch: x64
+#         - os: windows-latest
+#           os_short_name: win
+#           ext: .exe
+#           sep: ";"
+#           arch: x86
+          # Linux: נבנה על 22.04, כדי שירוץ גם על מערכות ישנות יותר (תוכנה שנבנתה על מערכת חדשה לא רצה על ישנה)
+          - os: ubuntu-22.04
+            os_short_name: linux
+            ext: ""
+            sep: ":"
+            arch: x64
+#         - os: ubuntu-22.04-arm
+#           os_short_name: linux
+#           ext: ""
+#           sep: ":"
+#           arch: arm64
+          # Mac (Apple Silicon): נבנית אפליקציה רגילה של Mac (.app), בזיפ
+          - os: macos-latest
+            os_short_name: mac
+            ext: ""
+            sep: ":"
+            arch: arm64
+          
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+    - uses: actions/checkout@v5
+    - name: Version and release
+      id: ver
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        V=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' app_version.py)
+        echo "version=$V" >> $GITHUB_OUTPUT
+        if [ "${{ inputs.official }}" = "true" ]; then
+          # גרסה רשמית: אסור לדרוס גרסה שכבר יצאה - צריך קודם להעלות את המספר ב-app_version.py
+          # (קבצים שהועלו בריצה הזו עצמה, על ידי מערכת אחרת בבנייה, מותרים; וגם קבצים של בנייה אחרת - מחשב / אנדרואיד)
+          STARTED=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          OLD=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" --jq '.assets[] | select(.name | test("_(win|linux|mac)_")) | select(.updated_at < "'"$STARTED"'") | .name' 2>/dev/null || true)
+          if [ -n "$OLD" ]; then
+            echo "Version v$V was already released ($OLD) - raise APP_VERSION in app_version.py first"; exit 1
+          fi
+          echo "tag=v$V" >> $GITHUB_OUTPUT
+        else
+          echo "tag=auto-build" >> $GITHUB_OUTPUT
+        fi
+    - name: Download the data files (trees, Msnps_hg38) from the release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash tools/get_release_data.sh
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+        # xיתקין פייתון שמתאים לארכיטקטורה הספציפית. בלי השורה הבאה זה יהיה 64
+        architecture: ${{ matrix.arch }} 
+        #cache: pip
+        #cache-dependency-path: .github/workflows/build_cu_for_all_systems.yml
+
+    - name: Install mtda common dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install platformdirs yclade networkx
+
+    - name: Install pillow and pyinstaller
+      run: |
+        pip install pyinstaller pillow
+    
+    - name: Install Windows-only dependencies
+      if: runner.os == 'Windows'
+      run: |
+        pip install pywin32
+
+    - name: Install Linux packaging tools
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y dpkg-dev fakeroot
+        pip install appimage-builder
+    
+
+
+    # ---- Mac: אפליקציה רגילה (.app) ----
+    - name: Build Mac app
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        APP_NAME="y-mt-dna-analyzer"
+        pyinstaller --windowed --name $APP_NAME \
+          --add-data required_files/mtda_mtree.json:. \
+          --add-data required_files/mtda_mtree_version.txt:. \
+          --add-data required_files/mtda_population_summary.csv:. \
+          --add-data required_files/yda_yfull_tree.json:. \
+          --add-data required_files/yda_yfull_tree_version.txt:. \
+          --add-data required_files/ab_groups_snp.csv:. \
+          --add-data required_files/Msnps_hg19.vcf.gz:. \
+          --add-data required_files/Msnps_hg38.vcf.gz:. \
+          --hidden-import mtda_gui --hidden-import yda_gui \
+          y-mt-dna-analyzer.py
+        mkdir -p release
+        # ditto שומר על המבנה וההרשאות של אפליקציית Mac בתוך הזיפ
+        ditto -c -k --keepParent dist/$APP_NAME.app release/${APP_NAME}_mac_arm64_app.zip
+
+    # ---- Build ONEDIR first ----
+    - name: Build onedir
+      if: runner.os != 'macOS'
+      shell: bash
+      run: |
+        
+        OS="${{ matrix.os }}"
+        VERSION="${{ matrix.os_short_name }}_${{ matrix.arch }}_onedir"
+        MAIN_FILE="y-mt-dna-analyzer.py"
+        APP_NAME="y-mt-dna-analyzer"
+
+        ##########################################################
+        # הכנת הקבצים הנוספים שצריך להוסיף לתיקיית ההתקנה
+        COMMON_DATA="\
+        --add-data required_files/mtda_mtree.json${{ matrix.sep }}. \
+        --add-data required_files/mtda_mtree_version.txt${{ matrix.sep }}. \
+        --add-data required_files/mtda_population_summary.csv${{ matrix.sep }}. \
+        --add-data required_files/yda_yfull_tree.json${{ matrix.sep }}. \
+        --add-data required_files/yda_yfull_tree_version.txt${{ matrix.sep }}. \
+        --add-data required_files/ab_groups_snp.csv${{ matrix.sep }}. \
+        --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
+        --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
+        --hidden-import mtda_gui --hidden-import yda_gui
+        "
+
+        # עכשיו פקודת ייצוא קובץ ההתקנה
+        pyinstaller --noconsole --name $APP_NAME $COMMON_DATA $MAIN_FILE
+
+        ##########################################################################
+        
+        # יוצרים עותק של תיקיית הגרסה
+        cp -r dist/$APP_NAME ${APP_NAME}_${VERSION}
+        
+        # יוצרים תיקיית ריליס אם איננה קיימת
+        mkdir -p release
+        
+        # דוחסים את כל התיקייה כיחידה אחת (לא רק את התוכן שלה)
+        python -m zipfile -c release/${APP_NAME}_${VERSION}.zip ${APP_NAME}_${VERSION}
+        
+        # מוחקים את תיקיית הגרסה
+        rm -rf ${APP_NAME}_${VERSION}
+
+        # הכנת הקובץ של y-mt-dna-analyzer_dir עבור onefile
+        # מתקין עושים רק לגרסת ווינדוס האחרונה
+        if [ "$OS" = "windows-latest" ]; then
+          cp dist/$APP_NAME/$APP_NAME.exe required_files/${APP_NAME}_dir.exe
+        else
+          cp dist/${APP_NAME}/${APP_NAME} required_files/${APP_NAME}_dir
+        fi
+
+       
+
+    # ---- Build Windows Installer (Inno Setup) ----
+    - name: Create setup.iss
+      if: matrix.os == 'windows-latest'
+      shell: bash
+      run: |
+        APP_NAME="y-mt-dna-analyzer"
+        ARCH="${{ matrix.arch }}"   # הגדרת שם הארכיטקטורה
+        
+        echo "#define AppName \"$APP_NAME\"" > setup.iss
+        echo '' >> setup.iss
+        echo '[Setup]' >> setup.iss
+        echo 'AppName={#AppName}' >> setup.iss
+        echo "AppVersion=${{ steps.ver.outputs.version }}" >> setup.iss
+        echo 'DefaultDirName={commonpf}\{#AppName}' >> setup.iss
+        echo "OutputBaseFilename=${APP_NAME}_win_${ARCH}_installer" >> setup.iss
+        echo 'OutputDir=installer' >> setup.iss
+        echo 'Compression=lzma' >> setup.iss
+        echo 'SolidCompression=yes' >> setup.iss
+        echo 'CreateAppDir=yes' >> setup.iss
+        echo 'DisableProgramGroupPage=no' >> setup.iss
+        echo 'DefaultGroupName={#AppName}' >> setup.iss
+        echo '; SetupIconFile=required_files\mtda_icon.ico' >> setup.iss
+        echo '' >> setup.iss
+        echo '[Languages]' >> setup.iss
+        echo 'Name: "hebrew"; MessagesFile: "compiler:Languages\Hebrew.isl"' >> setup.iss
+        echo 'Name: "english"; MessagesFile: "compiler:Default.isl"' >> setup.iss
+        echo '' >> setup.iss
+        echo '[Files]' >> setup.iss
+        echo 'Source: "dist\'"$APP_NAME"'\'"$APP_NAME"'.exe"; DestDir: "{app}"; Flags: ignoreversion' >> setup.iss
+        echo 'Source: "dist\'"$APP_NAME"'\_internal\*"; DestDir: "{app}\_internal"; Flags: recursesubdirs ignoreversion' >> setup.iss
+        echo '' >> setup.iss
+        echo '[Icons]' >> setup.iss
+        echo 'Name: "{commondesktop}\{#AppName}"; Filename: "{app}\'"$APP_NAME"'.exe"' >> setup.iss
+        echo 'Name: "{group}\{#AppName}"; Filename: "{app}\'"$APP_NAME"'.exe"' >> setup.iss
+        echo '' >> setup.iss
+        echo '[Run]' >> setup.iss
+        echo 'Filename: "{app}\'"$APP_NAME"'.exe"; Description: "Run {#AppName}"; Flags: nowait postinstall skipifsilent' >> setup.iss
+
+    - name: Install Inno Setup
+      if: matrix.os == 'windows-latest'
+      run: choco install innosetup -y
+
+    - name: Build Installer
+      if: matrix.os == 'windows-latest'
+      run: iscc setup.iss
+
+    - name: Add Installer to Release folder
+      if: matrix.os == 'windows-latest'
+      shell: bash
+      run: |
+        ARCH="${{ matrix.arch }}"   # הגדרת שם הארכיטקטורה
+        mkdir -p release
+        cp installer/*.exe release/ # מחפש קובץ שמסתיים ב EXE ומוסיף אותו
+
+    
+    # מוחקים את תיקיות הבנייה כדי שיהיו מוכנות ריקות לבנייה הבאה של תוכנה בקובץ אחד
+    - name: Clean build directories
+      if: runner.os != 'macOS'
+      shell: bash
+      run: rm -rf build dist
+
+    # ---- Build ONEFILE ----
+    - name: Build onefile
+      if: runner.os != 'macOS'
+      shell: bash
+      run: |
+      
+        OS="${{ matrix.os }}"
+        VERSION="${{ matrix.os_short_name }}_${{ matrix.arch }}_onefile"
+        MAIN_FILE="y-mt-dna-analyzer.py"
+        APP_NAME="y-mt-dna-analyzer"
+
+        ##########################################################
+        # הכנת הקבצים הנוספים שצריך להוסיף לתיקיית ההתקנה
+        COMMON_DATA="\
+        --add-data required_files/mtda_mtree.json${{ matrix.sep }}. \
+        --add-data required_files/mtda_mtree_version.txt${{ matrix.sep }}. \
+        --add-data required_files/mtda_population_summary.csv${{ matrix.sep }}. \
+        --add-data required_files/yda_yfull_tree.json${{ matrix.sep }}. \
+        --add-data required_files/yda_yfull_tree_version.txt${{ matrix.sep }}. \
+        --add-data required_files/ab_groups_snp.csv${{ matrix.sep }}. \
+        --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
+        --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
+        --hidden-import mtda_gui --hidden-import yda_gui
+        "
+
+        # עכשיו פקודת ייצוא קובץ ההתקנה
+        pyinstaller --noconsole --name $APP_NAME --onefile $COMMON_DATA $MAIN_FILE
+
+        ##########################################################################
+      
+        mkdir -p release
+        cp dist/${APP_NAME}${{ matrix.ext }} release/${APP_NAME}_${VERSION}${{ matrix.ext }}
+
+    
+    - name: Upload all builds to release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ steps.ver.outputs.tag }}
+        files: release/*
+        overwrite_files: true                      # מחליף קבצים קיימים עם אותו שם
+
+    

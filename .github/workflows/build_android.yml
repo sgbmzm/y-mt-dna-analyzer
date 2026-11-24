@@ -1,0 +1,72 @@
+# בניית אפליקציית אנדרואיד (APK). הקוד המשותף והקבצים הדרושים נלקחים מהתיקייה הראשית
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      official:
+        description: "Official version: a release vX.Y.Z (from app_version.py) that is never overwritten"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v5
+    - name: Version and release
+      id: ver
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        V=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' app_version.py)
+        echo "version=$V" >> $GITHUB_OUTPUT
+        if [ "${{ inputs.official }}" = "true" ]; then
+          # גרסה רשמית: אסור לדרוס גרסה שכבר יצאה - צריך קודם להעלות את המספר ב-app_version.py
+          # (קבצים שהועלו בריצה הזו עצמה, על ידי מערכת אחרת בבנייה, מותרים; וגם קבצים של בנייה אחרת - מחשב / אנדרואיד)
+          STARTED=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          OLD=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" --jq '.assets[] | select(.name | test("^y-mt-dna-analyzer_android")) | select(.updated_at < "'"$STARTED"'") | .name' 2>/dev/null || true)
+          if [ -n "$OLD" ]; then
+            echo "Version v$V was already released ($OLD) - raise APP_VERSION in app_version.py first"; exit 1
+          fi
+          echo "tag=v$V" >> $GITHUB_OUTPUT
+        else
+          echo "tag=auto-build" >> $GITHUB_OUTPUT
+        fi
+    - name: Download the data files (trees, Msnps_hg38) from the release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash tools/get_release_data.sh
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: "8.11.1"
+    - name: Build
+      working-directory: android
+      run: gradle --no-daemon assembleRelease
+    - name: Collect
+      run: |
+        mkdir -p release
+        cp android/app/build/outputs/apk/release/*.apk release/y-mt-dna-analyzer_android.apk
+        ls -la release
+    - name: Upload to release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ steps.ver.outputs.tag }}
+        target_commitish: ${{ github.sha }}
+        files: release/*
+        overwrite_files: true

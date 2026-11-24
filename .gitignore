@@ -1,0 +1,16 @@
+*.html
+*.pyc
+*.spec
+__pycache__/
+build/
+dist/
+population_checkpoint.json
+android/app/build/
+android/.gradle/
+android/local.properties
+# הקבצים הגדולים נשמרים ב-Release בשם required_large_files ולא בקוד
+required_files/yda_yfull_tree.json
+required_files/yda_yfull_tree_version.txt
+required_files/mtda_mtree.json
+required_files/mtda_mtree_version.txt
+required_files/Msnps_hg38.vcf.gz

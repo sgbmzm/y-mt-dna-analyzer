@@ -1,0 +1,682 @@
+package com.sgbmzm.ymtdna
+
+// y-mt-dna-analyzer לאנדרואיד: אפליקציה אחת לשני הקווים - כרומוזום Y (הקו האבהי) ו-mtDNA (הקו האימהי).
+// הממשק ב-Kotlin, וכל החישוב בפייתון (Chaquopy): yda_android.py -> yda_core.py, mtda_android.py -> mtda_core.py
+// "פתח קובץ DNA" שולח קובץ אחד לשני החלקים. קבצי mtDNA בלבד (AB1, FASTA) הולכים רק ל-mtDNA.
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.OpenableColumns
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import kotlin.concurrent.thread
+
+class MainActivity : Activity() {
+
+    private val REQ_OPEN_BOTH = 1
+    private val REQ_OPEN_Y = 2
+    private val REQ_OPEN_MT = 3
+    private val REQ_DB = 4
+    private val MT_ONLY = listOf(".ab1", ".abi", ".fasta", ".fa", ".fas", ".seq")
+
+    private val prefs by lazy { getSharedPreferences("ymtda", Context.MODE_PRIVATE) }
+    private var lang = "en"
+    private val he get() = lang == "he"
+    private fun t(en: String, heb: String) = if (he) heb else en
+    private val main = Handler(Looper.getMainLooper())
+    private val green = Color.rgb(0, 110, 0)
+
+    private lateinit var statusView: TextView
+    private lateinit var yPanel: LinearLayout
+    private lateinit var mtPanel: LinearLayout
+    private lateinit var lineButtons: List<Button>
+    private var line = 0  // 0 = Y-DNA, 1 = mtDNA
+    private var busy = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lang = intent.getStringExtra("test_lang")
+            ?: prefs.getString("lang", "en")!!  // ברירת המחדל: אנגלית (גם בטלפון בעברית)
+        if (!Python.isStarted()) Python.start(AndroidPlatform(this))
+        buildUi()
+        if (intent.getStringExtra("test_lang") == null) acceptTerms()
+        status(t("Preparing the data files ...", "מכין את קבצי הנתונים ..."), Color.BLUE)
+        thread {
+            copyRequiredFiles()
+            main.post {
+                status(t("Ready. Open a DNA file.", "מוכן. פתח קובץ DNA."), Color.rgb(0, 120, 0))
+                // לבדיקה אוטומטית (adb)
+                val testMt = intent.getStringExtra("test_line") == "mt"
+                intent.getStringExtra("test_path")?.let { openPaths(listOf(it)) { if (testMt) showLine(1) } }
+                intent.getStringExtra("test_snps")?.let { showLine(0); y.analyzeSnps(it) }
+                intent.getStringExtra("test_mutations")?.let {
+                    showLine(1); mt.analyze(emptyList(), it, intent.getStringExtra("test_coverage") ?: "listed")
+                }
+                if (testMt) showLine(1)
+            }
+        }
+    }
+
+    // ---------- תנאי השימוש: חובה להסכים בכניסה (פעם אחת לכל גרסה). מי שלא מסכים - האפליקציה נסגרת ----------
+    private fun acceptTerms() {
+        val ver = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        if (prefs.getString("terms_accepted", "") == ver) return
+        AlertDialog.Builder(this)
+            .setTitle("Terms of use / תנאי שימוש")
+            .setMessage(
+                "The results of this app are estimates only, and may be wrong. They do not prove Jewish (or any other) " +
+                "ancestry, and must not be used alone for any decision. Use them with care, and only if you understand " +
+                "what they mean. All use is at your own responsibility; the authors are not responsible for any result or its use.\n\n" +
+                "תוצאות האפליקציה הן הערכה בלבד, והן עלולות להיות שגויות. הן אינן מוכיחות מוצא יהודי (או כל מוצא אחר), " +
+                "ואין להסתמך עליהן לבדן בשום החלטה. יש להשתמש בהן בזהירות, ורק מי שמבין את משמעותן. " +
+                "כל שימוש הוא על אחריות המשתמש בלבד; לכותבי האפליקציה אין אחריות על שום תוצאה או על השימוש בה.")
+            .setCancelable(false)
+            .setPositiveButton("I agree / מסכים") { _, _ -> prefs.edit().putString("terms_accepted", ver).apply() }
+            .setNegativeButton("Exit / יציאה") { _, _ -> finish() }
+            .show()
+    }
+
+    // ---------- קבצי הנתונים: מועתקים מתוך ה-APK לתיקיית האפליקציה (פעם אחת לכל גרסה) ----------
+    private fun filesDirPath(): String = File(filesDir, "required_files").absolutePath
+
+    private fun copyRequiredFiles() {
+        val dir = File(filesDir, "required_files")
+        dir.mkdirs()
+        val stamp = File(dir, ".app_version")
+        val ver = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
+        if (stamp.exists() && stamp.readText() == ver) return
+        for (name in assets.list("required_files") ?: arrayOf()) {
+            // קבצי gz. נארזים עם סיומת dat. (אחרת כלי האריזה פותח אותם) - מחזירים את השם המקורי
+            assets.open("required_files/$name").use { inp -> File(dir, name.removeSuffix(".dat")).outputStream().use { inp.copyTo(it) } }
+        }
+        stamp.writeText(ver)
+    }
+
+    // ---------- כלים משותפים ----------
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun button(text: String, onClick: () -> Unit) = Button(this).apply {
+        this.text = text
+        isAllCaps = false
+        textSize = 13f
+        setOnClickListener { onClick() }
+    }
+
+    private fun status(text: String, color: Int = Color.DKGRAY) {
+        statusView.text = text
+        statusView.setTextColor(color)
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    /** הרצת פייתון ברקע. progress: פונקציה שמחזירה טקסט התקדמות (או null) */
+    private fun runPython(waitText: String, call: () -> String, progress: (() -> String)? = null, done: (JSONObject) -> Unit) {
+        if (busy) {
+            toast(t("Still working ...", "עדיין עובד ..."))
+            return
+        }
+        busy = true
+        status(waitText, Color.BLUE)
+        if (progress != null) {
+            val poll = object : Runnable {
+                override fun run() {
+                    if (!busy) return
+                    thread {
+                        val p = try { progress() } catch (e: Throwable) { "" }
+                        main.post { if (busy && p.isNotEmpty()) status("$waitText\n$p", Color.BLUE) }
+                    }
+                    main.postDelayed(this, 1000)
+                }
+            }
+            main.postDelayed(poll, 1000)
+        }
+        thread {
+            val json = try { call() } catch (e: Throwable) { JSONObject().put("ok", false).put("error", e.toString()).toString() }
+            main.post {
+                busy = false
+                done(JSONObject(json))
+            }
+        }
+    }
+
+    // ---------- המסך ----------
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(4))
+            layoutDirection = if (he) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        top.addView(button(t("Open DNA file\n(Y + mtDNA)", "פתח קובץ DNA\n(Y + mtDNA)")) { pick(REQ_OPEN_BOTH) }.apply {
+            setTypeface(null, Typeface.BOLD)
+        })
+        top.addView(button(t("More ...", "עוד ...")) { moreMenu() })
+        top.addView(button(t("עברית", "English")) { switchLanguage() })
+        top.addView(button(t("Info", "מידע")) { showInfo() }.apply {
+            // לחיצה ארוכה: טעינת קובץ מאגר מקומי (לא מוזכר בממשק)
+            setOnLongClickListener { pick(REQ_DB); true }
+        })
+        root.addView(HorizontalScrollView(this).apply { addView(top) })
+
+        val lines = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        lineButtons = listOf(t("Y-DNA (paternal)", "Y-DNA (אבהי)"), t("mtDNA (maternal)", "mtDNA (אימהי)")).mapIndexed { i, n ->
+            button(n) { showLine(i) }.also { lines.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
+        }
+        root.addView(lines)
+        statusView = TextView(this).apply { textSize = 13f }
+        root.addView(statusView)
+
+        yPanel = y.build()
+        mtPanel = mt.build()
+        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        root.addView(yPanel, params)
+        root.addView(mtPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+        showLine(line)
+    }
+
+    private fun showLine(i: Int) {
+        line = i
+        yPanel.visibility = if (i == 0) View.VISIBLE else View.GONE
+        mtPanel.visibility = if (i == 1) View.VISIBLE else View.GONE
+        lineButtons.forEachIndexed { k, b ->
+            b.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL)
+            b.setTextColor(if (k == i) green else Color.DKGRAY)
+        }
+    }
+
+    private fun moreMenu() {
+        val items = arrayOf(
+            t("Open a file for Y-DNA only", "פתח קובץ ל-Y בלבד"),
+            t("Open a file for mtDNA only", "פתח קובץ ל-mtDNA בלבד"),
+            t("Y-DNA: type SNPs", "Y-DNA: הקלד ווריאנטים"),
+            t("Y-DNA: search SNP", "Y-DNA: חפש ווריאנט"),
+            t("Y-DNA: next result", "Y-DNA: התוצאה הבאה"),
+            t("mtDNA: type mutations", "mtDNA: הקלד מוטציות"))
+        AlertDialog.Builder(this).setItems(items) { _, k ->
+            when (k) {
+                0 -> pick(REQ_OPEN_Y)
+                1 -> pick(REQ_OPEN_MT)
+                2 -> { showLine(0); y.typeSnps() }
+                3 -> { showLine(0); y.searchDialog() }
+                4 -> { showLine(0); y.nextResult() }
+                5 -> { showLine(1); mt.manualInput() }
+            }
+        }.show()
+    }
+
+    // ---------- פתיחת קבצים ----------
+    private fun pick(req: Int) {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            if (req != REQ_DB && req != REQ_OPEN_Y) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        startActivityForResult(i, req)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == REQ_DB) {
+            val u = data.data ?: return
+            thread {
+                val f = File(File(filesDir, "required_files"), "private_db.html")
+                contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                main.post { toast("OK") }
+            }
+            return
+        }
+        val uris = mutableListOf<Uri>()
+        data.clipData?.let { c -> for (k in 0 until c.itemCount) uris.add(c.getItemAt(k).uri) }
+        if (uris.isEmpty()) data.data?.let { uris.add(it) }
+        if (uris.isEmpty()) return
+        status(t("Copying the file ...", "מעתיק את הקובץ ..."), Color.BLUE)
+        thread {
+            val dir = File(cacheDir, "input")
+            dir.deleteRecursively(); dir.mkdirs()
+            try {
+                val paths = uris.map { u ->
+                    val f = File(dir, displayName(u))
+                    contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                    f.absolutePath
+                }
+                main.post {
+                    when (requestCode) {
+                        REQ_OPEN_Y -> { showLine(0); y.analyzeFile(paths[0], "", "") }
+                        REQ_OPEN_MT -> { showLine(1); mt.open(paths) }
+                        else -> openPaths(paths)
+                    }
+                }
+            } catch (e: Throwable) {
+                main.post { status(t("Could not read the file: ", "לא הצלחתי לקרוא את הקובץ: ") + e, Color.RED) }
+            }
+        }
+    }
+
+    private fun displayName(u: Uri): String {
+        var name = "input"
+        contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) name = c.getString(0) ?: name
+        }
+        return name.replace("/", "_")
+    }
+
+    private fun isMtOnly(p: String) = MT_ONLY.any { p.lowercase().endsWith(it) }
+
+    /** הכפתור הראשי: קובץ אחד לשני החלקים. קבצי mtDNA בלבד - רק ל-mtDNA (ותוצאת Y קודמת נמחקת) */
+    /** then: אחרי ששני החלקים הסתיימו (בבדיקה האוטומטית - לעבור לשורה שצריך לצלם) */
+    private fun openPaths(paths: List<String>, then: (() -> Unit)? = null) {
+        val mtOnly = paths.all { isMtOnly(it) }
+        if (paths.size > 1 && !mtOnly) {
+            AlertDialog.Builder(this)
+                .setMessage(t("Choose one DNA file (or several AB1 files of the same Sanger test).\n\nSeparate files for each line: 'More ...'.",
+                              "בחר קובץ DNA אחד (או כמה קבצי AB1 של אותה בדיקת סנגר).\n\nקבצים נפרדים לכל קו: 'עוד ...'."))
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        if (mtOnly) {
+            y.clear(t("This kind of file has no Y-DNA.", "בקובץ מהסוג הזה אין Y-DNA."))
+            showLine(1)
+            mt.open(paths, then)
+            return
+        }
+        // קודם mtDNA (מהיר), ואחר כך Y
+        showLine(1)
+        mt.open(paths) { showLine(0); y.analyzeFile(paths[0], "", "", then) }
+    }
+
+    // ---------- שפה, מידע ----------
+    private fun switchLanguage() {
+        if (busy) return
+        lang = if (he) "en" else "he"
+        prefs.edit().putString("lang", lang).apply()
+        buildUi()
+        status(t("Ready.", "מוכן."), Color.rgb(0, 120, 0))
+        // התוצאות מחושבות שוב בשפה החדשה: קודם Y, ואחריו mtDNA (לא שני חישובים בבת אחת)
+        y.relabel { mt.relabel() }
+    }
+
+    private fun showInfo() {
+        thread {
+            val text = try {
+                Python.getInstance().getModule("yda_android").callAttr("info", lang).toString() + "\n\n" +
+                    Python.getInstance().getModule("mtda_android").callAttr("info", lang).toString()
+            } catch (e: Throwable) { e.toString() }
+            main.post {
+                AlertDialog.Builder(this).setTitle(t("Information", "מידע")).setMessage(text).setPositiveButton("OK", null).show()
+            }
+        }
+    }
+
+    private fun openUrl(url: String) {
+        if (url.isEmpty()) toast(t("No result yet", "אין עדיין תוצאה"))
+        else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    // =====================================================================================
+    // חלק Y-DNA
+    // =====================================================================================
+    private val y = YPart()
+
+    inner class YPart {
+        private val py get() = Python.getInstance().getModule("yda_android")
+        private lateinit var cladeView: TextView
+        private lateinit var headlineView: TextView
+        private lateinit var infoView: TextView
+        private lateinit var bodyView: TextView
+        private lateinit var bodyScroll: ScrollView
+        private var last: JSONObject? = null
+
+        fun build(): LinearLayout {
+            val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            val links = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            links.addView(button("YFull") { openUrl(last?.optString("yfull").orEmpty()) })
+            links.addView(button("FTDNA") { openUrl(last?.optString("ftdna").orEmpty()) })
+            links.addView(button("jewishdna") { openUrl(last?.optString("ab").orEmpty().ifEmpty { "https://jewishdna.net/index.html" }) })
+            panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(links) })
+            cladeView = TextView(this@MainActivity).apply {
+                textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green); textDirection = View.TEXT_DIRECTION_LTR
+            }
+            headlineView = TextView(this@MainActivity).apply { textSize = 17f; setTypeface(null, Typeface.BOLD) }
+            infoView = TextView(this@MainActivity).apply { textSize = 13f }
+            panel.addView(cladeView); panel.addView(headlineView); panel.addView(infoView)
+            bodyView = TextView(this@MainActivity).apply {
+                textSize = 13f; typeface = Typeface.MONOSPACE; setTextIsSelectable(true)
+                setPadding(dp(4), dp(8), dp(4), dp(40)); textDirection = View.TEXT_DIRECTION_LTR
+            }
+            bodyScroll = ScrollView(this@MainActivity).apply { addView(bodyView) }
+            panel.addView(bodyScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            last?.let { show(it) }
+            return panel
+        }
+
+        private fun run(wait: String, call: () -> String, done: (JSONObject) -> Unit) =
+            runPython(wait, call, { py.callAttr("progress").toString() }, done)
+
+        fun clear(note: String = "") {
+            last = null
+            cladeView.text = ""; headlineView.text = ""; bodyView.text = ""
+            infoView.text = note; infoView.setTextColor(Color.RED)
+            try { py.callAttr("clear_file") } catch (e: Throwable) {}
+        }
+
+        fun analyzeFile(path: String, ref: String, sample: String, then: (() -> Unit)? = null) {
+            clear()
+            run(t("Y-DNA: analyzing ... (a BAM file, or the first time with each reference, can take a few minutes)",
+                  "Y-DNA: מנתח ... (קובץ BAM, או הפעם הראשונה עם כל רפרנס, יכולים לקחת כמה דקות)"),
+                { py.callAttr("analyze_file", filesDirPath(), lang, path, ref, sample).toString() }) { r ->
+                when {
+                    !r.optBoolean("ok") -> error(r)
+                    r.optBoolean("need_ref") -> askRef { analyzeFile(path, it, sample, then) }
+                    r.has("need_sample") -> {
+                        val names = r.getJSONArray("need_sample")
+                        val list = Array(names.length()) { names.getString(it) }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(t("Several samples in the file - choose one", "יש בקובץ כמה דגימות - בחר אחת"))
+                            .setItems(list) { _, k -> analyzeFile(path, ref, list[k], then) }.show()
+                    }
+                    else -> { show(r); then?.invoke() }
+                }
+            }
+        }
+
+        private fun askRef(then: (String) -> Unit) {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(t("Reference", "רפרנס"))
+                .setMessage(t("The reference was not detected automatically. Which reference?", "הרפרנס לא זוהה אוטומטית. איזה רפרנס?"))
+                .setPositiveButton("hg38") { _, _ -> then("hg38") }
+                .setNegativeButton("hg19") { _, _ -> then("hg19") }
+                .setNeutralButton(t("Cancel", "ביטול"), null).show()
+        }
+
+        fun typeSnps() {
+            val edit = EditText(this@MainActivity).apply {
+                minLines = 3; gravity = Gravity.TOP; textDirection = View.TEXT_DIRECTION_LTR; hint = "M172+, L24+"
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(t("Positive SNPs", "ווריאנטים חיוביים"))
+                .setMessage(t("Positive SNPs, separated by commas or spaces. A minus (-) marks a negative SNP.",
+                              "ווריאנטים חיוביים, מופרדים בפסיקים או ברווחים. מינוס (-) מסמן ווריאנט שלילי."))
+                .setView(edit)
+                .setPositiveButton(t("Find branch", "מצא ענף")) { _, _ -> analyzeSnps(edit.text.toString()) }
+                .setNegativeButton(t("Cancel", "ביטול"), null).show()
+        }
+
+        fun analyzeSnps(snps: String) {
+            clear()
+            run(t("Y-DNA: finding the branch ...", "Y-DNA: מחפש את הענף ..."),
+                { py.callAttr("analyze_snps", filesDirPath(), lang, snps).toString() }) { r ->
+                if (!r.optBoolean("ok")) error(r) else show(r)
+            }
+        }
+
+        fun searchDialog() {
+            val edit = EditText(this@MainActivity).apply { textDirection = View.TEXT_DIRECTION_LTR; hint = "M172 / 2887824"; isSingleLine = true }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(t("Search SNP", "חיפוש ווריאנט"))
+                .setMessage(t("SNP name or genomic position. Note: each reference has different positions.",
+                              "שם ווריאנט או מיקום גנומי. שים לב: לכל רפרנס יש מיקומים שונים."))
+                .setView(edit)
+                .setPositiveButton(t("Search", "חפש")) { _, _ -> search(edit.text.toString(), "") }
+                .setNegativeButton(t("Cancel", "ביטול"), null).show()
+        }
+
+        private fun search(query: String, ref: String) {
+            run(t("Searching ...", "מחפש ..."), { py.callAttr("search", filesDirPath(), lang, query, ref).toString() }) { r ->
+                when {
+                    !r.optBoolean("ok") -> error(r)
+                    r.optBoolean("need_ref") -> askRef { search(query, it) }
+                    else -> {
+                        r.optJSONObject("clade_result")?.let { show(it) }
+                        status(t("Search done.", "החיפוש הסתיים."), Color.rgb(0, 120, 0))
+                        val color = when (r.optString("user_positive")) { "Yes" -> green; "No" -> Color.RED; else -> Color.DKGRAY }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(query.trim().uppercase())
+                            .setView(TextView(this@MainActivity).apply {
+                                text = r.optString("text"); setTextIsSelectable(true); setTextColor(color)
+                                setPadding(dp(20), dp(12), dp(20), dp(4)); textDirection = View.TEXT_DIRECTION_LOCALE
+                            })
+                            .setPositiveButton("OK", null).show()
+                    }
+                }
+            }
+        }
+
+        fun nextResult() {
+            if (last == null || last!!.optInt("count") < 2) {
+                toast(t("No other result", "אין תוצאה נוספת"))
+                return
+            }
+            run(t("Next result ...", "התוצאה הבאה ..."), { py.callAttr("next_result", lang).toString() }) { r ->
+                if (!r.optBoolean("ok")) error(r) else show(r)
+            }
+        }
+
+        fun relabel(then: () -> Unit) {
+            if (last == null) { then(); return }
+            run(t("Ready.", "מוכן."), { py.callAttr("current_result", lang).toString() }) { r ->
+                if (r.optBoolean("ok")) show(r)
+                then()
+            }
+        }
+
+        private fun show(r: JSONObject) {
+            last = r
+            cladeView.text = r.optString("clade")
+            headlineView.text = r.optString("headline")
+            headlineView.setTextColor(when (r.optString("category")) {
+                "in" -> green
+                "maybe" -> Color.rgb(230, 120, 0)
+                "old" -> Color.rgb(192, 88, 0)
+                else -> Color.rgb(31, 79, 160)
+            })
+            val count = r.optInt("count")
+            infoView.text = if (count > 0) t("Result ${r.optInt("index")} of $count", "תוצאה ${r.optInt("index")} מתוך $count") +
+                (if (r.optBoolean("has_tie")) t("  -  another result has the same score!", "  -  לתוצאה נוספת יש אותו ציון!") else "")
+                else ""
+            infoView.setTextColor(if (r.optBoolean("has_tie")) Color.RED else Color.DKGRAY)
+            status(t("Y-DNA: done.", "Y-DNA: הסתיים."), Color.rgb(0, 120, 0))
+            val file = r.optString("file")
+            bodyView.text = r.optString("text") + if (file.isNotEmpty()) "\n\n$file" else ""
+            bodyScroll.scrollTo(0, 0)
+        }
+
+        private fun error(r: JSONObject) {
+            status(t("Y-DNA: error", "Y-DNA: שגיאה"), Color.RED)
+            bodyView.text = r.optString("error")
+        }
+    }
+
+    // =====================================================================================
+    // חלק mtDNA
+    // =====================================================================================
+    private val mt = MtPart()
+
+    inner class MtPart {
+        private val py get() = Python.getInstance().getModule("mtda_android")
+        private lateinit var resultView: TextView
+        private lateinit var maybeView: TextView
+        private lateinit var infoView: TextView
+        private lateinit var bodyView: TextView
+        private lateinit var bodyScroll: ScrollView
+        private val tabButtons = mutableListOf<Button>()
+        private var last: JSONObject? = null
+        private var lastInput: Triple<List<String>, String, String>? = null
+        private var tab = 0
+
+        fun build(): LinearLayout {
+            val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            val links = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            links.addView(button("YFull") { openUrl(last?.optString("yfull").orEmpty()) })
+            links.addView(button("FTDNA") { openUrl(last?.optString("ftdna").orEmpty()) })
+            links.addView(button("jewishdna") { openUrl("https://jewishdna.net/Mtdna.html") })
+            panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(links) })
+            resultView = TextView(this@MainActivity).apply { textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green) }
+            maybeView = TextView(this@MainActivity).apply { textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.rgb(31, 79, 160)) }
+            infoView = TextView(this@MainActivity).apply { textSize = 13f }
+            panel.addView(resultView); panel.addView(maybeView); panel.addView(infoView)
+            val tabs = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            tabButtons.clear()
+            listOf(t("Summary", "תקציר"), t("Branch population", "אוכלוסיית הענף"), t("Your sequence", "הרצף שלך"),
+                   t("Details", "פירוט"), t("Candidates", "מועמדים")).forEachIndexed { i, n ->
+                button(n) { showTab(i) }.also { tabButtons.add(it); tabs.addView(it) }
+            }
+            panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(tabs) })
+            bodyView = TextView(this@MainActivity).apply {
+                textSize = 15f; setTextIsSelectable(true); setPadding(dp(4), dp(4), dp(4), dp(40))
+                textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+            }
+            bodyScroll = ScrollView(this@MainActivity).apply { addView(bodyView) }
+            panel.addView(bodyScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            last?.let { show(it) }
+            return panel
+        }
+
+        /** קבצים (כמה AB1 של אותה בדיקה מותר). VCF: שואלים אם הוא מרצף מלא */
+        fun open(paths: List<String>, then: (() -> Unit)? = null) {
+            if (paths.size == 1 && Regex("\\.vcf(\\.gz)?$", RegexOption.IGNORE_CASE).containsMatchIn(paths[0])) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("VCF")
+                    .setMessage(t("mtDNA: is this VCF from a FULL mitochondrial sequence (whole genome / full mtDNA test)?\n\nYes = every position not in the file is like rCRS\nNo = only the positions in the file are known",
+                                  "mtDNA: האם קובץ ה-VCF הזה הוא מרצף מיטוכונדריאלי מלא (גנום שלם / בדיקת mtDNA מלאה)?\n\nכן = כל מיקום שלא בקובץ זהה ל-rCRS\nלא = ידועים רק המיקומים שבקובץ"))
+                    .setPositiveButton(t("Yes", "כן")) { _, _ -> analyze(paths, "", "full", then) }
+                    .setNegativeButton(t("No", "לא")) { _, _ -> analyze(paths, "", "listed", then) }
+                    .show()
+            } else analyze(paths, "", "", then)
+        }
+
+        fun manualInput() {
+            val box = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), 0) }
+            box.addView(TextView(this@MainActivity).apply {
+                text = t("Mutations relative to rCRS, e.g. 73G 263G 16519C - or paste a DNA sequence.",
+                         "מוטציות ביחס ל-rCRS, לדוגמה 73G 263G 16519C - או הדבק רצף DNA.")
+            })
+            val edit = EditText(this@MainActivity).apply { minLines = 3; gravity = Gravity.TOP; textDirection = View.TEXT_DIRECTION_LTR }
+            box.addView(edit)
+            box.addView(TextView(this@MainActivity).apply {
+                text = t("What was tested? (this changes the result a lot)", "מה נבדק? (זה משנה מאוד את התוצאה)")
+                setTypeface(null, Typeface.BOLD)
+            })
+            val options = listOf(
+                "listed" to t("Only the positions in my list - the safe choice", "רק המיקומים שברשימה - הבחירה הבטוחה"),
+                "full" to t("The FULL sequence (everything else is like rCRS)", "רצף מלא (כל השאר זהה ל-rCRS)"),
+                "16024-16383" to "HVR1", "57-372" to "HVR2", "16024-16383,57-372" to "HVR1 + HVR2",
+                "16024-16569,1-576" to t("Control region", "אזור הבקרה"))
+            val group = RadioGroup(this@MainActivity)
+            options.forEachIndexed { i, (_, label) -> group.addView(RadioButton(this@MainActivity).apply { id = 100 + i; text = label }) }
+            group.check(100)
+            box.addView(group)
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(t("Type mutations", "הקלדת מוטציות"))
+                .setView(ScrollView(this@MainActivity).apply { addView(box) })
+                .setPositiveButton(t("Find haplogroup", "מצא הפלוגרופ")) { _, _ ->
+                    analyze(emptyList(), edit.text.toString(), options[group.checkedRadioButtonId - 100].first)
+                }
+                .setNegativeButton(t("Cancel", "ביטול"), null).show()
+        }
+
+        fun analyze(paths: List<String>, mutations: String, coverage: String, then: (() -> Unit)? = null) {
+            lastInput = Triple(paths, mutations, coverage)
+            last = null
+            resultView.text = ""; maybeView.text = ""; infoView.text = ""; bodyView.text = ""
+            runPython(t("mtDNA: calculating ... (may take a while for a BAM file)", "mtDNA: מחשב ... (בקובץ BAM זה יכול לקחת זמן)"),
+                { py.callAttr("analyze", filesDirPath(), lang, JSONArray(paths).toString(), mutations, coverage).toString() }) { r ->
+                show(r)
+                then?.invoke()
+            }
+        }
+
+        fun relabel(then: (() -> Unit)? = null) {
+            val li = lastInput
+            if (li == null) then?.invoke() else analyze(li.first, li.second, li.third, then)
+        }
+
+        private fun show(r: JSONObject) {
+            if (!r.optBoolean("ok")) {
+                status(t("mtDNA: error", "mtDNA: שגיאה"), Color.RED)
+                bodyView.text = r.optString("error")
+                last = null
+                return
+            }
+            last = r
+            resultView.text = r.optString("safe")
+            maybeView.text = r.optString("maybe")
+            infoView.text = t("Sample: ", "דגימה: ") + r.optString("sample") + "   |   YFull MTree " + r.optString("tree")
+            status(t("mtDNA: done.", "mtDNA: הסתיים."), Color.rgb(0, 120, 0))
+            showTab(intent.getIntExtra("test_tab", 0))
+        }
+
+        private fun showTab(i: Int) {
+            tab = i
+            tabButtons.forEachIndexed { k, b -> b.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL) }
+            val r = last ?: return
+            bodyView.typeface = Typeface.DEFAULT
+            bodyView.textSize = 15f
+            when (i) {
+                0 -> bodyView.text = spans(r.getJSONArray("summary"))
+                1 -> bodyView.text = spans(r.getJSONArray("population"))
+                2 -> bodyView.text = spans(r.getJSONArray("own"))
+                3 -> { bodyView.typeface = Typeface.MONOSPACE; bodyView.textSize = 11f; bodyView.text = r.optString("details") }
+                4 -> {
+                    val c = r.getJSONArray("candidates")
+                    val sb = StringBuilder(t("Candidate branches, by score (for experts)\n\n", "ענפים מועמדים לפי ציון (למומחים)\n\n"))
+                    for (k in 0 until c.length()) {
+                        val x = c.getJSONArray(k)
+                        sb.append("${k + 1}. ${x.getString(0)}   ${x.getString(1)}   ${x.getString(2)}\n")
+                    }
+                    bodyView.typeface = Typeface.MONOSPACE; bodyView.textSize = 13f
+                    bodyView.text = sb.toString()
+                }
+            }
+            bodyScroll.scrollTo(0, 0)
+        }
+
+        /** רשימה של (טקסט, סגנון) מ-mtda_core - לטקסט צבעוני */
+        private fun spans(arr: JSONArray): CharSequence {
+            val sb = SpannableStringBuilder()
+            val orange = Color.rgb(192, 88, 0)
+            for (k in 0 until arr.length()) {
+                val x = arr.getJSONArray(k)
+                val start = sb.length
+                sb.append(x.getString(0))
+                val end = sb.length
+                fun span(o: Any) = sb.setSpan(o, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                when (x.optString(1)) {
+                    "title" -> { span(StyleSpan(Typeface.BOLD)); span(RelativeSizeSpan(1.6f)); span(ForegroundColorSpan(green)) }
+                    "title_s" -> { span(StyleSpan(Typeface.BOLD)); span(RelativeSizeSpan(1.2f)); span(ForegroundColorSpan(green)) }
+                    "maybe" -> { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(Color.rgb(230, 120, 0))) }
+                    "warn" -> { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(Color.RED)) }
+                    "caution" -> span(ForegroundColorSpan(orange))
+                    "caution_b" -> { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(orange)) }
+                    "head" -> { span(StyleSpan(Typeface.BOLD)); span(UnderlineSpan()) }
+                    "good" -> span(ForegroundColorSpan(green))
+                    "good_b" -> { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(green)) }
+                    "hint" -> { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(Color.rgb(31, 79, 160))) }
+                }
+            }
+            return sb
+        }
+    }
+}
