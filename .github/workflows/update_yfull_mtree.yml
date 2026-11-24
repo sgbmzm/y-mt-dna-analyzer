@@ -1,0 +1,80 @@
+# עדכון העץ של YFull ל-mtDNA (MTree). העץ נשמר ב-Release בשם required_large_files (לא בקוד),
+# יחד עם הגרסה הקודמת שלו (mtda_mtree_previous.json) כגיבוי שידוע שעובד.
+name: Update YFull MTree files
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 2 * *'  # ירוץ ב־UTC בתאריך 2 של כל חודש בשעה 00:00
+
+permissions:
+  contents: write
+
+jobs:
+  update-tree:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Download the latest MTree from YFull
+      shell: bash
+      run: |
+        mkdir -p new old
+        curl -fL --retry 3 -o new/mtda_mtree.json https://raw.githubusercontent.com/YFullTeam/MTree/refs/heads/master/mtree/current_mtree.json
+        curl -fL --retry 3 -o current_version.txt https://raw.githubusercontent.com/YFullTeam/MTree/refs/heads/master/current_version.txt
+        tr -d '\r\n' < current_version.txt > new/mtda_mtree_version.txt
+        echo >> new/mtda_mtree_version.txt
+
+    - name: Get the current tree from the release
+      shell: bash
+      run: |
+        gh release download required_large_files -R "$GITHUB_REPOSITORY" -D old -p mtda_mtree.json -p mtda_mtree_version.txt \
+          || echo "no tree in the release yet"
+
+    - name: Check if update needed
+      id: version_check
+      shell: bash
+      run: |
+        OLD_VERSION=$(tr -d '\r\n' < old/mtda_mtree_version.txt 2>/dev/null || echo "none")
+        NEW_VERSION=$(tr -d '\r\n' < new/mtda_mtree_version.txt)
+        echo "old=$OLD_VERSION" >> $GITHUB_OUTPUT
+        echo "new=$NEW_VERSION" >> $GITHUB_OUTPUT
+        if [ "$OLD_VERSION" != "$NEW_VERSION" ]; then echo "update_needed=true" >> $GITHUB_OUTPUT; else echo "update_needed=false" >> $GITHUB_OUTPUT; fi
+
+    # בדיקת תקינות: העץ נטען בתוכנה, ואין בו הרבה פחות ענפים מבקודם. אם לא - לא מעדכנים
+    - name: Validate new tree
+      if: steps.version_check.outputs.update_needed == 'true'
+      shell: bash
+      run: |
+        python - <<'PY'
+        import os, sys
+        sys.path.insert(0, ".")
+        import mtda_core as m
+        new = m.MTree("new/mtda_mtree.json", open("new/mtda_mtree_version.txt").read().strip())
+        n_new = len(new.names)
+        print("new tree:", n_new, "branches")
+        if n_new < 20000:
+            sys.exit("ERROR: too few branches")
+        if os.path.exists("old/mtda_mtree.json"):
+            n_old = len(m.MTree("old/mtda_mtree.json", "old").names)
+            print("old tree:", n_old, "branches")
+            if n_new < 0.9 * n_old:
+                sys.exit("ERROR: the new tree has much fewer branches than the old one")
+        for name in ("H2a2a1", "T1a1j", "K1a1b1a", "R0a2m", "L3"):
+            if new.find(name) is None:
+                sys.exit(f"ERROR: branch {name} is missing")
+        PY
+
+    - name: Upload to the release (the current one becomes the backup)
+      if: steps.version_check.outputs.update_needed == 'true'
+      shell: bash
+      run: |
+        if [ -f old/mtda_mtree.json ]; then
+          cp old/mtda_mtree.json old/mtda_mtree_previous.json
+          cp old/mtda_mtree_version.txt old/mtda_mtree_version_previous.txt
+          gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber old/mtda_mtree_previous.json old/mtda_mtree_version_previous.txt
+        fi
+        gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber new/mtda_mtree.json new/mtda_mtree_version.txt
+        echo "MTree: ${{ steps.version_check.outputs.old }} -> ${{ steps.version_check.outputs.new }}"

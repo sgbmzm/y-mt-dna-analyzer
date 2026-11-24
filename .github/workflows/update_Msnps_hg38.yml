@@ -1,0 +1,52 @@
+name: Update Msnps_hg38 VCF Reference File
+
+on:
+  schedule:
+    - cron: '0 0 * * 0' # רץ בכל יום ראשון בחצות
+  workflow_dispatch: # מאפשר הרצה ידנית
+
+jobs:
+  build-and-update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Get current date
+        id: date_step
+        run: echo "date=$(date +'%Y-%m-%d %H:%M')" >> $GITHUB_OUTPUT
+        
+      - name: Download latest HG38 CSV
+        run: |
+          # -f: נכשל אם השרת מחזיר שגיאה (בלי זה דף השגיאה היה נשמר כאילו הוא הקובץ)
+          curl -fL --retry 3 -o snps_hg38.csv https://ybrowse.org/gbrowse2/gff/snps_hg38.csv
+
+      - name: Run conversion script
+        run: |
+          python additions/from_snpsCSV_to_Msnps_VCF.py
+
+      # בדיקת תקינות לפני ההעלאה: מספר שורות, מיקומים, בסיסים ושמות, והשוואה לקובץ הקודם.
+      # אם הבדיקה נכשלת לא מעלים כלום, והמשתמשים ממשיכים לקבל את הקובץ הקודם
+      - name: Validate new file
+        run: |
+          gh release download required_large_files -R "$GITHUB_REPOSITORY" -p Msnps_hg38.vcf.gz -O previous_Msnps_hg38.vcf.gz --clobber || echo "previous file not available"
+          python additions/validate_Msnps.py Msnps_hg38.vcf.gz previous_Msnps_hg38.vcf.gz
+
+      # הקובץ הנוכחי (שעבד עד עכשיו) נשמר כגיבוי, ורק אחר כך עולה החדש
+      - name: Upload to the release (the current one becomes the backup)
+        run: |
+          if [ -s previous_Msnps_hg38.vcf.gz ]; then
+            cp previous_Msnps_hg38.vcf.gz Msnps_hg38_previous.vcf.gz
+            gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber Msnps_hg38_previous.vcf.gz
+          fi
+          gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber Msnps_hg38.vcf.gz

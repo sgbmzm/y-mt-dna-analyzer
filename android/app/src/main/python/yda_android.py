@@ -1,0 +1,238 @@
+# גשר בין האפליקציה לאנדרואיד (Kotlin) לבין yda_core.py. כל הפונקציות מחזירות JSON
+# המצב (העץ, הרפרנס הטעון, קובץ הדנ"א והתוצאות) נשמר כאן בין קריאה לקריאה
+import json
+import os
+import traceback
+
+_s = {}               # מצב: m, dir, paths, tree, ab, ref_key, reference, user, clades, idx ...
+_progress = [""]      # טקסט ההתקדמות, האפליקציה קוראת אותו כל שנייה בזמן חישוב ארוך
+
+
+def progress():
+    return _progress[0]
+
+
+def _set_progress(text):
+    _progress[0] = text
+
+
+def _he(lang, en, he):
+    return he if lang == "he" else en
+
+
+def _init(files_dir):
+    """טוען פעם אחת את yda_core, עץ YFull וקבוצות אבותינו"""
+    if _s.get("dir") == files_dir:
+        return _s["m"]
+    os.environ.setdefault("HOME", files_dir)
+    import yda_core as m
+    paths = m.required_file_paths(lambda name: os.path.join(files_dir, name))
+    _set_progress("YFull tree ...")
+    tree = m.load_yfull_tree(paths)
+    _set_progress("Avotaynu groups ...")
+    ab = m.load_ab_data(paths["ab_groups_snp_path"], tree)
+    _s.clear()
+    _s.update(m=m, dir=files_dir, paths=paths, tree=tree, ab=ab, ref_key=None, reference=None, user=None)
+    return m
+
+
+def _reference(m, ref_path, lift):
+    """רפרנס אחד בלבד בזיכרון. בפעם הראשונה בונים אינדקס (לוקח זמן), אחר כך הוא נטען מהר"""
+    key = (ref_path, lift)
+    if _s.get("ref_key") != key:
+        _s["reference"] = None  # לשחרר את הקודם לפני טעינת החדש
+        name = os.path.basename(ref_path) + (" (hg38 -> hg19)" if lift else "")
+        _set_progress(f"Loading reference {name} ...")
+        _s["reference"] = m.load_reference_data(
+            ref_path, lift, progress=lambda n: _set_progress(f"Indexing reference {name}: {n:,} rows (only the first time)"))
+        _s["ref_key"] = key
+    return _s["reference"]
+
+
+HEADLINE = {
+    "in": ("In Jewish group {groups}", "בתוך קבוצה יהודית {groups}"),
+    "maybe": ("Maybe in Jewish group {groups} (not verified)", "אולי בתוך קבוצה יהודית {groups} (לא מאומת)"),
+    "old": ("Not in a known Jewish group (old branch of {groups})", "לא בקבוצה יהודית ידועה (ענף עתיק של {groups})"),
+    "between": ("Above the Jewish part of {groups}", "מעל החלק היהודי של {groups}"),
+    "above": ("Above {count} Jewish groups", "מעל {count} קבוצות יהודיות"),
+    None: ("No known Jewish group", "אין קבוצה יהודית ידועה"),
+}
+
+
+def _result(lang, idx):
+    m = _s["m"]
+    m.LANG = lang  # טקסט התוצאה מהליבה בשפה של האפליקציה
+    clades = _s["clades"]
+    user = _s.get("user") if _s.get("run_for_user") else None
+    positives, negatives = _s.get("evidence") if user else (None, None)
+    r = m.clade_result(clades, idx, _s["ab"], _s["tree"], _s["ref_type"], bool(user), positives=positives, negatives=negatives)
+    _, _, cat, rows = m.get_ab_from_clade(r["name"], _s["ab"], _s["tree"])
+    groups = ", ".join(x["AB-Group"] for x in rows)
+    en, he = HEADLINE[cat]
+    _s["idx"] = idx
+    text = r["text"] + (m.more_result_warning() if r["has_tie"] else "")
+    return {"ok": True, "clade": r["name"], "category": cat or "",
+            "headline": _he(lang, en, he).format(groups=groups, count=len(rows)),
+            "text": text, "has_tie": r["has_tie"], "index": idx + 1, "count": len(clades),
+            "yfull": r["yfull_link"] or "", "ftdna": r["ftdna_link"] or "", "ab": r["ab_link"] or "",
+            "file": user.summary_text() if user else ""}
+
+
+def _run_clades(lang, snp_string, run_for_user):
+    m = _s["m"]
+    m.LANG = lang  # טקסט התוצאה מהליבה בשפה של האפליקציה
+    _set_progress("YFull tree: finding the branch ...")
+    clades = m.yda_find_clade(snp_string, _s["tree"])
+    if run_for_user:
+        clades = m.order_ties_by_contradictions(clades, _s["evidence"][1], _s["tree"])
+    if not clades:
+        return {"ok": True, "clade": "", "headline": "", "category": "",
+                "text": _he(lang, "None of these variants is on the YFull tree, so a branch cannot be found.",
+                            "אף אחד מהווריאנטים האלה לא נמצא בעץ YFull, ולכן אי אפשר למצוא ענף."), "count": 0}
+    _s["clades"] = clades
+    _s["run_for_user"] = run_for_user
+    _s["snp_string"] = snp_string
+    return _result(lang, 0)
+
+
+def analyze_file(files_dir, lang, path, ref_choice, sample):
+    """
+    מנתח קובץ דנ"א. ref_choice: "" / hg19 / hg38 (כשהרפרנס לא זוהה). sample: "" או שם דגימה ב-VCF.
+    מחזיר need_ref או need_sample כשצריך לשאול את המשתמש, אחרת את התוצאה
+    """
+    try:
+        m = _init(files_dir)
+        m.LANG = lang
+        _set_progress("Reading the file ...")
+        try:
+            is_bam, info = m.detect_user_dna_file(path)
+        except m.BamFileError as e:
+            return json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False)
+        ref = info.get("ref") or ref_choice
+        if not ref:
+            return json.dumps({"ok": True, "need_ref": True})
+        if not is_bam and m.is_vcf_dna_file(path) and not sample:
+            _, names = m.vcf_sample_names(path)
+            if len(names) > 1:
+                return json.dumps({"ok": True, "need_sample": names}, ensure_ascii=False)
+        ref_path, lift = m.choose_reference(ref, is_bam, _s["paths"])
+        reference = _reference(m, ref_path, lift)
+        _set_progress("Reading the file ...")
+        user = m.read_user_dna_file(path, info, is_bam, ref, reference,
+                                    choose_sample=lambda names: sample if sample in names else names[0],
+                                    progress=lambda n: _set_progress(f"Reading BAM: {n:,} Y-reads ..."))
+        _s["user"] = user
+        _s["ref_type"] = reference.info["ref"]
+        _s["evidence"] = (m.canonical_snps(user.positive_snps, _s["tree"]), m.canonical_snps(user.negative_snps, _s["tree"]))
+        if len(user.positive_snps) < m.MIN_POSITIVE_SNPS_FOR_CLADE:
+            return json.dumps({"ok": True, "clade": "", "headline": "", "category": "", "count": 0, "file": user.summary_text(),
+                               "text": _he(lang, "Too few positive Y variants: a woman's file, or a wrong reference.",
+                                           "מעט מדי ווריאנטים חיוביים בכרומוזום Y: קובץ של אישה, או רפרנס לא נכון.")},
+                              ensure_ascii=False)
+        return json.dumps(_run_clades(lang, user.positive_snp_string, True), ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+    finally:
+        _set_progress("")
+
+
+def analyze_snps(files_dir, lang, snp_string):
+    """ענף לפי רשימת ווריאנטים חיוביים שהמשתמש הקליד, לדוגמא: M172+, L24+"""
+    try:
+        m = _init(files_dir)
+        m.LANG = lang
+        items = [x.strip() for x in snp_string.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
+        items = [x if x.endswith(("+", "-")) else x + "+" for x in items]
+        _s["ref_type"] = "-"
+        return json.dumps(_run_clades(lang, ", ".join(items), False), ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+    finally:
+        _set_progress("")
+
+
+def current_result(lang):
+    """התוצאה הנוכחית שוב (לדוגמא אחרי החלפת שפה)"""
+    try:
+        if not _s.get("clades"):
+            return json.dumps({"ok": False, "error": "no result"})
+        return json.dumps(_result(lang, _s["idx"]), ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+
+
+def next_result(lang):
+    """התוצאה הבאה ברשימה (כשיש כמה ענפים עם אותו ציון)"""
+    try:
+        if not _s.get("clades"):
+            return json.dumps({"ok": False, "error": "no result"})
+        return json.dumps(_result(lang, (_s["idx"] + 1) % len(_s["clades"])), ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+
+
+def search(files_dir, lang, query, ref_choice):
+    """
+    חיפוש ווריאנט לפי שם או מיקום גנומי ברפרנס, ובקובץ הדנ"א אם נטען.
+    בלי קובץ דנ"א: צריך לבחור רפרנס (ref_choice), ומחשבים גם את הענף של הווריאנט
+    """
+    try:
+        m = _init(files_dir)
+        m.LANG = lang
+        q = query.strip().upper()[:30]
+        if not q:
+            return json.dumps({"ok": False, "error": _he(lang, "Nothing to search", "אין מה לחפש")}, ensure_ascii=False)
+        user = _s.get("user")
+        if user is None:
+            if not ref_choice:
+                return json.dumps({"ok": True, "need_ref": True})
+            ref_path, lift = m.choose_reference(ref_choice, False, _s["paths"])
+            reference = _reference(m, ref_path, lift)
+        else:
+            reference = _s["reference"]
+        fields_reference, fields_user = m.lookup_snp(q, reference.positions, reference.names,
+                                                     user.user_snps_dict if user else {}, user is not None)
+        lines = [_he(lang, f"Reference ({reference.info['ref']}):", f"ברפרנס ({reference.info['ref']}):")]
+        lines.append(m.reference_rows_text(fields_reference) if fields_reference else
+                     _he(lang, f"{q} was not found in the reference", f"{q} לא נמצא ברפרנס"))
+        out = {"ok": True}
+        if user is not None:
+            lines.append("")
+            lines.append(_he(lang, "In the DNA file:", "בקובץ הדנ\"א:"))
+            if fields_user:
+                lines.append(str(fields_user))
+                out["user_positive"] = fields_user.get("is_positive", "")
+            else:
+                lines.append(_he(lang, "This position is not in the DNA file", "המיקום הזה לא נמצא בקובץ הדנ\"א"))
+        elif fields_reference:
+            # בלי קובץ דנ"א: הענף של הווריאנט שחיפשו
+            snp_string = m.search_positive_snp_string(q, fields_reference)
+            if snp_string:
+                _s["ref_type"] = reference.info["ref"]
+                res = _run_clades(lang, snp_string, False)
+                out["clade_result"] = res
+        out["text"] = "\n".join(lines)
+        return json.dumps(out, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+    finally:
+        _set_progress("")
+
+
+def clear_file():
+    """שחרור קובץ הדנ"א (והתוצאות שלו)"""
+    _s["user"] = None
+    _s["clades"] = None
+    return "ok"
+
+
+def info(lang):
+    import yda_core as m
+    head = _he(lang,
+               "Y-DNA Analyzer for Android - finds the Y-DNA branch on the YFull tree, and the Jewish groups (Avotaynu) of jewishdna.net.\n"
+               "Everything is calculated on the phone - no data is sent anywhere.\n"
+               "The first analysis of each reference takes longer (an index is built once and saved).\n\n",
+               "Y-DNA Analyzer לאנדרואיד - מציאת הענף בעץ YFull של כרומוזום Y, וקבוצות \"אבותינו\" של jewishdna.net.\n"
+               "הכל מחושב בטלפון - שום מידע לא נשלח לשום מקום.\n"
+               "הניתוח הראשון בכל רפרנס לוקח יותר זמן (נבנה אינדקס פעם אחת ונשמר).\n\n")
+    return head + m.INFORMATION

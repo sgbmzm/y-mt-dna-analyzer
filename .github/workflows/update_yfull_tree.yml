@@ -1,0 +1,69 @@
+# עדכון העץ של YFull לכרומוזום Y. העץ נשמר ב-Release בשם required_large_files (לא בקוד),
+# יחד עם הגרסה הקודמת שלו (yda_yfull_tree_previous.json) כגיבוי שידוע שעובד.
+name: Update YFull tree files
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 1 * *'  # ירוץ ב־UTC בתאריך 1 של כל חודש בשעה 00:00
+
+permissions:
+  contents: write
+
+jobs:
+  update-tree:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Download the latest YTree from YFull
+      shell: bash
+      run: |
+        mkdir -p new old
+        # -f: נכשל אם השרת מחזיר שגיאה (בלי זה דף השגיאה היה נשמר כאילו הוא העץ)
+        curl -fL --retry 3 -o new/yda_yfull_tree.json https://raw.githubusercontent.com/YFullTeam/YTree/refs/heads/master/current_tree.json
+        curl -fL --retry 3 -o new/yda_yfull_tree_version.txt https://raw.githubusercontent.com/YFullTeam/YTree/refs/heads/master/current_version.txt
+
+    - name: Get the current tree from the release
+      shell: bash
+      run: |
+        gh release download required_large_files -R "$GITHUB_REPOSITORY" -D old -p yda_yfull_tree.json -p yda_yfull_tree_version.txt \
+          || echo "no tree in the release yet"
+
+    - name: Check if update needed
+      id: version_check
+      shell: bash
+      run: |
+        OLD_VERSION=$(tr -d '\r\n' < old/yda_yfull_tree_version.txt 2>/dev/null || echo "none")
+        NEW_VERSION=$(tr -d '\r\n' < new/yda_yfull_tree_version.txt)
+        echo "old=$OLD_VERSION" >> $GITHUB_OUTPUT
+        echo "new=$NEW_VERSION" >> $GITHUB_OUTPUT
+        if [ "$OLD_VERSION" != "$NEW_VERSION" ]; then echo "update_needed=true" >> $GITHUB_OUTPUT; else echo "update_needed=false" >> $GITHUB_OUTPUT; fi
+
+    # אם העץ החדש לא תקין הבדיקה נכשלת, והעץ הישן נשאר כמו שהוא
+    - uses: actions/setup-python@v5
+      if: steps.version_check.outputs.update_needed == 'true'
+      with:
+        python-version: '3.12'
+
+    - name: Validate new tree
+      if: steps.version_check.outputs.update_needed == 'true'
+      shell: bash
+      run: |
+        pip install yclade
+        python additions/validate_yfull_tree.py new/yda_yfull_tree.json new/yda_yfull_tree_version.txt old/yda_yfull_tree.json required_files/ab_groups_snp.csv
+
+    # הגרסה הנוכחית (שעבדה עד עכשיו) נשמרת כגיבוי, ורק אחר כך עולה החדשה
+    - name: Upload to the release (the current one becomes the backup)
+      if: steps.version_check.outputs.update_needed == 'true'
+      shell: bash
+      run: |
+        if [ -f old/yda_yfull_tree.json ]; then
+          cp old/yda_yfull_tree.json old/yda_yfull_tree_previous.json
+          cp old/yda_yfull_tree_version.txt old/yda_yfull_tree_version_previous.txt
+          gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber old/yda_yfull_tree_previous.json old/yda_yfull_tree_version_previous.txt
+        fi
+        gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber new/yda_yfull_tree.json new/yda_yfull_tree_version.txt
+        echo "YTree: ${{ steps.version_check.outputs.old }} -> ${{ steps.version_check.outputs.new }}"

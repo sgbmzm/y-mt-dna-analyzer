@@ -1,0 +1,165 @@
+# y-mt-dna-analyzer
+# תוכנה משולבת לניתוח קבצי דנ"א: הקו האבהי (כרומוזום Y) והקו האימהי (mtDNA), בעצים של YFull
+# הפרויקט מאוחסן כאן: https://github.com/sgbmzm/y-mt-dna-analyzer
+#
+# החלון הזה רק מחבר בין שני החלקים:
+#   yda_gui.py + yda_core.py    - כרומוזום Y (אפשר להריץ לבד: y-dna-analyzer.py)
+#   mtda_gui.py + mtda_core.py  - mtDNA (אפשר להריץ לבד: mt-dna-analyzer.py)
+# קובץ אחד (BAM, VCF, קובץ גולמי של 23andMe / FTDNA / MyHeritage / Ancestry) מכיל לרוב את שניהם - ולכן
+# הכפתור "פתח קובץ דנ"א" למעלה שולח אותו לשני החלקים. קבצים של mtDNA בלבד (AB1, FASTA) הולכים רק לחלק של mtDNA.
+
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import tkinter as tk  # noqa: E402
+from tkinter import filedialog, messagebox, ttk  # noqa: E402
+
+MT_ONLY = (".ab1", ".abi", ".fasta", ".fa", ".fas", ".seq")
+from app_version import APP_NAME, APP_VERSION  # noqa: E402
+import app_lang  # noqa: E402
+from mtda_core import mtda_dir_path as DATA_DIR  # noqa: E402 - התיקייה של שני החלקים
+
+
+def main(keep=None):
+    """keep: מה שנשמר בהחלפת שפה - {"mt": המצב של חלק ה-mtDNA, "y_path": הקובץ האחרון של Y}"""
+    keep = keep or {}
+    he = app_lang.get_lang(DATA_DIR) == "he"
+
+    def L(en, he_txt):
+        return app_lang.rtl(he_txt) if he else en
+
+    root = tk.Tk()
+    if not keep and not app_lang.accept_terms(root):  # תנאי השימוש (לא בפתיחה מחדש אחרי החלפת שפה)
+        return
+    root.title(f"{APP_NAME} {APP_VERSION} | by Dr. simcha-gershon Bohrer (PhD.)")
+    w = min(1250, root.winfo_screenwidth() - 40)
+    h = min(800, root.winfo_screenheight() - 90)
+    root.geometry(f"{w}x{h}+10+10")
+
+    top = tk.Frame(root)
+    top.pack(fill="x", padx=8, pady=(6, 0))
+    status = tk.Label(top, text="", anchor="w")
+
+    notebook = ttk.Notebook(root)
+    notebook.pack(fill="both", expand=True, padx=4, pady=4)
+    f_y = tk.Frame(notebook)
+    f_mt = tk.Frame(notebook)
+    notebook.add(f_y, text=L("  Y-DNA (paternal line)  ", "  Y-DNA (הקו האבהי)  "))
+    notebook.add(f_mt, text=L("  mtDNA (maternal line)  ", "  mtDNA (הקו האימהי)  "))
+
+    parts = {}
+
+    def open_file():
+        paths = filedialog.askopenfilenames(
+            title=L("Choose a DNA file (several AB1 files of the same Sanger test can be chosen together)",
+                    "בחר קובץ דנ\"א (אפשר לבחור יחד כמה קבצי AB1 של אותה בדיקת סנגר)"),
+            filetypes=[("DNA files (BAM, VCF, raw files of 23andMe / FTDNA / MyHeritage / Ancestry, AB1, FASTA)",
+                        "*.bam *.vcf *.gz *.txt *.csv *.zip *.fasta *.fa *.fas *.ab1 *.abi *.seq")])
+        if not paths:
+            return
+        paths = list(paths)
+        mt_only = all(Path(p).suffix.lower() in MT_ONLY for p in paths)
+        if len(paths) > 1 and not mt_only:
+            messagebox.showerror(L("One file at a time", "קובץ אחד בכל פעם"),
+                                 L("Choose one DNA file (or several AB1 files of the same Sanger test).\n\n"
+                                   "If the Y-DNA and the mtDNA of the same person are in two separate files, use "
+                                   "'Separate files' next to this button.",
+                                   "בחר קובץ דנ\"א אחד (או כמה קבצי AB1 של אותה בדיקת סנגר).\n\n"
+                                   "אם ה-Y וה-mtDNA של אותו אדם נמצאים בשני קבצים נפרדים, השתמש ב'קבצים נפרדים' שליד הכפתור."))
+            return
+        names = ", ".join(Path(p).name for p in paths)
+        if mt_only:
+            # קובץ של mtDNA בלבד: תוצאה קודמת של Y (של אדם אחר) נמחקת, כדי לא לערבב בין אנשים
+            if "y" in parts:
+                parts["y"].reset_user()
+                parts["y"].dna_loading_label.config(text=L(f"{names}: this kind of file has no Y-DNA", f"{names}: בסוג הקובץ הזה אין Y-DNA"), fg="red")
+            status.config(text=L(f"{names}: mtDNA only (this kind of file has no Y-DNA)", f"{names}: רק mtDNA (בסוג הקובץ הזה אין Y-DNA)"), fg="blue")
+            notebook.select(f_mt)
+            parts["mt"]["open_paths"](paths)
+            return
+        status.config(text=L(f"{names}: reading for mtDNA ...", f"{names}: קורא mtDNA ..."), fg="blue")
+        notebook.select(f_mt)
+        root.update()
+        parts["mt"]["open_paths"](paths)
+        if "y" not in parts:
+            status.config(text=L(f"{names}: mtDNA done. Y-DNA is not available (a library is missing - see the Y-DNA tab)", f"{names}: mtDNA הסתיים. Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"), fg="red")
+            return
+        status.config(text=L(f"{names}: reading for Y-DNA ...", f"{names}: קורא Y-DNA ..."), fg="blue")
+        notebook.select(f_y)
+        root.update()
+        keep["y_path"] = paths[0]
+        parts["y"].load_user_dna_file(paths[0])
+        status.config(text=L(f"{names}: done - see the two tabs (Y-DNA / mtDNA)", f"{names}: הסתיים - ראה בשתי הלשוניות (Y-DNA / mtDNA)"), fg="green")
+
+    tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\n(Y-DNA + mtDNA יחד)"), font=("Arial", 10, "bold"),
+              command=open_file).pack(side="left", padx=4)
+
+    # קבצים נפרדים לכל קו (אותו אדם): פתיחה לחלק אחד בלבד. מוסתר בתפריט קטן כדי שיהיה כפתור פתיחה אחד בולט
+    def separate(part):
+        if part == "y":
+            if "y" not in parts:
+                messagebox.showerror("Y-DNA", L("The Y-DNA part is not available (a library is missing - see the Y-DNA tab)", "החלק של Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"))
+                return
+            notebook.select(f_y)
+            parts["y"].load_user_dna_file()
+            keep["y_path"] = getattr(parts["y"], "last_user_file", None)
+        else:
+            notebook.select(f_mt)
+            parts["mt"]["choose_file"]()
+        status.config(text=L("Separate file opened for one line only - check that both tabs are of the same person", "נפתח קובץ נפרד לקו אחד בלבד - בדוק ששתי הלשוניות הן של אותו אדם"), fg="blue")
+
+    sep = tk.Menubutton(top, text=L("Separate files...", "קבצים נפרדים..."), relief="raised", bg="gray87")
+    sep.menu = tk.Menu(sep, tearoff=0)
+    sep["menu"] = sep.menu
+    sep.menu.add_command(label=L("Open a file for Y-DNA only (replaces only the Y-DNA tab)", "פתח קובץ ל-Y-DNA בלבד (מחליף רק את לשונית Y-DNA)"), command=lambda: separate("y"))
+    sep.menu.add_command(label=L("Open a file for mtDNA only (replaces only the mtDNA tab)", "פתח קובץ ל-mtDNA בלבד (מחליף רק את לשונית mtDNA)"), command=lambda: separate("mt"))
+    sep.pack(side="left", padx=4)
+
+    # החלפת שפה: לשני החלקים יחד. החלון נפתח מחדש בשפה החדשה, עם אותן תוצאות
+    def relaunch():
+        if "mt" in parts:
+            keep["mt"] = parts["mt"].get("state")
+        root.destroy()
+        main(keep)
+
+    def switch_language():
+        if not he and not app_lang.confirm_hebrew(messagebox):
+            return
+        app_lang.set_lang(DATA_DIR, "en" if he else "he")
+        relaunch()
+
+    tk.Button(top, text="עברית / English", command=switch_language).pack(side="right", padx=4)
+    status.pack(side="left", padx=8, fill="x", expand=True)
+
+    def start():
+        import mtda_gui
+        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt, on_lang=relaunch)
+        try:
+            import yda_gui
+        except ModuleNotFoundError as e:
+            # חסרה ספרייה של חלק ה-Y (yclade / networkx / platformdirs). חלק ה-mtDNA ממשיך לעבוד
+            msg = L(f"The Y-DNA part needs the Python library '{e.name}', which is not installed.\n\n"
+                   "In Thonny: Tools -> Manage packages -> install:  yclade,  networkx,  platformdirs\n"
+                   "(or in a terminal:  pip install yclade networkx platformdirs)\n\n"
+                   "Then close and reopen the program. The mtDNA tab works without them.",
+                    f"החלק של Y-DNA צריך את ספריית הפייתון '{e.name}', שלא מותקנת.\n\n"
+                    "ב-Thonny: Tools -> Manage packages -> להתקין:  yclade,  networkx,  platformdirs\n"
+                    "(או בטרמינל:  pip install yclade networkx platformdirs)\n\n"
+                    "אחר כך לסגור ולפתוח מחדש את התוכנה. לשונית mtDNA עובדת גם בלעדיהן.")
+            tk.Label(f_y, text=msg, fg="red", justify="left", font=("Arial", 12)).pack(padx=20, pady=30, anchor="w")
+            return
+        yda_gui.on_switch_language = relaunch
+        yda_gui.build(parent=f_y)
+        parts["y"] = yda_gui
+        if keep.get("y_path") and os.path.exists(keep["y_path"]):  # אחרי החלפת שפה: אותו קובץ שוב
+            root.after(300, lambda: yda_gui.load_user_dna_file(keep["y_path"]))
+
+    root.after(50, start)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

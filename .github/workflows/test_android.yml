@@ -1,0 +1,75 @@
+# בדיקה של אפליקציית האנדרואיד באמולטור: התקנה, ענף לפי ווריאנטים, חיפוש ווריאנט עם רפרנס hg38, צילומי מסך (לענף android-test-results)
+name: Test Android app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 50
+    steps:
+    - uses: actions/checkout@v5
+    - name: Download the data files (trees, Msnps_hg38) from the release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash tools/get_release_data.sh
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: "8.11.1"
+    - name: Build APK
+      working-directory: android
+      run: gradle --no-daemon assembleRelease
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Run in emulator
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: google_apis
+        ram-size: 4096M
+        script: |
+          adb install -r android/app/build/outputs/apk/release/*.apk
+          python tests/make_test_bam.py K1a1b1a k1 > /dev/null || true
+          adb push k1/test_rcrs.bam /data/local/tmp/test.bam
+          mkdir -p shots
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_path /data/local/tmp/test.bam --es test_line mt
+          sleep 150
+          adb exec-out screencap -p > shots/android_he_file_mt.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang en --es test_snps "'M172, L24, Z435'"
+          sleep 90
+          adb exec-out screencap -p > shots/android_en_snps_y.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang en --es test_mutations "'73G 263G 16126C 16294T'" --es test_coverage listed --ei test_tab 0
+          sleep 40
+          adb exec-out screencap -p > shots/android_en_mutations_mt.png
+          adb logcat -d | grep -i -E "python|chaquopy|ymtdna|AndroidRuntime" | tail -80 > shots/logcat.txt || true
+    - name: Save to branch android-test-results
+      if: always()
+      run: |
+        mkdir -p "$RUNNER_TEMP/r" && cp shots/* "$RUNNER_TEMP/r/" 2>/dev/null || true
+        git checkout --orphan android-test-results
+        git rm -rqf . > /dev/null
+        git clean -fdxq   # בלי קבצי הבנייה והרפרנס הגדול
+        cp "$RUNNER_TEMP"/r/* . 2>/dev/null || true
+        git add -A
+        git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Android screenshots" || true
+        git push -f origin HEAD:android-test-results

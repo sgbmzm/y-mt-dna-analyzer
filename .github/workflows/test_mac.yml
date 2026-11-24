@@ -1,0 +1,125 @@
+# בדיקה ידנית של התוכנה על Mac (Apple Silicon): בנייה, השוואת תוצאות לקוד המקור, ופתיחת החלון עם צילום מסך
+name: Test on Mac
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v5
+    - name: Download the data files (trees, Msnps_hg38) from the release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash tools/get_release_data.sh
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install
+      run: pip install pyinstaller pillow platformdirs yclade networkx
+
+    - name: Make test files
+      run: |
+        python tests/make_test_bam.py T1a1j t1 > /dev/null
+        python tests/make_test_bam.py K1a1b1a k1 > /dev/null
+        mkdir -p out
+
+    - name: Run from source
+      run: |
+        python mtda_core.py t1/test_rcrs.bam --out out/src_t1_rcrs.txt
+        python mtda_core.py t1/test_hg19.bam --out out/src_t1_hg19.txt
+        python mtda_core.py k1/test_rcrs.bam --out out/src_k1.txt
+        python mtda_core.py --mutations "73G 263G 709A 1888A 4917G 8697A 10463C 13368A 14905A 15607G 15928A 16126C 16294T" --out out/src_list.txt
+
+    - name: Build onefile and onedir
+      run: |
+        DATA="--add-data required_files/mtda_mtree.json:. --add-data required_files/mtda_mtree_version.txt:. --add-data required_files/mtda_population_summary.csv:."
+        pyinstaller --noconsole --onefile --name mt-dna-analyzer $DATA mt-dna-analyzer.py
+        mv dist/mt-dna-analyzer onefile_bin
+        rm -rf build dist
+        pyinstaller --noconsole --name mt-dna-analyzer $DATA mt-dna-analyzer.py
+
+    - name: Run the built programs (same files)
+      run: |
+        ./onefile_bin t1/test_rcrs.bam --out out/one_t1_rcrs.txt
+        ./onefile_bin t1/test_hg19.bam --out out/one_t1_hg19.txt
+        ./onefile_bin k1/test_rcrs.bam --out out/one_k1.txt
+        ./onefile_bin --mutations "73G 263G 709A 1888A 4917G 8697A 10463C 13368A 14905A 15607G 15928A 16126C 16294T" --out out/one_list.txt
+        dist/mt-dna-analyzer/mt-dna-analyzer k1/test_rcrs.bam --out out/dir_k1.txt
+
+    - name: Compare results (the date line is ignored)
+      run: |
+        set -e
+        clean() { grep -v -i "created\|generated" "$1"; }
+        for f in t1_rcrs t1_hg19 k1 list; do
+          diff <(clean out/src_$f.txt) <(clean out/one_$f.txt) && echo "OK onefile $f"
+        done
+        diff <(clean out/src_k1.txt) <(clean out/dir_k1.txt) && echo "OK onedir k1"
+        grep -h -m1 -i "confirmed\|haplogroup" out/src_*.txt || true
+        grep -q "THE POPULATION OF YOUR BRANCH" out/one_k1.txt && echo "OK population data inside the onefile build"
+
+    - name: Open the window and take screenshots
+      run: |
+        ./onefile_bin > out/gui_onefile.log 2>&1 &
+        PID=$!
+        sleep 25
+        screencapture -x out/screen_onefile.png || true
+        if kill -0 $PID 2>/dev/null; then echo "onefile window still running after 25 s - OK"; kill $PID; else echo "onefile window CLOSED"; cat out/gui_onefile.log; exit 1; fi
+        dist/mt-dna-analyzer/mt-dna-analyzer > out/gui_onedir.log 2>&1 &
+        PID=$!
+        sleep 15
+        screencapture -x out/screen_onedir.png || true
+        if kill -0 $PID 2>/dev/null; then echo "onedir window still running - OK"; kill $PID; else echo "onedir window CLOSED"; cat out/gui_onedir.log; exit 1; fi
+
+    - name: Build the combined program as a normal Mac app (.app, like the release) and open it like a user
+      run: |
+        rm -rf build dist
+        pyinstaller --windowed --name y-mt-dna-analyzer \
+          --add-data required_files/mtda_mtree.json:. \
+          --add-data required_files/mtda_mtree_version.txt:. \
+          --add-data required_files/mtda_population_summary.csv:. \
+          --add-data required_files/yda_yfull_tree.json:. \
+          --add-data required_files/yda_yfull_tree_version.txt:. \
+          --add-data required_files/ab_groups_snp.csv:. \
+          --add-data required_files/Msnps_hg19.vcf.gz:. \
+          --add-data required_files/Msnps_hg38.vcf.gz:. \
+          --hidden-import mtda_gui --hidden-import yda_gui \
+          y-mt-dna-analyzer.py
+        ls dist
+        # נפתח בלחיצה כפולה: יופיע חלון תנאי השימוש (צריך לראות אותו בצילום המסך)
+        open dist/y-mt-dna-analyzer.app
+        sleep 30
+        screencapture -x out/screen_app.png || true
+        pgrep -f y-mt-dna-analyzer.app && echo ".app still running - OK" || (echo ".app CLOSED"; exit 1)
+        pkill -f y-mt-dna-analyzer.app || true
+
+    - name: Save screenshots to the branch mac-test-results
+      if: always()
+      run: |
+        mkdir -p /tmp/res && cp out/*.png /tmp/res/ 2>/dev/null || true
+        for f in /tmp/res/*.png; do sips -Z 1400 "$f" > /dev/null; done
+        git fetch origin mac-test-results 2>/dev/null && git checkout mac-test-results 2>/dev/null || git checkout --orphan mac-test-results
+        git rm -rqf . 2>/dev/null || true
+        cp /tmp/res/*.png . 2>/dev/null || true
+        git add *.png 2>/dev/null || true
+        git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Mac test screenshots" || true
+        git rev-parse -q --verify HEAD > /dev/null && git push -f origin HEAD:mac-test-results || echo "no screenshots"
+
+    - name: Upload results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: mac-test
+        path: out/
+
+# בדיקה אוטומטית: בלי חלון תנאי השימוש
+env:
+  YMTDA_ACCEPT_TERMS: "1"

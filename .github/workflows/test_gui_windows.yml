@@ -1,0 +1,49 @@
+# בדיקה ידנית: צילומי מסך של התוכנה ב-Windows (עברית ואנגלית). התמונות נשמרות בענף gui-test-results
+name: GUI screenshots on Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v5
+    - name: Download the data files (trees, Msnps_hg38) from the release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash tools/get_release_data.sh
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+    - run: pip install pillow platformdirs yclade networkx
+    - name: Screenshots
+      shell: bash
+      run: |
+        python tests/make_test_bam.py K1a1b1a k1 > /dev/null
+        mkdir -p shots
+        python tests/gui_screenshot.py he shots/he k1/test_rcrs.bam
+        python tests/gui_screenshot.py en shots/en k1/test_rcrs.bam
+        python tests/bidi_test.py shots/bidi.png
+        python tests/gui_screenshot_y.py he shots/y_he.png k1/test_hg19.bam L243
+        python tests/gui_screenshot_y.py en shots/y_en.png k1/test_hg19.bam L243
+        ls shots
+    - name: Save to branch gui-test-results
+      shell: bash
+      run: |
+        cp shots/*.png shots/*.txt "$RUNNER_TEMP"/ 2>/dev/null || true
+        git checkout --orphan gui-test-results
+        git rm -rqf . > /dev/null
+        cp "$RUNNER_TEMP"/*.png "$RUNNER_TEMP"/*.txt . 2>/dev/null || true
+        git add *.png *.txt 2>/dev/null || git add *.png
+        git -c user.name=github-actions -c user.email=actions@github.com commit -qm "GUI screenshots"
+        git push -f origin HEAD:gui-test-results
+
+# בדיקה אוטומטית: בלי חלון תנאי השימוש
+env:
+  YMTDA_ACCEPT_TERMS: "1"
