@@ -71,7 +71,7 @@ _frozen_tk_library()
 
 import tkinter  # noqa: E402
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"
 
 RLE, PDF, RLM, LRM = "‫", "‬", "‏", "‎"
 _CONTROLS = re.compile("[‎‏‪-‮⁦-⁩]")
@@ -139,11 +139,18 @@ def _bidi_class(c):
     return "ON"
 
 
-def visual(line):
-    """סדר התצוגה (משמאל לימין) של שורה אחת מימין לשמאל."""
+_OPEN, _CLOSE = "([{", ")]}"
+
+
+def _strong(x):
+    """לכללי N: מספר (EN) נחשב כמו עברית"""
+    return "R" if x in ("R", "EN") else ("L" if x == "L" else None)
+
+
+def _resolve(line):
+    """הסוג הסופי של כל תו בשורה מימין לשמאל: 'R', 'L' או 'EN' (מספר שנשאר מספר).
+    כללי W, ואחריהם N0 (זוגות סוגריים, BD16) ו-N1/N2 של UAX #9."""
     n = len(line)
-    if n == 0:
-        return line
     t = [_bidi_class(c) for c in line]
     for i in range(1, n - 1):                                   # W4
         if t[i] in ("ES", "CS") and t[i - 1] == "EN" and t[i + 1] == "EN":
@@ -168,23 +175,58 @@ def visual(line):
         elif t[i] == "EN" and last_strong == "L":
             t[i] = "L"
 
-    def strong(x):
-        return "R" if x in ("R", "EN") else ("L" if x == "L" else None)
+    # N0: זוג סוגריים מקבל כיוון אחד. בלי זה, "(GenBank)" ליד עברית יוצא עם סוגריים הפוכים
+    pairs, stack = [], []
+    for i, c in enumerate(line):                                # BD16
+        if t[i] != "ON":
+            continue
+        if c in _OPEN:
+            if len(stack) >= 63:
+                break
+            stack.append((_CLOSE[_OPEN.index(c)], i))
+        elif c in _CLOSE:
+            for k in range(len(stack) - 1, -1, -1):
+                if stack[k][0] == c:
+                    pairs.append((stack[k][1], i))
+                    del stack[k:]
+                    break
+    for o, c in sorted(pairs):
+        inside = {_strong(x) for x in t[o + 1:c]} - {None}
+        if "R" in inside:                                       # N0 b
+            d = "R"
+        elif "L" in inside:                                     # N0 c
+            d = "R"
+            for k in range(o - 1, -1, -1):
+                if _strong(t[k]):
+                    d = _strong(t[k])
+                    break
+        else:                                                   # N0 d
+            continue
+        t[o] = t[c] = d
+
     i = 0
     while i < n:                                                # N1/N2
         if t[i] in ("WS", "ON"):
             j = i
             while j < n and t[j] in ("WS", "ON"):
                 j += 1
-            before = strong(t[i - 1]) if i > 0 else "R"
-            after = strong(t[j]) if j < n else "R"
+            before = _strong(t[i - 1]) if i > 0 else "R"
+            after = _strong(t[j]) if j < n else "R"
             d = before if before == after else "R"
             for k in range(i, j):
                 t[k] = d
             i = j
         else:
             i += 1
-    levels = [1 if x == "R" else 2 for x in t]                  # I2
+    return t
+
+
+def visual(line):
+    """סדר התצוגה (משמאל לימין) של שורה אחת מימין לשמאל."""
+    n = len(line)
+    if n == 0:
+        return line
+    levels = [1 if x == "R" else 2 for x in _resolve(line)]     # I2
     chars = list(line)
     for i in range(n):                                          # L4
         if levels[i] == 1 and chars[i] in _MIRROR:
@@ -200,6 +242,29 @@ def visual(line):
         else:
             i += 1
     return "".join(chars[::-1])
+
+
+def _embed_line(line):
+    """שורה לווינדוס עם Tk 8.6: RLE...PDF, ובנוסף RLM/LRM בלתי נראה בכל מקום שבו סימן ניטרלי
+    (סוגריים, רווח, נקודתיים) צמוד לכיוון אחר מזה שהוא צריך לקבל לפי האלגוריתם המלא.
+    כך גם ווינדוס (שלא מיישם את כלל הסוגריים N0) מציג "(GenBank)" או "(Y-DNA + mtDNA יחד)" נכון."""
+    t = _resolve(line)
+    kind = [_bidi_class(c) for c in line]
+    neutral = [k in ("WS", "ON", "CS", "ES", "ET") and t[i] != "EN" for i, k in enumerate(kind)]
+    out = []
+    n = len(line)
+    for i, c in enumerate(line):
+        if not neutral[i]:
+            out.append(c)
+            continue
+        d = _strong(t[i])
+        mark = RLM if d == "R" else LRM
+        if (_strong(t[i - 1]) if i else "R") != d:            # השכן מימין בכתיבה (או תחילת השורה)
+            out.append(mark)
+        out.append(c)
+        if (_strong(t[i + 1]) if i < n - 1 else "R") != d:    # השכן הבא (או סוף השורה)
+            out.append(mark)
+    return RLE + "".join(out) + PDF
 
 
 def _windows_tk91_line(line):
@@ -240,7 +305,7 @@ def _prepare_line(line):
     if MODE == "visual":
         return visual(line)
     if MODE == "embed":
-        return line if line.startswith(RLE) else RLE + line + PDF
+        return line if line.startswith(RLE) else _embed_line(line)
     return _windows_tk91_line(line)
 
 
@@ -261,7 +326,7 @@ def prepare_title(text):
     בלינוקס מנהל החלונות מסדר בעצמו, ולכן הטקסט לא משתנה. בווינדוס: RLE...PDF."""
     if _SYSTEM != "Windows" or not isinstance(text, str) or not has_hebrew(text):
         return text
-    return RLE + text + PDF
+    return "\n".join(_embed_line(x) if has_hebrew(x) else x for x in text.split("\n"))
 
 
 def prepare_dialog(text):
@@ -270,7 +335,7 @@ def prepare_dialog(text):
     if not isinstance(text, str) or not has_hebrew(text):
         return text
     if _SYSTEM == "Windows":
-        return "\n".join(RLE + x + PDF if has_hebrew(x) else x for x in text.split("\n"))
+        return "\n".join(_embed_line(x) if has_hebrew(x) else x for x in text.split("\n"))
     if _SYSTEM == "Darwin":
         return text
     if MODE == "visual":
