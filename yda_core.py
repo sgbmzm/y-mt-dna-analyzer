@@ -814,7 +814,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     # מקור הנתונים של קבוצות אבותינו
     if ab_category:
         extra.append(T("Avotaynu groups: data of JewishDNA (jewishdna.net), with Avotaynu Online",
-                       "קבוצות אבותינו: נתונים של JewishDNA (jewishdna.net), עם Avotaynu Online"))
+                       "קבוצות אבותינו: נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
     # במקרה של תיקו - הענף המשותף לכל הענפים עם הציון הגבוה
     safe = safe_branch(clades, final_clade_index, yfull_tree_data)
     if safe and safe != name:
