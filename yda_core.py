@@ -87,6 +87,23 @@ The Jewish branch of each AB is the most specific branch known for it. On jewish
 - above the Jewish part of AB: below the linked branch of the AB, but above the branch in its name.
 - above ABs: there are ABs below this branch.
 
+Negative SNPs:
+The branch is found by yclade from the POSITIVE SNPs only. The negative SNPs of the file are checked afterwards on the path
+from the root of the tree to the branch that was found. A single negative SNP here and there is normal noise. A strong
+warning is shown when a whole branch on the path is negative (2 or more SNPs, none positive), or when many of the SNPs
+tested on the path are negative (3 or more, and at least 10%).
+Why a positive branch can contradict negatives on its path:
+1. A recurrent mutation: the same SNP arose again in another, unrelated line. One positive SNP of this kind can pull the
+   result into a wrong part of the tree - and then the SNPs of the real path come out negative. This is the main reason
+   to check the result.
+2. Reading errors: low coverage (few reads), a low-quality chip call, or contamination can give a false negative
+   (or a false positive).
+3. Chip files: a SNP on the opposite DNA strand (A/T, C/G) can be read the wrong way.
+4. hg19 files: a position that was converted (lifted over) wrongly, or a SNP in a repeated / palindromic region of Y.
+5. The tree: a SNP placed on a branch that is not reliable for everyone in it.
+What to do: save the clades to TXT and look at the next results; check the negative SNPs in the reads (BAM) or by a
+targeted test.
+
 The information about AB is not always accurate for two reasons:
 1. Only for some of the ABs is it known which branch they are on in the tree.
 2. Sometimes there is an error in the database for the corresponding branch. I try to check and update the information so that it is more accurate. The database can be updated - along with all the other files - through the menu.
@@ -139,6 +156,19 @@ https://github.com/sgbmzm/y-mt-dna-analyzer/tree/main
 - NOT in AB (לא בתוך AB): הענף של ה-AB עתיק מ-3500 שנה ולא אומת. הוא עתיק מדי כדי להיות כולו יהודי; יש יהודים איפשהו מתחתיו, אבל החלק היהודי לא ידוע.
 - above the Jewish part of AB (מעל החלק היהודי של AB): מתחת לענף שבקישור של ה-AB, אבל מעל הענף שבשם שלה.
 - above ABs (מעל קבוצות AB): יש קבוצות AB מתחת לענף הזה.
+
+ווריאנטים שליליים:
+הענף נמצא על ידי yclade לפי הווריאנטים החיוביים בלבד. אחר כך נבדקים הווריאנטים השליליים שבקובץ, לאורך המסלול
+משורש העץ עד הענף שנמצא. ווריאנט שלילי אחד פה ושם הוא רעש רגיל. אזהרה בולטת מוצגת כשענף שלם במסלול שלילי
+(2 ווריאנטים ומעלה, ואף אחד חיובי), או כשהרבה מהווריאנטים שנבדקו במסלול שליליים (3 ומעלה, ולפחות 10%).
+למה ענף חיובי יכול לסתור שליליים במסלול שלו:
+1. מוטציה חוזרת: אותו ווריאנט הופיע שוב בקו אחר, שאינו קשור. ווריאנט חיובי אחד כזה יכול למשוך את התוצאה לחלק
+   שגוי של העץ - ואז הווריאנטים של המסלול האמיתי יוצאים שליליים. זו הסיבה העיקרית לבדוק את התוצאה.
+2. טעויות קריאה: כיסוי נמוך (מעט קריאות), קריאה באיכות נמוכה בשבב, או זיהום, יכולים לתת שלילי שגוי (או חיובי שגוי).
+3. קובצי שבב: ווריאנט על הגדיל ההפוך של ה-DNA (A/T, C/G) יכול להיקרא הפוך.
+4. קובצי hg19: מיקום שהומר (lift over) לא נכון, או ווריאנט באזור חוזר / פלינדרומי של כרומוזום Y.
+5. העץ: ווריאנט שמשויך לענף, אבל לא אמין אצל כל מי שבענף.
+מה לעשות: לשמור את הענפים לקובץ TXT ולבדוק את התוצאות הבאות; לבדוק את הווריאנטים השליליים בקריאות (BAM) או בבדיקה ממוקדת.
 
 המידע על AB לא תמיד מדויק, משתי סיבות:
 1. רק לחלק מקבוצות ה-AB ידוע באיזה ענף בעץ הן נמצאות.
@@ -621,6 +651,7 @@ def path_evidence(clade, positives, negatives, yfull_tree_data):
     path = nx.shortest_path(graph, root, clade)
     path_pos = path_neg = 0
     negative_clades = []
+    negative_counts = {}  # ענף בדרך שכולו שלילי -> כמה ווריאנטים שליליים נבדקו בו
     for node in path:
         node_snps = yfull_tree_data.clade_snps.get(node, set())
         p = len(node_snps & positives)
@@ -629,13 +660,42 @@ def path_evidence(clade, positives, negatives, yfull_tree_data):
         path_neg += n
         if n and not p:  # ענף בדרך שכל הווריאנטים שנבדקו בו שליליים - סתירה ממשית
             negative_clades.append(node)
+            negative_counts[node] = n
     below_pos = below_neg = 0
     for node in nx.descendants(graph, clade):
         node_snps = yfull_tree_data.clade_snps.get(node, set())
         below_pos += len(node_snps & positives)
         below_neg += len(node_snps & negatives)
     return {"path_pos": path_pos, "path_neg": path_neg, "negative_clades": negative_clades,
-            "below_pos": below_pos, "below_neg": below_neg}
+            "negative_counts": negative_counts, "below_pos": below_pos, "below_neg": below_neg}
+
+
+# מתי להזהיר בבולט שהענף שנמצא סותר את השליליים במסלול שלו.
+# ווריאנט שלילי אחד פה ושם הוא רעש רגיל (טעות קריאה, כיסוי נמוך). מזהירים כשיש ענף במסלול שכל הווריאנטים שנבדקו בו
+# שליליים, ולפחות WARN_BRANCH_NEG מהם, או כשבסך הכל לפחות WARN_PATH_NEG שליליים והם לפחות WARN_PATH_RATIO מהנבדקים במסלול
+WARN_BRANCH_NEG = 2
+WARN_PATH_NEG = 3
+WARN_PATH_RATIO = 0.10
+
+
+def contradiction_warning(ev):
+    """אזהרה בולטת (או "") כשהענף שנמצא סותר הרבה ווריאנטים שליליים במסלול שלו"""
+    strong = [(n, c) for n, c in ev.get("negative_counts", {}).items() if c >= WARN_BRANCH_NEG]
+    tested = ev["path_pos"] + ev["path_neg"]
+    many = ev["path_neg"] >= WARN_PATH_NEG and tested and ev["path_neg"] / tested >= WARN_PATH_RATIO
+    if not strong and not many:
+        return ""
+    parts = []
+    if strong:
+        names = ", ".join(f"{n} ({c})" for n, c in strong[:4]) + (" ..." if len(strong) > 4 else "")
+        parts.append(T(f"on the path to this branch, every SNP tested in {names} is NEGATIVE",
+                       f"במסלול לענף הזה, כל הווריאנטים שנבדקו ב-{names} שליליים"))
+    if many:
+        parts.append(T(f"{ev['path_neg']} of the {tested} SNPs tested on the path are negative",
+                       f"{ev['path_neg']} מתוך {tested} הווריאנטים שנבדקו במסלול שליליים"))
+    return (T("!!! WARNING: ", "!!! אזהרה: ") + "; ".join(parts) + ".\n" +
+            T("The branch may be wrong (see Help - why this happens). Check the next results (Save Clades to TXT).",
+              "ייתכן שהענף שגוי (בעזרה: למה זה קורה). כדאי לבדוק את התוצאות הבאות (שמור ענפים לקובץ TXT)."))
 
 
 def order_ties_by_contradictions(clades, negatives, yfull_tree_data):
@@ -844,8 +904,10 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     if ab_category in ("in", "maybe"):
         extra += [f"{r['AB-Group']}: {r['Note']}" for r in ab_rows if r.get('Note')]
     # כמה ווריאנטים נבדקו בדרך לענף ומתחתיו (רק כשיש קובץ דנ"א)
+    warning = ""
     if positives is not None and negatives is not None:
         ev = path_evidence(name, positives, negatives, yfull_tree_data)
+        warning = contradiction_warning(ev)
         extra.append(T(f"SNPs on the path to this branch: {ev['path_pos']} positive, {ev['path_neg']} negative",
                          f"ווריאנטים בדרך לענף הזה: {ev['path_pos']} חיוביים, {ev['path_neg']} שליליים"))
         if ev["negative_clades"]:
@@ -896,6 +958,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
                 f" TMRCA:   {tmrca} ybp\n"
                 f" FORMED:  {formed} ybp\n")
     text = (
+        (warning + "\n" if warning else "") +
         head +
         f"{ab_string_multiline}"
         + "".join(f"\n{line}" for line in extra)
@@ -917,7 +980,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     return {"name": name, "tmrca": tmrca, "formed": formed, "ab_string": ab_string,
             "yfull_link": yfull_link, "ftdna_link": ftdna_link, "ab_link": ab_link,
             "text": text, "next_index": next_index, "has_tie": has_tie,
-            "verdict": verdict, "ab_category": ab_category, "details": details}
+            "verdict": verdict, "ab_category": ab_category, "details": details, "warning": warning}
 
 
 MORE_RESULT_WARNING = "\n\nwarning!: There is more result with the same 'score'\nOne of them may be wrong \nsave results and check it"
