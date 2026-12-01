@@ -29,7 +29,8 @@ def main(keep=None):
     he = app_lang.get_lang(DATA_DIR) == "he"
 
     def L(en, he_txt):
-        return app_lang.rtl(he_txt) if he else en
+        """טקסט בשפה הנוכחית (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
+        return he_txt if he else en
 
     root = tk.Tk()
     if not keep and not app_lang.accept_terms(root):  # תנאי השימוש (לא בפתיחה מחדש אחרי החלפת שפה)
@@ -149,7 +150,7 @@ def main(keep=None):
                     "ב-Thonny: Tools -> Manage packages -> להתקין:  yclade,  networkx,  platformdirs\n"
                     "(או בטרמינל:  pip install yclade networkx platformdirs)\n\n"
                     "אחר כך לסגור ולפתוח מחדש את התוכנה. לשונית mtDNA עובדת גם בלעדיהן.")
-            tk.Label(f_y, text=msg, fg="red", justify="left", font=("Arial", 12)).pack(padx=20, pady=30, anchor="w")
+            tk.Label(f_y, text=msg, fg="red", justify="right" if he else "left", font=("Arial", 12)).pack(padx=20, pady=30, anchor="e" if he else "w")
             return
         yda_gui.on_switch_language = relaunch
         yda_gui.build(parent=f_y)

@@ -4,8 +4,12 @@
 import json
 import os
 
+import hebrew_ui
+
+# כל טקסט שמוצג עובר דרך tk_hebrew_fix (ראו hebrew_ui.py). לכן בקוד כותבים טקסט רגיל, בלי סימני כיוון
+hebrew_ui.install()
+
 SETTINGS_FILE = "mtda_settings.json"
-RLE, PDF = "\u202b", "\u202c"
 
 
 def get_lang(data_dir):
@@ -32,21 +36,16 @@ def set_lang(data_dir, lang):
         pass
 
 
-def rtl(text):
-    """כל שורה עטופה בסימני כיוון (RLE...PDF), כדי ש-Windows יציג אותה מימין לשמאל"""
-    return "\n".join(RLE + x + PDF if x.strip() else x for x in str(text).split("\n"))
-
-
 def confirm_hebrew(messagebox):
     """הודעה (באנגלית ובעברית) לפני מעבר לעברית. מחזירה True אם המשתמש אישר"""
     return messagebox.askokcancel(
         "Hebrew display / תצוגה בעברית",
-        "The Hebrew display is less good than the English one: tkinter does not fully support right-to-left text,\n"
-        "so words, numbers and branch names may appear in the wrong place in a line. Use it with care,\n"
-        "and check important results in English.\n\n"
-        "התצוגה בעברית פחות טובה מהתצוגה באנגלית: tkinter לא תומך באופן מלא בטקסט מימין לשמאל,\n"
-        "ולכן מילים, מספרים ושמות ענפים עלולים לקפוץ למקום הלא נכון בשורה. יש להשתמש בזהירות,\n"
-        "ולבדוק תוצאות חשובות באנגלית.\n\n"
+        "The program and its results were written first in English. The Hebrew translation may be less exact,\n"
+        "so check important results in English.\n"
+        "In the reports, lines are selected and copied whole (not part of a line).\n\n"
+        "התוכנה והתוצאות שלה נכתבו קודם באנגלית, והתרגום לעברית עלול להיות פחות מדויק.\n"
+        "לכן כדאי לבדוק תוצאות חשובות גם באנגלית.\n"
+        "בדוחות, בחירה והעתקה הן של שורות שלמות (לא חלק משורה).\n\n"
         "Switch to Hebrew? / לעבור לעברית?")
 
 
