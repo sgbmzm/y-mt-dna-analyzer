@@ -40,7 +40,26 @@ def _mainloop(self, *a):
         yda_gui.reset_user()  # בלי קובץ (בקובץ הבדיקה אין Y): הענף מחושב מהווריאנט עצמו
         yda_gui.entry_search.insert(0, snp)
         yda_gui.check_search_input()
-        self.after(3000, grab)
+        self.after(3000, conflict if os.environ.get("YDA_TEST_CONFLICT") else grab)
+
+    def conflict():
+        # בדיקה של מצב סתירה: אחד הענפים "אחים" מקבל חיובי אחד יותר מהענף הנכון, ו-4 שליליים במסלול שלו
+        import networkx as nx
+        t = yda_gui.yfull_tree_data
+        g = t.graph
+        P = next(n for n in sorted(g) if len(nx.ancestors(g, n)) > 15 and
+                 sum(1 for c in g.successors(n) if len(t.clade_snps.get(c, ())) >= 6) >= 2)
+        X, Y = [c for c in sorted(g.successors(P)) if len(t.clade_snps.get(c, ())) >= 6][:2]
+        shared = set()
+        for a in list(nx.ancestors(g, P)) + [P]:
+            shared |= set(sorted(t.clade_snps.get(a, set()))[:2])
+        xs, ys = sorted(t.clade_snps[X]), sorted(t.clade_snps[Y])
+        pos = shared | set(xs[:3]) | set(ys[:2])
+        yda_gui.user_loaded = True
+        yda_gui.user_evidence = (pos, set(xs[3:7]))
+        yda_gui.last_positive_snp_string = ", ".join(x + "+" for x in sorted(pos))
+        yda_gui.run_calculate_clade()
+        self.after(1500, grab)
 
     def grab():
         from PIL import ImageGrab

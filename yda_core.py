@@ -101,6 +101,11 @@ Why a positive branch can contradict negatives on its path:
 3. Chip files: a SNP on the opposite DNA strand (A/T, C/G) can be read the wrong way.
 4. hg19 files: a position that was converted (lifted over) wrongly, or a SNP in a repeated / palindromic region of Y.
 5. The tree: a SNP placed on a branch that is not reliable for everyone in it.
+A second ranking (positives minus negatives on the path, like yclade's score with negatives) is made for the top 50
+branches. If it puts the same branch first - fine. If another branch comes first, the negatives change the result: the
+branch shown big is the one common to both possibilities (where they split), the two possibilities are listed under it
+(each with its positives, negatives and Jewish group), and the Jewish group is decided by the common branch. The YFull /
+FTDNA / group buttons open the common branch, and ask whether to open the two possibilities too.
 What to do: save the clades to TXT and look at the next results; check the negative SNPs in the reads (BAM) or by a
 targeted test.
 
@@ -168,6 +173,10 @@ https://github.com/sgbmzm/y-mt-dna-analyzer/tree/main
 3. קובצי שבב: ווריאנט על הגדיל ההפוך של ה-DNA (A/T, C/G) יכול להיקרא הפוך.
 4. קובצי hg19: מיקום שהומר (lift over) לא נכון, או ווריאנט באזור חוזר / פלינדרומי של כרומוזום Y.
 5. העץ: ווריאנט שמשויך לענף, אבל לא אמין אצל כל מי שבענף.
+לענפים המובילים (50) נעשה דירוג שני: חיוביים פחות שליליים במסלול (כמו הציון של yclade עם שליליים). אם גם בו אותו
+ענף ראשון - בסדר. אם ענף אחר ראשון, השליליים משנים את התוצאה: בגדול מוצג הענף המשותף לשתי האפשרויות (נקודת
+הפיצול), מתחתיו שתי האפשרויות (לכל אחת החיוביים, השליליים והקבוצה היהודית שלה), והקבוצה היהודית נקבעת לפי
+הענף המשותף. הכפתורים של YFull / FTDNA / הקבוצה פותחים את הענף המשותף, ושואלים אם לפתוח גם את שתי האפשרויות.
 מה לעשות: לשמור את הענפים לקובץ TXT ולבדוק את התוצאות הבאות; לבדוק את הווריאנטים השליליים בקריאות (BAM) או בבדיקה ממוקדת.
 
 המידע על AB לא תמיד מדויק, משתי סיבות:
@@ -729,6 +738,84 @@ def safe_branch(clades, final_clade_index, yfull_tree_data):
     graph = yfull_tree_data.graph
     common = set.intersection(*[set(nx.ancestors(graph, n)) | {n} for n in tied])
     return max(common, key=lambda n: len(nx.ancestors(graph, n))) if common else None
+
+
+######################################################################################################
+                    # דירוג שני: חיוביים פחות שליליים
+######################################################################################################
+# yclade מדרג לפי החיוביים בלבד (השליליים לא נותנים לו, כי בקובץ עם כיסוי נמוך חלק מהם טעויות קריאה).
+# כאן מדרגים שוב את הענפים המובילים לפי חיוביים פחות שליליים במסלול (כמו הציון של yclade עם שליליים).
+# אותו ענף ראשון בשני הדירוגים - אישור. ענף ראשון שונה - סתירה: מוצג בגדול הענף המשותף לשניהם (נקודת הפיצול),
+# ומתחתיו שתי האפשרויות. הקישורים פותחים את הענף המשותף, ואפשר לבחור לפתוח גם את שתי האפשרויות (כמו ב-mtDNA)
+
+RANK2_TOP_N = 50  # כמה ענפים מובילים מדרגים שוב
+
+
+class CladeLike:
+    """ענף שלא חייב להיות ברשימה של yclade (למשל נקודת הפיצול) - עם אותם שדות שצריך להצגה"""
+
+    def __init__(self, name, yfull_tree_data):
+        self.name = name
+        self.age_info = yfull_tree_data.clade_age_infos.get(name)
+        self.score = None
+
+
+def _path_counts(name, positives, negatives, yfull_tree_data, memo):
+    """(חיוביים, שליליים) במסלול משורש העץ עד הענף - בלי הצאצאים (מהיר)"""
+    tot_p = tot_n = 0
+    for node in list(nx.ancestors(yfull_tree_data.graph, name)) + [name]:
+        if node not in memo:
+            s = yfull_tree_data.clade_snps.get(node, set())
+            memo[node] = (len(s & positives), len(s & negatives))
+        p, n = memo[node]
+        tot_p += p
+        tot_n += n
+    return tot_p, tot_n
+
+
+def negatives_check(clades, positives, negatives, yfull_tree_data, top_n=RANK2_TOP_N):
+    """
+    הדירוג השני על הענפים המובילים. None אם הענף הראשון נשאר ראשון גם כשסופרים את השליליים.
+    אחרת מילון: best = (שם, חיוביים, שליליים) של הראשון לפי yclade, clean = אותו דבר לראשון לפי הדירוג השני,
+    split = הענף המשותף לשניהם (נקודת הפיצול)
+    """
+    if not clades or not negatives:
+        return None
+    memo = {}
+    counts = {c.name: _path_counts(c.name, positives, negatives, yfull_tree_data, memo) for c in clades[:top_n]}
+    first = clades[0].name
+    score2 = {n: p - q for n, (p, q) in counts.items()}
+    top2 = max(score2.values())
+    if score2[first] >= top2:
+        return None
+    clean = sorted((n for n in counts if score2[n] == top2), key=lambda n: (-counts[n][0], n))[0]
+    graph = yfull_tree_data.graph
+    common = (set(nx.ancestors(graph, first)) | {first}) & (set(nx.ancestors(graph, clean)) | {clean})
+    split = max(common, key=lambda n: len(nx.ancestors(graph, n))) if common else first
+    return {"best": (first, *counts[first]), "clean": (clean, *counts[clean]), "split": split}
+
+
+def ab_verdict(name, ab_data, yfull_tree_data):
+    """משפט הקבוצה היהודית של ענף, וקישור לקבוצה (או None)"""
+    _s, ab_link, category, rows = get_ab_from_clade(name, ab_data, yfull_tree_data)
+    groups = ", ".join(r['AB-Group'] for r in rows)
+    return T(AB_SUMMARY, AB_SUMMARY_HE)[category].format(groups=groups, count=len(rows)), ab_link
+
+
+def conflict_text(conflict, ab_data, yfull_tree_data):
+    """האזהרה כשהשליליים משנים את הענף הראשון: הענף המשותף ושתי האפשרויות"""
+    (b, bp, bn), (c, cp, cn) = conflict["best"], conflict["clean"]
+    bv, _ = ab_verdict(b, ab_data, yfull_tree_data)
+    cv, _ = ab_verdict(c, ab_data, yfull_tree_data)
+    return T(
+        f"!!! The negative SNPs change the result. Shown: the branch common to both possibilities ({conflict['split']}).\n"
+        f"Possibility 1: {b} - the most positive SNPs ({bp}), but {bn} negative on its path - {bv}\n"
+        f"Possibility 2: {c} - {cp} positive, {cn} negative on its path - {cv}\n"
+        f"Which one is right: check the negative SNPs (reads / a targeted test). See Help.",
+        f"!!! הווריאנטים השליליים משנים את התוצאה. מוצג הענף המשותף לשתי האפשרויות ({conflict['split']}).\n"
+        f"אפשרות 1: {b} - הכי הרבה חיוביים ({bp}), אבל {bn} שליליים במסלול שלו - {bv}\n"
+        f"אפשרות 2: {c} - {cp} חיוביים, {cn} שליליים במסלול שלו - {cv}\n"
+        f"מי מהן נכונה: כדאי לבדוק את הווריאנטים השליליים (בקריאות / בבדיקה ממוקדת). ראה עזרה.")
 
 
 AB_SUMMARY_HE = {

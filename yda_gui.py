@@ -249,6 +249,7 @@ def reset_user():
     last_yfull_link = ""
     last_ftdna_link = ""
     last_ab_link = None
+    last_alternatives.clear()
 
 
 # פונקצייה לביטול טעינת קובץ הרפרנס
@@ -516,8 +517,24 @@ def run_calculate_clade(Final_clade_index = 0):
 
         # חישוב כל מה שמוצג על הענף: שם, גיל, קבוצת אבותינו והלינקים
         positives, negatives = user_evidence if (user_loaded and user_evidence) else (None, None)
-        result = clade_result(clades, Final_clade_index, last_ab_data, yfull_tree_data, last_ref_file_info['ref'], user_loaded,
-                              positives=positives, negatives=negatives)
+        # דירוג שני (חיוביים פחות שליליים): אם הוא משנה את הענף הראשון - מוצג הענף המשותף, ומתחתיו שתי האפשרויות
+        conflict = None
+        if positives is not None and Final_clade_index == 0:
+            conflict = _core.negatives_check(clades, positives, negatives, yfull_tree_data)
+        global last_alternatives
+        last_alternatives = []
+        if conflict:
+            result = clade_result([_core.CladeLike(conflict["split"], yfull_tree_data)], 0, last_ab_data, yfull_tree_data,
+                                  last_ref_file_info['ref'], user_loaded, positives=positives, negatives=negatives)
+            result["warning"] = _core.conflict_text(conflict, last_ab_data, yfull_tree_data)
+            result["has_tie"] = False
+            for nm in (conflict["best"][0], conflict["clean"][0]):
+                last_alternatives.append((nm, f"https://www.yfull.com/tree/{nm}/",
+                                          f"https://discover.familytreedna.com/y-dna/{nm}/tree/",
+                                          _core.ab_verdict(nm, last_ab_data, yfull_tree_data)[1]))
+        else:
+            result = clade_result(clades, Final_clade_index, last_ab_data, yfull_tree_data, last_ref_file_info['ref'], user_loaded,
+                                  positives=positives, negatives=negatives)
         last_ab_link = result["ab_link"]
         last_yfull_link = result["yfull_link"]
         last_ftdna_link = result["ftdna_link"]
@@ -532,7 +549,7 @@ def run_calculate_clade(Final_clade_index = 0):
         # לאחר שיש תוצאות הנחת כפתורי הלינקים לאילנות וייפול ופטדנא וכפתור שמירת התוצאות
         btn_yfull.grid(row=3, column=2, padx=5, pady=5)
         btn_ftdna.grid(row=4, column=2, padx=5, pady=5)
-        if last_ab_link: # זה אומר שנמצא בתוך ab ולכן יש לינק
+        if last_ab_link or any(a[3] for a in last_alternatives): # יש קבוצת אבותינו לענף, או לאחת האפשרויות
             btn_ab.grid(row=5, column=2, padx=5, pady=5)
         else:
             btn_ab.grid_forget()
@@ -578,6 +595,24 @@ def save_clades_to_file():
 
 # ------------------------
 # פונקצייה לבדיקת שם סניפ או מיקום גנומי בנתוני המשתמש וברפרנס ומה הענף המתאים בוויפול ובאבותינו לווריאנט המבוקש
+last_alternatives = []  # כשהשליליים משנים את התוצאה: [(שם, קישור YFull, קישור FTDNA, קישור קבוצה)] של שתי האפשרויות
+
+
+def open_result_links(kind):
+    """kind: 1 = YFull, 2 = FTDNA, 3 = קבוצת אבותינו. נפתח הענף שמוצג (המשותף, כשיש סתירה).
+    כשיש שתי אפשרויות - שואלים אם לפתוח גם אותן (כמו ב-mtDNA: הענף הוודאי, ואחר כך האפשריים)"""
+    main = {1: last_yfull_link, 2: last_ftdna_link, 3: last_ab_link}[kind]
+    if main:
+        webbrowser.open_new(main)
+    alts = [(a[0], a[kind]) for a in last_alternatives if a[kind] and a[kind] != main]
+    if alts and messagebox.askyesno(
+            L("Open branch", "פתיחת ענף"),
+            L("Open also the two possibilities (NOT confirmed):\n" + "\n".join(n for n, _l in alts) + " ?",
+              "לפתוח גם את שתי האפשרויות (שאינן ודאיות):\n" + "\n".join(n for n, _l in alts) + " ?")):
+        for _n, link in alts:
+            webbrowser.open_new(link)
+
+
 # צבע משפט הקבוצה היהודית לפי הקטגוריה
 VERDICT_COLORS = {"in": "dark green", "maybe": "#c06000", "old": "#a04000", "between": "#a04000", "above": "#1f4fa0", None: "gray30"}
 
@@ -762,9 +797,9 @@ def build(parent=None):
     result_label.pack()
 
     # כפתורי לינקיף לעצים של y-dna. ולאתר גואיש דנא, וכפתור לשמירת תוצאות מלאות של yclade. # הגריד שלהם נמצא בפונקציית חישוב הקלייד
-    btn_yfull = tk.Button(root, text=L("open clade in Yfull Tree"), command= lambda: webbrowser.open_new(last_yfull_link))
-    btn_ftdna = tk.Button(root, text=L("open clade in FTDNA-Discover Tree"), command= lambda: webbrowser.open_new(last_ftdna_link))
-    btn_ab = tk.Button(root, text=L("open AB in JewishDNA website"), command= lambda: webbrowser.open_new(last_ab_link))
+    btn_yfull = tk.Button(root, text=L("open clade in Yfull Tree"), command= lambda: open_result_links(1))
+    btn_ftdna = tk.Button(root, text=L("open clade in FTDNA-Discover Tree"), command= lambda: open_result_links(2))
+    btn_ab = tk.Button(root, text=L("open AB in JewishDNA website"), command= lambda: open_result_links(3))
     btn_save_results = tk.Button(root, text=L("Save Clades to TXT"), command=save_clades_to_file)
 
     ##########################################################################################################3
