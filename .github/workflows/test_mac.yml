@@ -24,7 +24,7 @@ jobs:
         python-version: "3.11"
 
     - name: Install
-      run: pip install pyinstaller pillow platformdirs yclade networkx
+      run: pip install pyinstaller pillow platformdirs yclade networkx "tk-hebrew-fix>=0.5"
 
     - name: Make test files
       run: |
