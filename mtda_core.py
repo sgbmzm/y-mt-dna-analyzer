@@ -2842,7 +2842,7 @@ def private_segments(sample, files_dir=None):
                 cs = sorted(((c, m) for (r, c), m in countries.items() if r == k[1]), key=lambda x: -x[1])
                 ctxt = ", ".join(f"{c} {m}" for c, m in cs[:6]) + (T(" ...", " ...") if len(cs) > 6 else "")
                 add(f"    {_gname(k[1])} {_frac(n, eligible[k])}: {ctxt}")
-        refs = [(T("Jews by own statement (GenBank)", "יהודים לפי הצהרה עצמית ב-GenBank") if k[1] == "self"
+        refs = [(T("Jews by own statement (GenBank)", "יהודים ב-GenBank לפי הצהרה עצמית") if k[1] == "self"
                  else T("Israel, no community (probably mostly Arabs)", "ישראל בלי קהילה (כנראה בעיקר ערבים)"), n, k)
                 for k, n in counts.items() if k[0] == "R"]
         if refs:
@@ -3073,7 +3073,7 @@ def population_segments(mtree, sample, results, pop):
             for g, n in conf[k].items():
                 if g and g.startswith("(ref) ") and n:
                     label = (T("Israel, no community (probably mostly Arabs)", "ישראל בלי קהילה (כנראה בעיקר ערבים)")
-                             if "Israel" in g else T("Jews by own statement (GenBank)", "יהודים לפי הצהרה עצמית ב-GenBank"))
+                             if "Israel" in g else T("Jews by own statement (GenBank)", "יהודים ב-GenBank לפי הצהרה עצמית"))
                     refs.append(f"{label} {_frac(n, pop.totals.get((k, g), 0))} {kname[k]}")
         if refs:
             add(T("For reference only: ", "להשוואה בלבד: ") + "; ".join(refs), "caution")
