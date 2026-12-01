@@ -835,7 +835,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
 
     # שורת סיכום בראש התוצאה
     group_names = ", ".join(r['AB-Group'] for r in ab_rows)
-    summary = T(f"SUMMARY: {name} - ", f"סיכום: {name} - ") + T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows))
+    verdict = T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows))
+    summary = T(f"SUMMARY: {name} - ", f"סיכום: {name} - ") + verdict
 
     # שורות נוספות מתחת לקבוצות אבותינו
     extra = []
@@ -861,9 +862,13 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
             extra += lines
             branch = (r.get("FTDNA branch") or "").strip()
             if state == "positive":
-                summary += T(f"\nFTDNA: in the Jewish branch {branch} ({r['AB-Group']})", f"\nFTDNA: בענף היהודי {branch} ({r['AB-Group']})")
+                add = T(f"\nFTDNA: in the Jewish branch {branch} ({r['AB-Group']})", f"\nFTDNA: בענף היהודי {branch} ({r['AB-Group']})")
+                summary += add
+                verdict += add
             elif state == "negative":
-                summary += T(f"\nFTDNA: NOT in the Jewish branch {branch} ({r['AB-Group']})", f"\nFTDNA: לא בענף היהודי {branch} ({r['AB-Group']})")
+                add = T(f"\nFTDNA: NOT in the Jewish branch {branch} ({r['AB-Group']})", f"\nFTDNA: לא בענף היהודי {branch} ({r['AB-Group']})")
+                summary += add
+                verdict += add
     # מקור הנתונים של קבוצות אבותינו
     if ab_category:
         extra.append(T("Avotaynu groups: data of JewishDNA (jewishdna.net), with Avotaynu Online",
@@ -896,13 +901,23 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         + "".join(f"\n{line}" for line in extra)
     )
 
+    # לתצוגה במסך: השם גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים (בלי לחזור על השם והסיכום)
+    run_txt = T("User DNA file" if run_for_user else "Y-SNP check", 'קובץ הדנ"א' if run_for_user else "בדיקת ווריאנט")
+    details = "\n".join([
+        T(f"Run for: {run_txt}", f"הורץ עבור: {run_txt}"),
+        T(f"YFull tree {yfull_tree_data.version}, reference {ref_type}", f"עץ YFull {yfull_tree_data.version}, רפרנס {ref_type}"),
+        T(f"Common ancestor (TMRCA): {tmrca} years ago   |   Formed: {formed} years ago",
+          f"אב משותף (TMRCA): לפני {tmrca} שנה   |   נוצר: לפני {formed} שנה"),
+    ] + ([ab_string_multiline.strip("\n")] if ab_string_multiline.strip() else []) + extra)
+
     # בדיקה בטוחה עם wrap-around
     next_index = (final_clade_index + 1) % len(clades)
     has_tie = len(clades) >= 2 and clades[final_clade_index].score == clades[next_index].score
 
     return {"name": name, "tmrca": tmrca, "formed": formed, "ab_string": ab_string,
             "yfull_link": yfull_link, "ftdna_link": ftdna_link, "ab_link": ab_link,
-            "text": text, "next_index": next_index, "has_tie": has_tie}
+            "text": text, "next_index": next_index, "has_tie": has_tie,
+            "verdict": verdict, "ab_category": ab_category, "details": details}
 
 
 MORE_RESULT_WARNING = "\n\nwarning!: There is more result with the same 'score'\nOne of them may be wrong \nsave results and check it"
@@ -2005,7 +2020,27 @@ def lookup_snp(search_input, reference_positions_dict, reference_names_dict, use
 
 def reference_rows_text(fields_reference):
     """אם יש כמה ווריאנטים לאותו מיקום גנומי זה יציג כל אחד בשורה נפרדת"""
-    return "\n".join(str(item) for item in fields_reference)
+    out = []
+    for item in fields_reference:
+        if isinstance(item, dict) and "name" in item:
+            out.append(T(f"{item.get('name')}: position {item.get('pos')}, {item.get('ref')} > {item.get('alt')}",
+                         f"{item.get('name')}: מיקום {item.get('pos')}, {item.get('ref')} > {item.get('alt')}"))
+        else:
+            out.append(str(item))
+    return "\n".join(out)
+
+
+def user_snp_text(fields_user):
+    """השורה של המשתמש במיקום שחיפשו - בצורה קריאה (חיובי / שלילי, הבסיס בקובץ, מספר הקריאות)"""
+    if not isinstance(fields_user, dict):
+        return str(fields_user)
+    state = {"Yes": T("POSITIVE", "חיובי"), "No": T("negative", "שלילי")}.get(fields_user.get("is_positive"), T("unknown", "לא ידוע"))
+    lines = [T(f"In the DNA file: {state}", f"בקובץ הדנ\"א: {state}"),
+             T(f"position {fields_user.get('pos')}, base in the file: {fields_user.get('allele', '?')}",
+               f"מיקום {fields_user.get('pos')}, הבסיס בקובץ: {fields_user.get('allele', '?')}")]
+    if fields_user.get("reads"):
+        lines.append(T(f"reads: {fields_user['reads']}", f"קריאות: {fields_user['reads']}"))
+    return "\n".join(lines)
 
 
 def search_positive_snp_string(search_input, fields_reference):
