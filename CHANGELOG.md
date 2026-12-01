@@ -9,6 +9,10 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Y-DNA: a branch above Jewish groups no longer reads like a Jewish result ("cannot tell if Jewish: the result does
+  not reach any Jewish group"), in gray. A bold line shows positives vs negatives on the path, and the negative SNPs
+  are listed with their branches. Scattered negatives (maybe chip / reading errors) give an orange note; a whole
+  negative branch or a change of the result stays a red warning.
 - Y-DNA: a second ranking of the top 50 branches by positives minus negatives on the path. When it puts another
   branch first, the branch common to both is shown big, the two possibilities under it (positives, negatives,
   Jewish group of each), and the links open the common branch first and ask about the two possibilities.
