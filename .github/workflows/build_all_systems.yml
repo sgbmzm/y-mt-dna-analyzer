@@ -83,7 +83,7 @@ jobs:
     - name: Install mtda common dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install platformdirs yclade networkx "tk-hebrew-fix>=0.5"
+        pip install platformdirs yclade networkx "tk-hebrew-fix>=0.5.1"
 
     - name: Install pillow and pyinstaller
       run: |
