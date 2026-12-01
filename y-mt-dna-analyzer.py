@@ -93,9 +93,9 @@ def main(keep=None):
         root.update()
         keep["y_path"] = paths[0]
         parts["y"].load_user_dna_file(paths[0])
-        status.config(text=L(f"{names}: done - see the two tabs (Y-DNA / mtDNA)", f"{names}: הסתיים - ראה בשתי הלשוניות (Y-DNA / mtDNA)"), fg="green")
+        status.config(text=L(f"{names}: done - see the two tabs (Y-DNA / mtDNA)", f"{names}: הסתיים - ראה בשתי הלשוניות, Y-DNA ו-mtDNA"), fg="green")
 
-    tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\n(Y-DNA + mtDNA יחד)"), font=("Arial", 10, "bold"),
+    tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
               command=open_file).pack(side="left", padx=4)
 
     # קבצים נפרדים לכל קו (אותו אדם): פתיחה לחלק אחד בלבד. מוסתר בתפריט קטן כדי שיהיה כפתור פתיחה אחד בולט
