@@ -9,6 +9,9 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- BAM files no longer freeze the program after reading: the negative SNPs (hundreds of thousands in a BAM) are
+  converted to tree names without duplicates, and the order of tied branches counts only the negatives on the path
+  (it went over all the sub-branches of high branches before).
 - Y-DNA result screen is short: the branch name, a short Jewish-group headline (with the explanation in a second line),
   positives vs negatives, the age and only important notes. Everything else is in a new "All details of the result"
   window, sorted in sections (the branch, Avotaynu groups, SNPs of the file, negative SNPs by branch).
