@@ -9,6 +9,13 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Faster after reading a file (the window turned black for a few seconds, mostly in Windows): the Hebrew text in the
+  mtDNA tabs is wrapped with stored character widths instead of measuring the line after every word, the tree depths
+  are calculated once, the Avotaynu groups are prepared when the program opens, and the window is redrawn between steps.
+- Y-DNA: ideas of YSEQ Clade Finder (hprovyn/clade-finder) in the second ranking: each branch on the path is judged by
+  itself (share of positive SNPs, -1 to +1); negatives on the last branch itself are not counted as a contradiction,
+  but a last branch with more negatives than positives goes up to the branch above; a star after the name (J-L243*)
+  when all the tested sub-branches are negative (paragroup).
 - Y-DNA: a branch above Jewish groups no longer reads like a Jewish result ("cannot tell if Jewish: the result does
   not reach any Jewish group"), in gray. A bold line shows positives vs negatives on the path, and the negative SNPs
   are listed with their branches. Scattered negatives (maybe chip / reading errors) give an orange note; a whole

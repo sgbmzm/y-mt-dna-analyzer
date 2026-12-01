@@ -117,12 +117,31 @@ def run_gui(state=None, parent=None, on_lang=None):
         box.config(state="disabled")
 
     rtl_segments = {}
+    fonts_cache = {}  # גופן -> (Font, מילון רוחב של כל תו). מדידה של כל תו פעם אחת במקום מדידת השורה אחרי כל מילה
+                      # (בווינדוס כל מדידה איטית, ובקובץ עם הרבה שורות התוכנה "קפאה" לכמה שניות)
+
+    def font_of(spec):
+        import tkinter.font as tkfont
+        key = str(spec)
+        if key not in fonts_cache:
+            fonts_cache[key] = (tkfont.Font(font=spec), {})
+        return fonts_cache[key]
+
+    def text_width(fw, text):
+        """רוחב הטקסט בפיקסלים: סכום הרוחב של כל תו (כל תו נמדד פעם אחת בלבד)"""
+        font, widths = fw
+        total = 0
+        for ch in text:
+            w = widths.get(ch)
+            if w is None:
+                w = widths[ch] = font.measure(ch)
+            total += w
+        return total
 
     def insert_rtl(box, segs):
-        import tkinter.font as tkfont
         all_rtl = box in (summary_box, pop_box, own_box)
         width = max(200, box.winfo_width() - 40)
-        base = tkfont.Font(font=box.cget("font"))
+        base = font_of(box.cget("font"))
         lines = [[]]  # כל שורה: רשימה של (טקסט, סגנון)
         for chunk, tag in segs:
             for i, part in enumerate(chunk.split("\n")):
@@ -134,9 +153,9 @@ def run_gui(state=None, parent=None, on_lang=None):
             line = "".join(p for p, _ in parts)
             tag = max(parts, key=lambda x: len(x[0]))[1] if parts else None
             f = box.tag_cget(tag, "font") if tag else ""
-            font = tkfont.Font(font=f) if f else base
+            font = font_of(f) if f else base
             rtl = ("rtl",) if all_rtl or htk.has_hebrew(line) else ()
-            if len(parts) > 1 and (rtl or font.measure(line) > width or not htk.line_fits(line)):
+            if len(parts) > 1 and (rtl or text_width(font, line) > width or not htk.line_fits(line)):
                 parts = [(line, tag)]  # חלקים בסגנונות שונים באותה שורה עברית לא יוצגו בסדר הנכון - שורה אחת בסגנון אחד
             end = "\n" if n < len(lines) - 1 else ""
             if len(parts) > 1:
@@ -144,15 +163,19 @@ def run_gui(state=None, parent=None, on_lang=None):
                     htk.text_insert(box, "end", p, (t,) if t else ())
                 box.insert("end", end)
                 continue
-            out, cur = [], ""
+            out, cur, cur_w = [], "", 0
+            space = text_width(font, " ")  # רוחב רווח אחד
             for word in line.split(" "):
+                w = text_width(font, word)
                 test = (cur + " " + word) if cur else word
+                test_w = (cur_w + space + w) if cur else w
                 # גם שורה צרה נשברת אם היא ארוכה מדי לציור בבת אחת (ווינדוס: עד 200 בתים - htk.line_fits)
-                if cur and (font.measure(test) > width or not htk.line_fits(test)):
+                if cur and (test_w > width or not htk.line_fits(test)):
                     out.append(cur)
                     cur = "   " + word if line.startswith(" ") else word
+                    cur_w = text_width(font, cur)
                 else:
-                    cur = test
+                    cur, cur_w = test, test_w
             out.append(cur)
             htk.text_insert(box, "end", "\n".join(out) + end, ((tag,) if tag else ()) + rtl)
 
@@ -391,11 +414,13 @@ def run_gui(state=None, parent=None, on_lang=None):
             safe = g["results"].safe["name"] if g["results"].safe else best
             sf = g["results"].safe or {}
             set_box(summary_box, plain_summary_segments(mtree, sample, g["results"]))
+            root.update()  # לצייר את החלון בין השלבים (בלי זה בווינדוס החלון נהיה שחור עד סוף החישוב)
             set_box(muts_box, mutations_text(sample))
             if g["pop"]:
                 set_box(pop_box, population_segments(mtree, sample, g["results"], g["pop"]))
             else:
                 set_box(pop_box, L("The population summary is not available.\n\n", "סיכום האוכלוסיות לא זמין.\n\n") + _core.POPULATION_LOAD_ERROR)
+            root.update()
             try:
                 set_box(own_box, private_segments(sample, g.get("files_dir")))
             except Exception as e:

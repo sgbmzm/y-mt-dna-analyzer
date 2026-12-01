@@ -185,6 +185,16 @@ def get_required_files():
     else:
         yfull_tree_data = None
 
+    # קבוצות אבותינו נטענות כבר עכשיו (כשהתוכנה נפתחת ממילא יש המתנה לטעינת העץ),
+    # ולא אחרי קריאת הקובץ של המשתמש - שם זה הוסיף עוד שנייה של "קפיאה"
+    global last_ab_data
+    last_ab_data = None
+    if yfull_tree_data is not None:
+        try:
+            get_ab_data()
+        except Exception:
+            last_ab_data = None  # ייטען שוב בחישוב עצמו (ושם תוצג השגיאה אם יש)
+
 
 # הנתיבים הנוכחיים לקבצים הדרושים במבנה שפונקציות הליבה מקבלות
 def current_paths():
@@ -477,12 +487,13 @@ def get_ab_data():
 # כברירת מחדל הענף הכי מדוייק הוא הענף הראשון במערך שמתקבל, שהוא בעל הציון סקור הכי גבוה
 def run_calculate_clade(Final_clade_index = 0):
 
-    # דבר ראשון קוראים לפונקצייה שמקימה את מערך המידע על קבוצות אבותינו
-    get_ab_data()
-
     global last_positive_snp_string, last_clades, last_yfull_link, last_ftdna_link, last_ab_link
     result_var.set("") # תמיד לאפס קודם ולרוקן את הכיתוב הישן
     show_result()
+    root.update_idletasks()  # לצייר את החלון לפני החישוב, כדי שלא יישאר שחור
+
+    # קוראים לפונקצייה שמקימה את מערך המידע על קבוצות אבותינו (בדרך כלל כבר נטען כשהתוכנה נפתחה)
+    get_ab_data()
     if not last_positive_snp_string:
         result_var.set(L("No matching SNPs were found in the file"))
         yclade_label.config(text=L("Analysis finished - no matching SNPs found."))
@@ -529,6 +540,8 @@ def run_calculate_clade(Final_clade_index = 0):
             result["warning"] = _core.conflict_text(conflict, last_ab_data, yfull_tree_data)
             result["has_tie"] = False
             for nm in (conflict["best"][0], conflict["clean"][0]):
+                if nm == conflict["split"]:  # הענף שמוצג (כשהשליליים רק לא מאפשרים לרדת עמוק) - כבר בקישור הראשי
+                    continue
                 last_alternatives.append((nm, f"https://www.yfull.com/tree/{nm}/",
                                           f"https://discover.familytreedna.com/y-dna/{nm}/tree/",
                                           _core.ab_verdict(nm, last_ab_data, yfull_tree_data)[1]))
@@ -541,7 +554,8 @@ def run_calculate_clade(Final_clade_index = 0):
 
         # הצגת התוצאה במסך
         # השם גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
-        show_result(result["name"], result["verdict"], result["ab_category"], result.get("warning", ""),
+        # פרגרופ (כל תתי-הענפים שנבדקו שליליים): כוכבית אחרי השם, כמו ב-Clade Finder. הקישורים - לענף עצמו
+        show_result(result["name"] + ("*" if result.get("paragroup") else ""), result["verdict"], result["ab_category"], result.get("warning", ""),
                     "red" if conflict else result.get("warning_level", "red"), result.get("evidence", ""))
         result_var.set(result["details"])
 
