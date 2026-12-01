@@ -42,7 +42,15 @@ def main(keep=None):
 
     top = tk.Frame(root)
     top.pack(fill="x", padx=8, pady=(6, 0))
-    status = tk.Label(top, text="", anchor="w")
+    status = tk.Label(top, text="", anchor="e" if he else "w", justify="right" if he else "left")
+    SUPPORTED = L("Supported files: BAM, VCF, raw DNA files of 23andMe / Ancestry / MyHeritage / FTDNA (also zip),\n"
+                  "FASTA, Sanger AB1, or a list of mutations (in the mtDNA tab)",
+                  "קבצים נתמכים: BAM, VCF, קובצי DNA גולמיים של 23andMe / Ancestry / MyHeritage / FTDNA (גם zip),\n"
+                  "FASTA, סנגר AB1, או רשימת מוטציות (בלשונית mtDNA)")
+
+    def file_status(names, en, he_txt, color):
+        """שתי שורות: שם הקובץ, ומתחתיו מה קורה איתו"""
+        status.config(text=L("File: ", "קובץ: ") + names + "\n" + L(en, he_txt), fg=color)
 
     notebook = ttk.Notebook(root)
     notebook.pack(fill="both", expand=True, padx=4, pady=4)
@@ -77,23 +85,25 @@ def main(keep=None):
             if "y" in parts:
                 parts["y"].reset_user()
                 parts["y"].dna_loading_label.config(text=L(f"{names}: this kind of file has no Y-DNA", f"{names}: בסוג הקובץ הזה אין Y-DNA"), fg="red")
-            status.config(text=L(f"{names}: mtDNA only (this kind of file has no Y-DNA)", f"{names}: רק mtDNA (בסוג הקובץ הזה אין Y-DNA)"), fg="blue")
+            file_status(names, "This file has only mtDNA (maternal line) - this kind of file has no Y-DNA",
+                        "בקובץ הזה יש רק mtDNA (הקו האימהי) - בסוג הקובץ הזה אין Y-DNA", "blue")
             notebook.select(f_mt)
             parts["mt"]["open_paths"](paths)
             return
-        status.config(text=L(f"{names}: reading for mtDNA ...", f"{names}: קורא mtDNA ..."), fg="blue")
+        file_status(names, "Reading mtDNA ...", "קורא mtDNA ...", "blue")
         notebook.select(f_mt)
         root.update()
         parts["mt"]["open_paths"](paths)
         if "y" not in parts:
-            status.config(text=L(f"{names}: mtDNA done. Y-DNA is not available (a library is missing - see the Y-DNA tab)", f"{names}: mtDNA הסתיים. Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"), fg="red")
+            file_status(names, "mtDNA done. Y-DNA is not available (a library is missing - see the Y-DNA tab)",
+                        "mtDNA הסתיים. Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)", "red")
             return
-        status.config(text=L(f"{names}: reading for Y-DNA ...", f"{names}: קורא Y-DNA ..."), fg="blue")
+        file_status(names, "Reading Y-DNA ...", "קורא Y-DNA ...", "blue")
         notebook.select(f_y)
         root.update()
         keep["y_path"] = paths[0]
         parts["y"].load_user_dna_file(paths[0])
-        status.config(text=L(f"{names}: done - see the two tabs (Y-DNA / mtDNA)", f"{names}: הסתיים - ראה בשתי הלשוניות, Y-DNA ו-mtDNA"), fg="green")
+        file_status(names, "Done - see the two tabs (Y-DNA and mtDNA)", "הסתיים - ראה בשתי הלשוניות, Y-DNA ו-mtDNA", "green")
 
     tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
               command=open_file).pack(side="left", padx=4)
@@ -144,6 +154,7 @@ def main(keep=None):
     import help_window as _hw
     tk.Button(top, text=L("Help", "עזרה"), command=show_help, **_hw.BUTTON_STYLE).pack(side="right", padx=4)
     status.pack(side="left", padx=8, fill="x", expand=True)
+    status.config(text=SUPPORTED, fg="gray25")  # לפני שנטען קובץ: אילו קבצים אפשר לפתוח
 
     def start():
         import mtda_gui
