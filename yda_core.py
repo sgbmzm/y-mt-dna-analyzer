@@ -661,10 +661,12 @@ def path_evidence(clade, positives, negatives, yfull_tree_data):
     path_pos = path_neg = 0
     negative_clades = []
     negative_counts = {}  # ענף בדרך שכולו שלילי -> כמה ווריאנטים שליליים נבדקו בו
+    negative_snps = []    # (שם הווריאנט, הענף) - כל השליליים במסלול, כדי שאפשר יהיה לבדוק אותם
     for node in path:
         node_snps = yfull_tree_data.clade_snps.get(node, set())
         p = len(node_snps & positives)
         n = len(node_snps & negatives)
+        negative_snps += [(s, node) for s in sorted(node_snps & negatives)]
         path_pos += p
         path_neg += n
         if n and not p:  # ענף בדרך שכל הווריאנטים שנבדקו בו שליליים - סתירה ממשית
@@ -676,7 +678,8 @@ def path_evidence(clade, positives, negatives, yfull_tree_data):
         below_pos += len(node_snps & positives)
         below_neg += len(node_snps & negatives)
     return {"path_pos": path_pos, "path_neg": path_neg, "negative_clades": negative_clades,
-            "negative_counts": negative_counts, "below_pos": below_pos, "below_neg": below_neg}
+            "negative_counts": negative_counts, "negative_snps": negative_snps,
+            "below_pos": below_pos, "below_neg": below_neg}
 
 
 # מתי להזהיר בבולט שהענף שנמצא סותר את השליליים במסלול שלו.
@@ -687,13 +690,29 @@ WARN_PATH_NEG = 3
 WARN_PATH_RATIO = 0.10
 
 
+def contradiction_level(ev):
+    """"red" - ענף שלם במסלול שלילי (סתירה ממשית). "orange" - הרבה שליליים מפוזרים (אולי טעויות קריאה / שבב). "" - בסדר"""
+    if any(c >= WARN_BRANCH_NEG for c in ev.get("negative_counts", {}).values()):
+        return "red"
+    tested = ev["path_pos"] + ev["path_neg"]
+    if ev["path_neg"] >= WARN_PATH_NEG and tested and ev["path_neg"] / tested >= WARN_PATH_RATIO:
+        return "orange"
+    return ""
+
+
 def contradiction_warning(ev):
-    """אזהרה בולטת (או "") כשהענף שנמצא סותר הרבה ווריאנטים שליליים במסלול שלו"""
+    """אזהרה (או "") כשהענף שנמצא סותר הרבה ווריאנטים שליליים במסלול שלו"""
+    level = contradiction_level(ev)
     strong = [(n, c) for n, c in ev.get("negative_counts", {}).items() if c >= WARN_BRANCH_NEG]
     tested = ev["path_pos"] + ev["path_neg"]
     many = ev["path_neg"] >= WARN_PATH_NEG and tested and ev["path_neg"] / tested >= WARN_PATH_RATIO
-    if not strong and not many:
+    if not level:
         return ""
+    if level == "orange":  # שליליים מפוזרים בלבד - יכולים להיות טעויות קריאה, ובשבב זה נפוץ
+        return T(f"Note: {ev['path_neg']} of the {tested} SNPs tested on the path are negative, scattered on different branches.\n"
+                 f"In chip files and low-coverage files some of them may be reading errors. They are listed in the details below.",
+                 f"שים לב: {ev['path_neg']} מתוך {tested} הווריאנטים שנבדקו במסלול שליליים, מפוזרים בענפים שונים.\n"
+                 f"בקובצי שבב ובקבצים עם כיסוי נמוך חלק מהם יכולים להיות טעויות קריאה. הרשימה שלהם בפרטים למטה.")
     parts = []
     if strong:
         names = ", ".join(f"{n} ({c})" for n, c in strong[:4]) + (" ..." if len(strong) > 4 else "")
@@ -822,8 +841,8 @@ AB_SUMMARY_HE = {
     "in": "בקבוצה יהודית {groups}",
     "maybe": "אולי בקבוצה יהודית {groups} (לא מאומת)",
     "old": "לא בקבוצה יהודית ידועה (ענף ישן של {groups})",
-    "between": "מעל החלק היהודי של {groups}",
-    "above": "מעל {count} קבוצות יהודיות",
+    "between": "עדיין לא בתוך החלק היהודי של {groups} - אי אפשר לדעת אם יהודי",
+    "above": "אי אפשר לדעת אם יהודי: התוצאה לא מגיעה עד אף קבוצה יהודית (יש {count} קבוצות יהודיות מתחת לענף הזה)",
     None: "אין קבוצה יהודית ידועה",
 }
 
@@ -831,8 +850,8 @@ AB_SUMMARY = {
     "in": "in Jewish group {groups}",
     "maybe": "maybe in Jewish group {groups} (not verified)",
     "old": "not in a known Jewish group (old branch of {groups})",
-    "between": "above the Jewish part of {groups}",
-    "above": "above {count} Jewish groups",
+    "between": "not yet inside the Jewish part of {groups} - cannot tell if Jewish",
+    "above": "cannot tell if Jewish: the result does not reach any Jewish group ({count} Jewish groups are below this branch)",
     None: "no known Jewish group",
 }
 
@@ -992,9 +1011,20 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         extra += [f"{r['AB-Group']}: {r['Note']}" for r in ab_rows if r.get('Note')]
     # כמה ווריאנטים נבדקו בדרך לענף ומתחתיו (רק כשיש קובץ דנ"א)
     warning = ""
+    warning_level = ""
+    evidence = ""
+    neg_list = ""
     if positives is not None and negatives is not None:
         ev = path_evidence(name, positives, negatives, yfull_tree_data)
         warning = contradiction_warning(ev)
+        warning_level = contradiction_level(ev)
+        evidence = T(f"On the path to this branch: {ev['path_pos']} positive SNPs, {ev['path_neg']} negative",
+                     f"במסלול לענף הזה: {ev['path_pos']} ווריאנטים חיוביים, {ev['path_neg']} שליליים")
+        if ev["negative_snps"]:
+            items = ", ".join(f"{s} ({n})" for s, n in ev["negative_snps"][:20])
+            more = len(ev["negative_snps"]) - 20
+            neg_list = (T("Negative SNPs on the path (SNP and branch): ", "הווריאנטים השליליים במסלול (ווריאנט וענף): ") + items +
+                        (T(f" ... and {more} more", f" ... ועוד {more}") if more > 0 else ""))
         extra.append(T(f"SNPs on the path to this branch: {ev['path_pos']} positive, {ev['path_neg']} negative",
                          f"ווריאנטים בדרך לענף הזה: {ev['path_pos']} חיוביים, {ev['path_neg']} שליליים"))
         if ev["negative_clades"]:
@@ -1058,7 +1088,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         T(f"YFull tree {yfull_tree_data.version}, reference {ref_type}", f"עץ YFull {yfull_tree_data.version}, רפרנס {ref_type}"),
         T(f"Common ancestor (TMRCA): {tmrca} years ago   |   Formed: {formed} years ago",
           f"אב משותף (TMRCA): לפני {tmrca} שנה   |   נוצר: לפני {formed} שנה"),
-    ] + ([ab_string_multiline.strip("\n")] if ab_string_multiline.strip() else []) + extra)
+    ] + ([ab_string_multiline.strip("\n")] if ab_string_multiline.strip() else []) + extra + ([neg_list] if neg_list else []))
 
     # בדיקה בטוחה עם wrap-around
     next_index = (final_clade_index + 1) % len(clades)
@@ -1067,7 +1097,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     return {"name": name, "tmrca": tmrca, "formed": formed, "ab_string": ab_string,
             "yfull_link": yfull_link, "ftdna_link": ftdna_link, "ab_link": ab_link,
             "text": text, "next_index": next_index, "has_tie": has_tie,
-            "verdict": verdict, "ab_category": ab_category, "details": details, "warning": warning}
+            "verdict": verdict, "ab_category": ab_category, "details": details, "warning": warning,
+            "warning_level": warning_level, "evidence": evidence}
 
 
 MORE_RESULT_WARNING = "\n\nwarning!: There is more result with the same 'score'\nOne of them may be wrong \nsave results and check it"
