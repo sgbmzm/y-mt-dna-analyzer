@@ -235,6 +235,7 @@ def reset_user():
     last_dna_file = ""
     user_loaded = False
     result_var.set("")
+    show_result()
     btn_yfull.grid_forget()
     btn_ftdna.grid_forget()
     btn_ab.grid_forget()
@@ -480,6 +481,7 @@ def run_calculate_clade(Final_clade_index = 0):
 
     global last_positive_snp_string, last_clades, last_yfull_link, last_ftdna_link, last_ab_link
     result_var.set("") # תמיד לאפס קודם ולרוקן את הכיתוב הישן
+    show_result()
     if not last_positive_snp_string:
         result_var.set(L("No matching SNPs were found in the file"))
         yclade_label.config(text=L("Analysis finished - no matching SNPs found."))
@@ -521,7 +523,9 @@ def run_calculate_clade(Final_clade_index = 0):
         last_ftdna_link = result["ftdna_link"]
 
         # הצגת התוצאה במסך
-        result_var.set(L(result["text"], result["text"]))
+        # השם גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
+        show_result(result["name"], result["verdict"], result["ab_category"])
+        result_var.set(result["details"])
 
         #######################################################################################
         # הצבת כפתורים שרלוונטיים לתוצאות
@@ -574,6 +578,19 @@ def save_clades_to_file():
 
 # ------------------------
 # פונקצייה לבדיקת שם סניפ או מיקום גנומי בנתוני המשתמש וברפרנס ומה הענף המתאים בוויפול ובאבותינו לווריאנט המבוקש
+# צבע משפט הקבוצה היהודית לפי הקטגוריה
+VERDICT_COLORS = {"in": "dark green", "maybe": "#c06000", "old": "#a04000", "between": "#a04000", "above": "#1f4fa0", None: "gray30"}
+
+
+def show_result(name="", verdict="", category=None):
+    """שם הענף (גדול) ומשפט הקבוצה היהודית. בלי פרמטרים - ניקוי"""
+    try:
+        name_label.config(text=name)
+        verdict_label.config(text=verdict, fg=VERDICT_COLORS.get(category, "gray30"))
+    except (NameError, tk.TclError):
+        pass
+
+
 def check_search_input(ref_search = True):
 
     global last_positive_snp_string
@@ -593,6 +610,7 @@ def check_search_input(ref_search = True):
     if not user_loaded:
         yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
         result_var.set("")
+        show_result()
         btn_yfull.grid_forget()
         btn_ftdna.grid_forget()
         btn_ab.grid_forget()
@@ -617,7 +635,7 @@ def check_search_input(ref_search = True):
 
     # אם יש תוצאות מהמשתמש למיקום גנומי זה מציגים בעמודת המשתמש
     if fields_user:
-        user_result_var.set(fields_user)
+        user_result_var.set(_core.user_snp_text(fields_user))
         fg_for_user_result_label = "green" if fields_user["is_positive"] == "Yes" else "red"
         user_result_label.config(fg=fg_for_user_result_label, bg=user_result_label.master.cget("bg"))
     else:
@@ -658,7 +676,7 @@ def switch_language(parent=None):
 
 def build(parent=None):
     """בניית הממשק. parent=None: חלון עצמאי. אחרת - בתוך מסגרת של התוכנה המשולבת"""
-    global CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
+    global name_label, verdict_label, CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
     global LANG
     LANG = _core.LANG = app_lang.get_lang(yda_dir_path)
     if parent is None:
@@ -727,10 +745,18 @@ def build(parent=None):
     yclade_label.grid(row=1, column=2, padx=5, pady=5)
 
     # תווית מידע של תוצאת חישובי yclade
+    # התוצאה: שם הענף גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
+    result_box = tk.Frame(root)
+    result_box.grid(row=2, column=2, padx=5, pady=10)
+    name_label = tk.Label(result_box, text="", fg="dark green", font=("Arial", 24, "bold"))
+    name_label.pack()
+    verdict_label = tk.Label(result_box, text="", font=("Arial", 13, "bold"), wraplength=CENTER_WRAP)
+    verdict_label.pack(pady=(0, 8))
     result_var = hebrew_ui.DisplayVar(root)
-    result_label = tk.Label(root, textvariable=result_var, fg="green", wraplength=CENTER_WRAP)
+    result_label = tk.Label(result_box, textvariable=result_var, fg="gray15", wraplength=CENTER_WRAP,
+                            justify="right" if LANG == "he" else "left")
     result_var.label = result_label
-    result_label.grid(row=2, column=2, padx=5, pady=10)
+    result_label.pack()
 
     # כפתורי לינקיף לעצים של y-dna. ולאתר גואיש דנא, וכפתור לשמירת תוצאות מלאות של yclade. # הגריד שלהם נמצא בפונקציית חישוב הקלייד
     btn_yfull = tk.Button(root, text=L("open clade in Yfull Tree"), command= lambda: webbrowser.open_new(last_yfull_link))

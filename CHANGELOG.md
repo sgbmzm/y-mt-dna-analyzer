@@ -9,6 +9,9 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Y-DNA: the result is shown big and clear - the branch name large, the Jewish group sentence in color under it,
+  and the details below. The Y-SNP check shows readable lines (name, position, ref > alt; positive / negative in the file)
+  instead of raw data.
 - zip files with Sanger AB1 / FASTA / BAM inside: the AB1 files are read together as one test; a zip with
   several kinds of files shows a list to choose from; a zip with nothing readable says what is inside.
   A zip with only text files (company raw downloads, FTDNA VCF) is opened as before.
