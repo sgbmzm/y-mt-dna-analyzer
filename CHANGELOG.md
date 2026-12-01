@@ -9,6 +9,9 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- zip files with Sanger AB1 / FASTA / BAM inside: the AB1 files are read together as one test; a zip with
+  several kinds of files shows a list to choose from; a zip with nothing readable says what is inside.
+  A zip with only text files (company raw downloads, FTDNA VCF) is opened as before.
 - Help: a prominent Help button on the main screen opens a help window (Hebrew or English), instead of
   "Information" inside the menu. The help text is now also in Hebrew.
 - The expert tabs (Details, Sample mutations) and the file notes are now in Hebrew too.

@@ -76,6 +76,8 @@ Supported input files:
    and the read is aligned with gaps, so an insertion or deletion does not spoil the rest of the read.
    Only bases with quality >= 20 are used (insertions / deletions: >= 30). Positions outside the read are unknown.
    A partial sequence (FASTA, text file, or pasted) is handled the same way, but without quality data.
+   A zip file with AB1 / FASTA / BAM files inside: all the AB1 files are read together as one Sanger test; if the
+   zip has several kinds of files (for example AB1 and FASTA), the program shows a list and you choose what to read.
    Secondary peaks (AB1): for every base the height of the second peak is compared with the main peak.
    - a position where the second peak is >= 40% of the main one and clearly higher than its surroundings:
      reported as a possible heteroplasmy
@@ -150,6 +152,8 @@ https://github.com/sgbmzm/y-mt-dna-analyzer
    והקריאה מיושרת עם רווחים, כך שהכנסה או השמטה לא מקלקלות את המשך הקריאה.
    משתמשים רק בבסיסים באיכות 20 ומעלה (הכנסות / השמטות: 30 ומעלה). מיקומים מחוץ לקריאה לא ידועים.
    רצף חלקי (FASTA, קובץ טקסט, או רצף מודבק) מטופל באותה דרך, אבל בלי נתוני איכות.
+   קובץ zip שיש בו קובצי AB1 / FASTA / BAM: כל קובצי ה-AB1 נקראים יחד כבדיקת סנגר אחת. אם יש ב-zip כמה סוגים
+   של קבצים (למשל AB1 ו-FASTA), התוכנה מציגה רשימה ובוחרים מה לקרוא.
    פסגות משניות (AB1): בכל בסיס גובה הפסגה השנייה מושווה לפסגה הראשית.
    - מיקום שבו הפסגה השנייה היא 40% ומעלה מהראשית, וגבוהה בבירור מהסביבה:
      מדווח כהטרופלסמיה אפשרית

@@ -69,7 +69,10 @@ def main(keep=None):
                         "*.bam *.vcf *.gz *.txt *.csv *.zip *.fasta *.fa *.fas *.ab1 *.abi *.seq")])
         if not paths:
             return
-        paths = list(paths)
+        import zip_open
+        paths = zip_open.resolve(list(paths), root, he)  # zip עם סנגר / FASTA / BAM: הקבצים שבתוכו
+        if not paths:
+            return
         mt_only = all(Path(p).suffix.lower() in MT_ONLY for p in paths)
         if len(paths) > 1 and not mt_only:
             messagebox.showerror(L("One file at a time", "קובץ אחד בכל פעם"),
