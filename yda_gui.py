@@ -454,6 +454,7 @@ def load_user_dna_file(file_path=None):
 
         dna_loading_label.config(fg="blue", text=L(user.summary_text(), user.summary_text()))
         user_loaded = True
+        root.update()  # לצייר את החלון לפני חישוב הענף
 
         # אם יש פחות ממאה ווריאנטים חיוביים זה אומר שיש בעיה ואין מה לחשב את ענף וייפול המתאים
         if len(user.positive_snps) >= MIN_POSITIVE_SNPS_FOR_CLADE:

@@ -678,12 +678,15 @@ def split_ab_string(ab_string: str, per_line: int = 5) -> str:
 
 def canonical_snps(names, yfull_tree_data):
     """הופך רשימת שמות ווריאנטים (כגון "M172+" או "A1,A2") לקבוצה של השמות הקנוניים בעץ YFull"""
+    # בקובץ BAM יש מאות אלפי שמות (רובם שליליים, הרבה חוזרים): קודם בלי כפילויות, ורק אז המרה לשמות של העץ
+    aliases = yfull_tree_data.snp_aliases
     result = set()
-    for item in names:
-        for name in str(item).split(","):
+    for item in set(names):
+        item = str(item)
+        for name in (item.split(",") if "," in item else (item,)):
             name = name.strip().rstrip("+-")
             if name:
-                result.add(yfull_tree_data.snp_aliases.get(name, name))
+                result.add(aliases.get(name, name))
     return result
 
 
@@ -775,8 +778,16 @@ def order_ties_by_contradictions(clades, negatives, yfull_tree_data):
     """
     if not negatives or not clades:
         return clades
+    # רק השליליים במסלול (בלי הענף האחרון עצמו, כמו ב-path_evidence). בלי לעבור על כל הצאצאים -
+    # בקובץ BAM עם הרבה חיוביים מקריים יש ענפים גבוהים בעץ ברשימה, ומעבר על הצאצאים שלהם "הקפיא" את התוכנה
+    memo = {}
+    empty = set()
+
     def contradictions(c):
-        return path_evidence(c.name, set(), negatives, yfull_tree_data)["path_neg"]
+        total = 0
+        for node in nx.ancestors(yfull_tree_data.graph, c.name):
+            total += _branch_counts(node, empty, negatives, yfull_tree_data, memo)[1]
+        return total
     ordered, i = [], 0
     while i < len(clades):
         j = i
