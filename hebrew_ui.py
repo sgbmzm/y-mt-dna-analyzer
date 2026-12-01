@@ -1,5 +1,5 @@
 # עברית בממשק: כל טקסט שמוצג על המסך עובר דרך המודול tk_hebrew_fix
-# (https://github.com/sgbmzm/tk_hebrew_fix - הקובץ tk_hebrew_fix.py מועתק לכאן כמו שהוא, בלי שינוי).
+# (https://github.com/sgbmzm/tk_hebrew_fix - הקובץ tk_hebrew_fix.py מועתק לכאן כמו שהוא, בלי שינוי. גרסה 0.4.0).
 #
 # install() נקרא פעם אחת בתחילת התוכנה, לפני שנבנה החלון. מאז:
 #   - טקסט של תוויות, כפתורים, תפריטים, לשוניות וטבלאות  -> htk.prepare (פעם אחת בדיוק)

@@ -19,7 +19,7 @@ go to the mtDNA part only. Each part also has its own buttons, as in the separat
 | `mtda_gui.py` + `mtda_core.py` | mtDNA: window + logic |
 | `app_lang.py` | the display language (English / Hebrew) |
 | `hebrew_ui.py` | Hebrew display: every text shown on screen goes through `tk_hebrew_fix` |
-| `tk_hebrew_fix.py` | a copy (unchanged) of [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) - correct Hebrew in tkinter on Windows and Linux |
+| `tk_hebrew_fix.py` | a copy of [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) (version 0.4.0) - correct Hebrew in tkinter on Windows and Linux |
 | `y-dna-analyzer.py`, `mt-dna-analyzer.py` | run one part alone |
 | `app_version.py` | the program version |
 | `android/` | the Android app (the same two cores, through Chaquopy) |
