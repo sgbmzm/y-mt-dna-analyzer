@@ -39,10 +39,10 @@ def _fill(t, text, he):
     t.config(state="disabled")
 
 
-def show_help(master, he, sections, select=0):
+def show_help(master, he, sections, select=0, title=None):
     """sections: רשימה של (כותרת, טקסט). כמה חלקים - כל אחד בלשונית"""
     win = tk.Toplevel(master)
-    win.title("עזרה" if he else "Help")
+    win.title(title or ("עזרה" if he else "Help"))
     win.geometry("780x620")
     tk.Button(win, text="סגור" if he else "Close", command=win.destroy).pack(side="bottom", pady=6)
     nb = ttk.Notebook(win) if len(sections) > 1 else None

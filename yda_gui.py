@@ -254,6 +254,7 @@ def reset_user():
     user_result_var.set("")
     user_result_label.config(text="", bg=user_result_label.master.cget("bg"))
     btn_save_results.grid_forget()
+    btn_details.grid_forget()
     btn_unload_dna.grid_forget()
     last_dna_file_info = ""
     last_yfull_link = ""
@@ -555,7 +556,11 @@ def run_calculate_clade(Final_clade_index = 0):
         # הצגת התוצאה במסך
         # השם גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
         # פרגרופ (כל תתי-הענפים שנבדקו שליליים): כוכבית אחרי השם, כמו ב-Clade Finder. הקישורים - לענף עצמו
-        show_result(result["name"] + ("*" if result.get("paragroup") else ""), result["verdict"], result["ab_category"], result.get("warning", ""),
+        global last_full_details
+        last_full_details = result.get("full_details", "")
+        if conflict:
+            last_full_details = result["warning"] + "\n\n" + last_full_details
+        show_result(result["name"] + ("*" if result.get("paragroup") else ""), result.get("headline", result["verdict"]), result["ab_category"], result.get("warning", ""),
                     "red" if conflict else result.get("warning_level", "red"), result.get("evidence", ""))
         result_var.set(result["details"])
 
@@ -568,7 +573,8 @@ def run_calculate_clade(Final_clade_index = 0):
             btn_ab.grid(row=5, column=2, padx=5, pady=5)
         else:
             btn_ab.grid_forget()
-        btn_save_results.grid(row=6, column=2, padx=5, pady=5)
+        btn_details.grid(row=6, column=2, padx=5, pady=5)
+        btn_save_results.grid(row=7, column=2, padx=5, pady=5)
         #####################################################################################
 
         yclade_label.config(text=L("Analysis finished successfully."), fg="blue")
@@ -610,6 +616,7 @@ def save_clades_to_file():
 
 # ------------------------
 # פונקצייה לבדיקת שם סניפ או מיקום גנומי בנתוני המשתמש וברפרנס ומה הענף המתאים בוויפול ובאבותינו לווריאנט המבוקש
+last_full_details = ""  # הטקסט של חלון "כל הפרטים"
 last_alternatives = []  # כשהשליליים משנים את התוצאה: [(שם, קישור YFull, קישור FTDNA, קישור קבוצה)] של שתי האפשרויות
 
 
@@ -667,6 +674,7 @@ def check_search_input(ref_search = True):
         btn_ftdna.grid_forget()
         btn_ab.grid_forget()
         btn_save_results.grid_forget()
+        btn_details.grid_forget()
 
     # לוקחים את מה שהמשתמש הקליד בתיבת החיפוש
     search_input = htk.entry_get(entry_search).strip().upper()[:30] # מסירים רווחים הופכים לאותיות גדולות וחותכים את כל מה שמעבר ל 30 תווים (יש שמות ווריאנטים ארוכים מ 10 תווים כמו IMS-JST022449)
@@ -728,7 +736,7 @@ def switch_language(parent=None):
 
 def build(parent=None):
     """בניית הממשק. parent=None: חלון עצמאי. אחרת - בתוך מסגרת של התוכנה המשולבת"""
-    global name_label, verdict_label, warning_label, evidence_label, CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
+    global name_label, verdict_label, warning_label, evidence_label, CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_details, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
     global LANG
     LANG = _core.LANG = app_lang.get_lang(yda_dir_path)
     if parent is None:
@@ -819,6 +827,11 @@ def build(parent=None):
     btn_ftdna = tk.Button(root, text=L("open clade in FTDNA-Discover Tree"), command= lambda: open_result_links(2))
     btn_ab = tk.Button(root, text=L("open AB in JewishDNA website"), command= lambda: open_result_links(3))
     btn_save_results = tk.Button(root, text=L("Save Clades to TXT"), command=save_clades_to_file)
+    # כל הפרטים של התוצאה בחלון נפרד (במסך הראשי רק התמצית)
+    btn_details = tk.Button(root, text=L("All details of the result", "כל הפרטים של התוצאה"), font=("Arial", 10, "bold"),
+                            command=lambda: help_window.show_help(root.winfo_toplevel(), LANG == "he",
+                                                                  [("", last_full_details)],
+                                                                  title=L("Y-DNA result - all details", "תוצאת Y-DNA - כל הפרטים")))
 
     ##########################################################################################################3
 

@@ -959,6 +959,24 @@ AB_SUMMARY_HE = {
     None: "אין קבוצה יהודית ידועה",
 }
 
+# הכותרת במסך הראשי: קצרה, ובשורה השנייה ההסבר
+AB_HEADLINE_HE = {
+    "in": "בקבוצה יהודית {groups}",
+    "maybe": "אולי בקבוצה יהודית {groups}\n(לא מאומת)",
+    "old": "לא בקבוצה יהודית ידועה\n(ענף ישן של {groups})",
+    "between": "אי אפשר לדעת אם יהודי\n(עדיין לא בתוך החלק היהודי של {groups})",
+    "above": "אי אפשר לדעת אם יהודי\n(יש {count} קבוצות יהודיות מתחת לענף הזה, והתוצאה לא מגיעה עד אף אחת מהן)",
+    None: "אין קבוצה יהודית ידועה",
+}
+AB_HEADLINE = {
+    "in": "In Jewish group {groups}",
+    "maybe": "Maybe in Jewish group {groups}\n(not verified)",
+    "old": "Not in a known Jewish group\n(old branch of {groups})",
+    "between": "Cannot tell if Jewish\n(not yet inside the Jewish part of {groups})",
+    "above": "Cannot tell if Jewish\n({count} Jewish groups are below this branch, and the result does not reach any of them)",
+    None: "No known Jewish group",
+}
+
 AB_SUMMARY = {
     "in": "in Jewish group {groups}",
     "maybe": "maybe in Jewish group {groups} (not verified)",
@@ -1100,6 +1118,10 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     # קבלת מידע על קבוצת אבותינו שהענף נמצא בה או שהיא נמצאת תחת הענף באמצעות פונקציה
     ab_string, ab_link, ab_category, ab_rows = get_ab_from_clade(Final_clade.name, ab_data, yfull_tree_data)
 
+    # חלקי חלון "כל הפרטים" (הכל שם, מסודר בפרקים). במסך הראשי רק התמצית
+    sec_ab, sec_snps, sec_neg = [], [], []
+    safe_line = ""
+    brief = []
     # בטיחות: קח שדות רק אם קיימים
     name = getattr(Final_clade, "name", "Unknown")
     age_info = getattr(Final_clade, "age_info", None)
@@ -1122,6 +1144,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     # הערות על הקבוצה (מהטור Note בקובץ הקבוצות), רק כשהענף בתוך הקבוצה או אולי בתוכה
     if ab_category in ("in", "maybe"):
         extra += [f"{r['AB-Group']}: {r['Note']}" for r in ab_rows if r.get('Note')]
+        sec_ab += [f"{r['AB-Group']}: {r['Note']}" for r in ab_rows if r.get('Note')]
     # כמה ווריאנטים נבדקו בדרך לענף ומתחתיו (רק כשיש קובץ דנ"א)
     warning = ""
     warning_level = ""
@@ -1142,31 +1165,48 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
             more = len(ev["negative_snps"]) - 20
             neg_list = (T("Negative SNPs on the path (SNP and branch): ", "הווריאנטים השליליים במסלול (ווריאנט וענף): ") + items +
                         (T(f" ... and {more} more", f" ... ועוד {more}") if more > 0 else ""))
+            # בחלון הפרטים: שורה לכל ענף, והווריאנטים השליליים שלו (שם ראשון בלבד מכל קבוצת שמות נרדפים)
+            by_branch = {}
+            for snp, node in ev["negative_snps"]:
+                by_branch.setdefault(node, []).append(snp.split("/")[0])
+            sec_neg += [f"{node}: {', '.join(v)}" for node, v in by_branch.items()]
         extra.append(T(f"SNPs on the path to this branch: {ev['path_pos']} positive, {ev['path_neg']} negative",
                          f"ווריאנטים בדרך לענף הזה: {ev['path_pos']} חיוביים, {ev['path_neg']} שליליים"))
+        sec_snps.append(extra[-1])
         if ev["final_neg"]:
+            sec_snps.append(T(f"negative on the branch itself: {ev['final_neg']} - not counted as a contradiction "
+                              "(the branch may split in the future, as in YSEQ Clade Finder)",
+                              f"שליליים בענף עצמו: {ev['final_neg']} - לא נחשבים סתירה "
+                              "(אולי הענף יתפצל בעתיד, כמו ב-Clade Finder של YSEQ)"))
             extra.append(T(f"negative on the branch itself: {ev['final_neg']} - not counted as a contradiction "
                            "(the branch may split in the future, as in YSEQ Clade Finder)",
                            f"שליליים בענף עצמו: {ev['final_neg']} - לא נחשבים סתירה "
                            "(אולי הענף יתפצל בעתיד, כמו ב-Clade Finder של YSEQ)"))
         is_para = paragroup(name, positives, negatives, yfull_tree_data)
         if is_para:
+            brief.append(T(f"* all the tested sub-branches are negative: probably in {name} itself",
+                           f"* כל תתי-הענפים שנבדקו שליליים: כנראה בענף {name} עצמו"))
             extra.append(T(f"{name}*: all the sub-branches of {name} that were tested are negative - "
                            "probably in the branch itself and not in one of its known sub-branches (paragroup, as in YSEQ Clade Finder)",
                            f"{name}*: כל תתי-הענפים של {name} שנבדקו שליליים - "
                            "כנראה בענף עצמו ולא באחד מתתי-הענפים הידועים שלו (פרגרופ, כמו ב-Clade Finder של YSEQ)"))
         if ev["negative_clades"]:
             extra.append(T("negative only in: ", "שליליים רק ב: ") + ", ".join(ev["negative_clades"][:5]) + (" ..." if len(ev["negative_clades"]) > 5 else ""))
+            sec_snps.append(T("branches on the path where every tested SNP is negative: ", "ענפים במסלול שבהם כל מה שנבדק שלילי: ") +
+                            ", ".join(ev["negative_clades"]))
         below_tested = ev["below_pos"] + ev["below_neg"]
         if below_tested == 0:
             extra.append(T("below this branch: no SNP was tested - this file cannot go deeper", "מתחת לענף הזה: אף ווריאנט לא נבדק - הקובץ הזה לא יכול להגיע עמוק יותר"))
+            brief.append(T("This file has no SNP below this branch - it cannot go deeper", "בקובץ הזה אין ווריאנטים מתחת לענף הזה - הוא לא יכול להגיע עמוק יותר"))
         else:
             extra.append(T(f"below this branch: {below_tested} SNPs tested ({ev['below_pos']} positive)", f"מתחת לענף הזה: {below_tested} ווריאנטים נבדקו ({ev['below_pos']} חיוביים)"))
+        sec_snps.append(extra[-1])
     # בדיקת הענף היהודי בעץ FTDNA, לקבוצות שיש להן ענף כזה (רק כשיש קובץ דנ"א, ורק כשהבדיקה מופעלת)
     if FTDNA_CHECK_ENABLED and positives is not None and negatives is not None and ab_category in ("in", "maybe", "old", "between"):
         for r in ab_rows:
             state, lines = ftdna_check_group(r, positives, negatives, yfull_tree_data, online=ftdna_online)
             extra += lines
+            sec_ab += lines
             branch = (r.get("FTDNA branch") or "").strip()
             if state == "positive":
                 add = T(f"\nFTDNA: in the Jewish branch {branch} ({r['AB-Group']})", f"\nFTDNA: בענף היהודי {branch} ({r['AB-Group']})")
@@ -1184,6 +1224,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     safe = safe_branch(clades, final_clade_index, yfull_tree_data)
     if safe and safe != name:
         extra.append(T(f"top results disagree - safe branch (common to all of them): {safe}", f"התוצאות המובילות לא מסכימות - ענף בטוח (משותף לכולן): {safe}"))
+        brief.append(extra[-1])
+        safe_line = extra[-1]
 
     if LANG == "he":
         run_he = 'קובץ הדנ"א' if run_for_user else 'בדיקת ווריאנט'
@@ -1209,14 +1251,44 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         + "".join(f"\n{line}" for line in extra)
     )
 
-    # לתצוגה במסך: השם גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים (בלי לחזור על השם והסיכום)
+    # המסך הראשי: השם גדול, הכותרת של הקבוצה היהודית, חיוביים מול שליליים, ושורה או שתיים חשובות.
+    # כל השאר בחלון "כל הפרטים", מסודר בפרקים
+    headline = T(AB_HEADLINE, AB_HEADLINE_HE)[ab_category].format(groups=group_names, count=len(ab_rows))
+    for add in (verdict[len(T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows))):],):
+        headline += add  # תוספת FTDNA (בענף היהודי / לא בו)
+    brief.insert(0, T(f"Common ancestor (TMRCA): {tmrca} years ago   |   Formed: {formed} years ago",
+                      f"אב משותף (TMRCA): לפני {tmrca} שנה   |   נוצר: לפני {formed} שנה"))
     run_txt = T("User DNA file" if run_for_user else "Y-SNP check", 'קובץ הדנ"א' if run_for_user else "בדיקת ווריאנט")
-    details = "\n".join([
-        T(f"Run for: {run_txt}", f"הורץ עבור: {run_txt}"),
-        T(f"YFull tree {yfull_tree_data.version}, reference {ref_type}", f"עץ YFull {yfull_tree_data.version}, רפרנס {ref_type}"),
-        T(f"Common ancestor (TMRCA): {tmrca} years ago   |   Formed: {formed} years ago",
-          f"אב משותף (TMRCA): לפני {tmrca} שנה   |   נוצר: לפני {formed} שנה"),
-    ] + ([ab_string_multiline.strip("\n")] if ab_string_multiline.strip() else []) + extra + ([neg_list] if neg_list else []))
+    H = "■ "
+    parts = [H + T("The branch", "הענף"),
+             f"{name}" + ("*" if is_para else ""),
+             T(f"Common ancestor (TMRCA): {tmrca} years ago   |   Formed: {formed} years ago",
+               f"אב משותף (TMRCA): לפני {tmrca} שנה   |   נוצר: לפני {formed} שנה"),
+             T(f"YFull tree {yfull_tree_data.version}, reference {ref_type}, run for: {run_txt}",
+               f"עץ YFull {yfull_tree_data.version}, רפרנס {ref_type}, הורץ עבור: {run_txt}")]
+    if safe_line:
+        parts.append(safe_line)
+    parts += ["", H + T("Avotaynu (Jewish) groups", "קבוצות אבותינו (יהודיות)"), verdict]
+    ab_lines = [x.strip().strip("[]").strip() for x in ab_string_multiline.strip("\n").split("\n") if x.strip().strip("[]").strip()]
+    parts += ab_lines + sec_ab
+    if ab_category:
+        parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
+    if sec_snps:
+        parts += ["", H + T("SNPs of the file", "הווריאנטים של הקובץ")] + sec_snps
+    if is_para:
+        parts.append(T(f"{name}*: all the sub-branches of {name} that were tested are negative - probably in the branch itself "
+                       "(paragroup, as in YSEQ Clade Finder)",
+                       f"{name}*: כל תתי-הענפים של {name} שנבדקו שליליים - כנראה בענף עצמו (פרגרופ, כמו ב-Clade Finder של YSEQ)"))
+    if sec_neg:
+        parts += ["", H + T("Negative SNPs on the path (branch: SNPs)", "הווריאנטים השליליים במסלול (ענף: ווריאנטים)")] + sec_neg
+        parts.append(T("In chip files and low-coverage files some of them may be reading errors. See Help.",
+                       "בקובצי שבב ובקבצים עם כיסוי נמוך חלק מהם יכולים להיות טעויות קריאה. ראה עזרה."))
+    full_details = "\n".join(x for x in parts if x is not None)
+    details = "\n".join(brief)
+    # אזהרה כתומה (שליליים מפוזרים): במסך הראשי רק שורה אחת, ההסבר בחלון הפרטים
+    if warning_level == "orange":
+        warning = T("Note: the negatives are scattered on different branches - some may be reading errors (see All details)",
+                    "שים לב: השליליים מפוזרים בענפים שונים - חלקם אולי טעויות קריאה (ראה כל הפרטים)")
 
     # בדיקה בטוחה עם wrap-around
     next_index = (final_clade_index + 1) % len(clades)
@@ -1226,7 +1298,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
             "yfull_link": yfull_link, "ftdna_link": ftdna_link, "ab_link": ab_link,
             "text": text, "next_index": next_index, "has_tie": has_tie,
             "verdict": verdict, "ab_category": ab_category, "details": details, "warning": warning,
-            "warning_level": warning_level, "evidence": evidence, "paragroup": is_para}
+            "warning_level": warning_level, "evidence": evidence, "paragroup": is_para,
+            "headline": headline, "full_details": full_details}
 
 
 MORE_RESULT_WARNING = "\n\nwarning!: There is more result with the same 'score'\nOne of them may be wrong \nsave results and check it"
