@@ -56,7 +56,15 @@ def _mainloop(self, *a):
                 w = t.winfo_width()
                 widths = [t.count(f"{i}.0", f"{i}.end", "xpixels") for i in range(1, int(t.index("end").split(".")[0]))]
                 mx = max((x[0] for x in widths if x), default=0)
-                info.append(f"text width={w} widest line={mx}")
+                info.append(f"text width={w} widest line={mx} last_w={getattr(t, '_last_w', None)}")
+                if w > 1:
+                    import tkinter.font as tkfont
+                    for i in range(1, int(t.index("end").split(".")[0])):
+                        tags = [x for x in t.tag_names(f"{i}.0") if x != "sel"]
+                        f = next((t.tag_cget(x, "font") for x in tags if t.tag_cget(x, "font")), "") or t.cget("font")
+                        txt = t.get(f"{i}.0", f"{i}.end")
+                        info.append(f"  {i} tags={tags} layout={t.count(f'{i}.0', f'{i}.end', 'xpixels')} "
+                                    f"measure={tkfont.Font(font=f).measure(txt)} len={len(txt)} font={f}")
             except Exception as ex:
                 info.append(str(ex))
         open(f"{prefix}_widths.txt", "w").write("\n".join(info))
