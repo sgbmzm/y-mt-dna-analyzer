@@ -720,9 +720,9 @@ def build(parent=None):
     ttk.Separator(root, orient="vertical").grid(row=0, column=3, sticky="ns", padx=5, rowspan=20)
 
     # כותרות לעמודות
-    tk.Label(root, text=L("Reference file"), font="david 14 bold").grid(row=0, column=0, padx=75, pady=10)
-    tk.Label(root, text=L("Yclade"), font="david 14 bold").grid(row=0, column=2, padx=75, pady=10)
-    tk.Label(root, text=L("User DNA file"), font="david 14 bold").grid(row=0, column=4, padx=75, pady=10)
+    tk.Label(root, text=L("Reference file"), font=("Arial", 14, "bold")).grid(row=0, column=0, padx=75, pady=10)
+    tk.Label(root, text=L("Yclade"), font=("Arial", 14, "bold")).grid(row=0, column=2, padx=75, pady=10)
+    tk.Label(root, text=L("User DNA file"), font=("Arial", 14, "bold")).grid(row=0, column=4, padx=75, pady=10)
 
     # כפתור לביטול טעינת קובץ הרפרנס # המיקום גריד שלו מתבצע בפונקציית טעינת הרפרנס
     btn_unload_ref = tk.Button(root, text=L("unload ref file"), command=unload_ref)
@@ -775,7 +775,7 @@ def build(parent=None):
 
     # קו מפריד מאוזן וגם תווית כותרת עבור איזור בדיקת מיקום גנומי ידני
     ttk.Separator(root, orient="horizontal").grid(row=10, column=2, sticky="ew", padx=5, pady=30)
-    tk.Label(root, text=L("Check Y-SNP"), font="david 14 bold").grid(row=11, column=2, padx=5, pady=5)
+    tk.Label(root, text=L("Check Y-SNP"), font=("Arial", 14, "bold")).grid(row=11, column=2, padx=5, pady=5)
 
     # כפתור הדבקת תוצאות מהלוח אל תיבת החיפוש
     btn_paste = tk.Button(root, text=L("Paste"), command=paste_from_clipboard)
