@@ -9,6 +9,9 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Y-DNA result screen is short: the branch name, a short Jewish-group headline (with the explanation in a second line),
+  positives vs negatives, the age and only important notes. Everything else is in a new "All details of the result"
+  window, sorted in sections (the branch, Avotaynu groups, SNPs of the file, negative SNPs by branch).
 - Faster after reading a file (the window turned black for a few seconds, mostly in Windows): the Hebrew text in the
   mtDNA tabs is wrapped with stored character widths instead of measuring the line after every word, the tree depths
   are calculated once, the Avotaynu groups are prepared when the program opens, and the window is redrawn between steps.
