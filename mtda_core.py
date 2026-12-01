@@ -123,6 +123,83 @@ The reference: rCRS (NC_012920) - built into the code.
 The sample mutations are shown relative to rCRS and also relative to RSRS (the reconstructed root of the tree, Behar 2012).
 '''
 
+INFORMATION_HE = '''
+המאגר של התוכנה:
+https://github.com/sgbmzm/y-mt-dna-analyzer
+
+התוכנה מוצאת את ההפלוגרופ המיטוכונדרי (mtDNA, הקו האימהי) של דגימה, על העץ MTree של YFull.
+
+קבצים שאפשר לטעון:
+1. קובצי BAM - גנום מלא (WGS), או קובץ Y/MT שחולץ עם WGS Extract.
+   מיושר ל-hg38 / GRCh37 / hs37d5 (chrM = rCRS, באורך 16569) או ל-hg19 של UCSC (chrM = Yoruba, באורך 16571).
+   קובץ hg19 (Yoruba) מומר אוטומטית למיקומים של rCRS.
+   בקובץ גנום מלא גדול, כדאי לשים את קובץ האינדקס .bai לידו, ואז נקראות רק הקריאות המיטוכונדריות.
+   הקורא של BAM כתוב בפייתון בלבד, ולכן הוא עובד גם בווינדוס.
+2. קובצי VCF / VCF.GZ שיש בהם chrM / MT (מיקומים של rCRS).
+3. קובצי DNA גולמיים של 23andMe, Ancestry, MyHeritage, FTDNA (רק שורות ה-MT). קבצים דחוסים (zip / gz) מתקבלים.
+   בקבצים האלה יש רק מעט מיקומים מיטוכונדריים, ולכן התוצאה היא בדרך כלל ענף גבוה בעץ.
+4. קובץ FASTA של רצף מיטוכונדרי מלא.
+5. רשימת מוטציות ביחס ל-rCRS, שמקלידים או מדביקים, למשל: 73G 263G 750G 1438G 4769G 8860G 15326G 16519C
+   (מתקבל גם: A73G, 315.1C, 523d)
+   חשוב: רשימה לא אומרת מה נבדק. בוחרים: רק המיקומים שברשימה (ברירת המחדל הבטוחה), רצף מלא,
+   או טווחים שנבדקו (למשל HVR1 16024-16383). "73G" מרצף מלא ו-"73G" מבדיקה של מיקום 73 בלבד
+   נותנים תוצאות שונות לגמרי. גם בקובצי VCF התוכנה שואלת את זה.
+6. ריצוף סנגר: קובצי AB1 (אחד, או כמה קבצים של אותה בדיקה שנבחרים יחד, למשל HVR1 + HVR2,
+   קריאה ישרה + הפוכה). הבסיסים והאיכות שלהם נקראים מקובץ ה-AB1, הקצוות באיכות נמוכה נחתכים,
+   המקום והכיוון על rCRS נמצאים אוטומטית (ישר / הפוך, וגם מעבר מעגלי 16569 אל 1),
+   והקריאה מיושרת עם רווחים, כך שהכנסה או השמטה לא מקלקלות את המשך הקריאה.
+   משתמשים רק בבסיסים באיכות 20 ומעלה (הכנסות / השמטות: 30 ומעלה). מיקומים מחוץ לקריאה לא ידועים.
+   רצף חלקי (FASTA, קובץ טקסט, או רצף מודבק) מטופל באותה דרך, אבל בלי נתוני איכות.
+   פסגות משניות (AB1): בכל בסיס גובה הפסגה השנייה מושווה לפסגה הראשית.
+   - מיקום שבו הפסגה השנייה היא 40% ומעלה מהראשית, וגבוהה בבירור מהסביבה:
+     מדווח כהטרופלסמיה אפשרית
+   - מיקום שבו הפסגה השנייה היא 60% ומעלה מהראשית: לא בשימוש (הבסיס לא ידוע)
+   - קטע של 15 בסיסים ומעלה עם פסגות משניות גבוהות: אזהרה (הטרופלסמיית אורך אחרי רצף של C,
+     דגימה מעורבת, או סוף הקריאה)
+   - אם אחד המיקומים האלה הוא מוטציה מגדירה של המסלול שנבחר, מוצגת אזהרה מיוחדת.
+   איכות הקריאה: לכל קריאת AB1 מוצג סיכום (טובה / בינונית / חלשה, איכות ממוצעת, אחוז הבסיסים הטובים),
+   ובפירוט מוצגת האיכות של כל בסיס שנבדק לידו, למשל +A16524G[q45]
+   (q20 = סיכוי של 1% לטעות, q30 = 0.1%, q40 = 0.01%).
+
+מה נבדק בפועל:
+מתחת לשורת הקובץ מופיע בבירור אילו מיקומים ברצף המיטוכונדרי נבדקו: טווח (למשל 16024-16383 בבדיקת סנגר),
+כמה טווחים, כל הרצף (1-16569), או "מיקומים מפוזרים" (שבב / קובץ גולמי).
+
+איך נבחר ההפלוגרופ:
+לכל ענף בעץ, המוטציות הצפויות (ביחס ל-rCRS) מושוות למוטציות של הדגימה,
+רק במיקומים שנבדקו בדגימה. הציון דומה ל-Haplogrep (Kulczynski):
+(נמצאו/צפויות + נמצאו/בדגימה) / 2, כאשר מוטציות שחוזרות פעמים רבות בעץ (hotspots) מקבלות משקל נמוך יותר.
+הכנסות והשמטות מוצגות, אבל לא נספרות בציון.
+
+ענף ודאי: האב המשותף של הענף הטוב ביותר ושל כל הענפים המתחרים.
+ענף מתחרה הוא ענף בקו אחר של העץ שנתמך לפחות במוטציה אחת של הדגימה,
+שיש לו לכל היותר מוטציה אחת שנמצאה פחות מהענף הטוב ביותר, ולא יותר מוטציות חסרות.
+ב-mtDNA מוטציה אחת לבדה לא מספיקה כדי להכריע בין ענפים (אותה מוטציה מופיעה פעמים רבות בעץ),
+ולכן ענף שנתמך רק במוטציה אחת יותר מהמתחרים שלו אינו ודאי.
+הציונים מחושבים ביחס לשורש העץ (בערך RSRS), כך שלכל ענף יש מוטציות צפויות.
+
+שלוש רמות לענף העמוק יותר:
+ - ודאי: אין ענף אחר שמתאים לנתונים
+ - סביר מאוד (90% ומעלה): ענפים אחרים מתאימים רק אם מוטציה הופיעה בהם שוב במקרה (מוטציה פרטית).
+   זה קורה בעיקר בבדיקות חלקיות (סנגר / שבב), שבהן לא נבדקו המיקומים שהיו פוסלים אותם.
+ - אפשרי (פחות מ-90%)
+האחוז הוא הערכה גסה: הגודל של כל חלק בעץ, כפול הסיכוי שהמוטציות המכריעות הופיעו
+שוב (לפי כמה פעמים כל אחת מהן מופיעה בעץ).
+כשבקובץ יש רק מעט מיקומים מיטוכונדריים (קבצים גולמיים של 23andMe / Ancestry ...), ענפים רבים מתאימים
+באותה מידה, והענף הוודאי גבוה בעץ מהענף הטוב ביותר.
+
+הסימנים בפירוט:
+ +  בדגימה יש את הבסיס המוטנטי (הנגזר)
+ -  בדגימה יש בסיס אחר (בדרך כלל הקדום)
+ ?  המיקום לא נבדק
+ r  המיקום משתנה שוב בהמשך אותו מסלול (מוטציה חוזרת), ולכן הוא לא נבדק כאן
+ ~  הכנסה / השמטה - מוצגת בלבד, לא נבדקת
+
+העץ: YFull MTree (https://github.com/YFullTeam/MTree), ברישיון CC BY 4.0.
+הרפרנס: rCRS (NC_012920) - מובנה בקוד.
+המוטציות של הדגימה מוצגות ביחס ל-rCRS וגם ביחס ל-RSRS (השורש המשוחזר של העץ, Behar 2012).
+'''
+
 #####################################################################################
                     # איזור הטיפול בקבצים הדרושים לתוכנה
 #####################################################################################
@@ -565,11 +642,13 @@ def apply_coverage(sample, coverage):
     coverage = (coverage or "listed").strip()
     if coverage.lower() == "full":
         sample.full = True
-        sample.notes.append("You said this is a FULL sequence: every position that is not in the list is like rCRS")
+        sample.notes.append(T("You said this is a FULL sequence: every position that is not in the list is like rCRS",
+                              "נבחר: רצף מלא - כל מיקום שאינו ברשימה זהה ל-rCRS"))
         return sample
     sample.full = False
     if coverage.lower() == "listed":
-        sample.notes.append("You said ONLY the listed positions were tested: all other positions are unknown")
+        sample.notes.append(T("You said ONLY the listed positions were tested: all other positions are unknown",
+                              "נבחר: נבדקו רק המיקומים שברשימה - כל שאר המיקומים לא ידועים"))
         return sample
     ranges = parse_ranges(COVERAGE_PRESETS.get(coverage, coverage))
     if not ranges:
@@ -579,8 +658,9 @@ def apply_coverage(sample, coverage):
         for p in span:
             if p not in sample.calls and p != 3107:
                 sample.calls[p] = sample.rcrs[p - 1]
-    sample.notes.append("You said these ranges were tested: " + ", ".join(f"{a}-{b}" for a, b in ranges) +
-                        " (inside them, positions not in the list are like rCRS; outside them - unknown)")
+    sample.notes.append(T("You said these ranges were tested: ", "נבחרו הטווחים שנבדקו: ") + ", ".join(f"{a}-{b}" for a, b in ranges) +
+                        T(" (inside them, positions not in the list are like rCRS; outside them - unknown)",
+                          " (בתוכם, מיקום שאינו ברשימה זהה ל-rCRS; מחוצה להם - לא ידוע)"))
     return sample
 
 
@@ -615,9 +695,9 @@ def parse_mutation_list(text, rcrs, name="manual", coverage="listed"):
                 if b in BASES:
                     s.calls[p] = b
                 else:  # הטרופלסמיה בקוד IUPAC - לא בטוח, לכן לא משתמשים במיקום
-                    s.notes.append(f"{tok}: heteroplasmy (IUPAC) - ignored")
+                    s.notes.append(T(f"{tok}: heteroplasmy (IUPAC) - ignored", f"{tok}: הטרופלסמיה (IUPAC) - לא בשימוש"))
             continue
-        s.notes.append(f"'{tok}' not understood - ignored")
+        s.notes.append(T(f"'{tok}' not understood - ignored", f"'{tok}' לא מובן - לא בשימוש"))
     for p, d in ins.items():
         s.insertions.append((p, "".join(d[k] for k in sorted(d))))
     return apply_coverage(s, coverage)
@@ -923,7 +1003,8 @@ def process_bam_file(file_path, rcrs, progress=None):
         raise ValueError(f"No reads found on {info['mt_name']} in this BAM file.")
 
     sample = Sample(info["sample"] if info["sample"] != "unknown" else Path(file_path).stem, "bam", rcrs)
-    sample.notes.append(f"BAM: {info['mt_name']} length {L} ({info['mt_ref']}), genome {info['genome']}, {n_reads:,} MT reads")
+    sample.notes.append(T(f"BAM: {info['mt_name']} length {L} ({info['mt_ref']}), genome {info['genome']}, {n_reads:,} MT reads",
+                          f"BAM: {info['mt_name']} באורך {L} ({info['mt_ref']}), גנום {info['genome']}, {n_reads:,} קריאות מיטוכונדריות"))
 
     # קריאת האלל בכל מיקום בקואורדינטות של הקובץ
     labels = "ACGT-"
@@ -947,7 +1028,8 @@ def process_bam_file(file_path, rcrs, progress=None):
             progress("Converting positions to rCRS (alignment) ...")
         consensus = "".join("D" if b == "-" else b for b in raw_calls)
         mapping = banded_align_map(consensus, rcrs)
-        sample.notes.append(f"Positions were converted from {info['mt_ref']} ({L} bp) to rCRS by alignment")
+        sample.notes.append(T(f"Positions were converted from {info['mt_ref']} ({L} bp) to rCRS by alignment",
+                              f"המיקומים הומרו מ-{info['mt_ref']} ({L} בסיסים) ל-rCRS בעזרת יישור"))
 
     sample.depth = array("I", bytes(4 * 16570))
     sample.counts = {}
@@ -981,7 +1063,8 @@ def process_bam_file(file_path, rcrs, progress=None):
 
     covered = len(sample.calls)
     mean_depth = sum(sample.depth) / 16569
-    sample.notes.append(f"Covered positions: {covered:,} / 16569 ({100 * covered / 16569:.1f}%), mean depth {mean_depth:.1f}")
+    sample.notes.append(T(f"Covered positions: {covered:,} / 16569 ({100 * covered / 16569:.1f}%), mean depth {mean_depth:.1f}",
+                          f"מיקומים מכוסים: {covered:,} מתוך 16569 ({100 * covered / 16569:.1f}%), עומק ממוצע {mean_depth:.1f}"))
     return sample
 
 
@@ -1045,7 +1128,7 @@ def process_fasta(text, rcrs, name):
         mapping = list(range(16569))
     else:
         mapping = banded_align_map(seq, rcrs, band=max(60, abs(len(seq) - 16569) + 40))
-        s.notes.append(f"FASTA length {len(seq)} - aligned to rCRS")
+        s.notes.append(T(f"FASTA length {len(seq)} - aligned to rCRS", f"FASTA באורך {len(seq)} - יושר מול rCRS"))
     mapped = set()
     last_ref = 0
     for i, j in enumerate(mapping):
@@ -1064,7 +1147,7 @@ def process_fasta(text, rcrs, name):
     for p in range(1, 16570):  # מיקומים ברפרנס שאין ברצף = מחיקה
         if p not in mapped and p != 3107:
             s.calls[p] = "-"
-    s.notes.append(f"FASTA: {len(s.calls):,} positions with a clear base")
+    s.notes.append(T(f"FASTA: {len(s.calls):,} positions with a clear base", f"FASTA: {len(s.calls):,} מיקומים עם בסיס ברור"))
     return s
 
 
@@ -1128,7 +1211,7 @@ def process_vcf(text, rcrs, name, coverage="full"):
         raise ValueError(f"This VCF chrM length is {mt_len} (not rCRS 16569). Only rCRS-based VCF files are supported.")
     if n == 0:
         raise ValueError("No mitochondrial (chrM / MT) variants found in this VCF file.")
-    s.notes.append(f"VCF: {n} mitochondrial variants")
+    s.notes.append(T(f"VCF: {n} mitochondrial variants", f"VCF: {n} וריאנטים מיטוכונדריים"))
     return apply_coverage(s, coverage)
 
 
@@ -1160,7 +1243,7 @@ def process_raw_file(text, rcrs, name):
         n += 1
     if n == 0:
         raise ValueError("No mitochondrial (MT) positions found in this file.")
-    s.notes.append(f"Raw DNA file ({company}): {n} mitochondrial positions")
+    s.notes.append(T(f"Raw DNA file ({company}): {n} mitochondrial positions", f"קובץ DNA גולמי ({company}): {n} מיקומים מיטוכונדריים"))
     return s
 
 
@@ -1188,7 +1271,8 @@ def fix_raw_strand(sample, mtree):
             sample.calls[p] = r
             flipped.append(p)
     if flipped:
-        sample.notes.append(f"{len(flipped)} positions were reported on the opposite DNA strand and were corrected: "
+        sample.notes.append(T(f"{len(flipped)} positions were reported on the opposite DNA strand and were corrected: ",
+                              f"{len(flipped)} מיקומים דווחו על הגדיל ההפוך ותוקנו: ")
                             + " ".join(str(p) for p in flipped))
     return flipped
 
@@ -1458,14 +1542,22 @@ def sanger_to_calls(seq, quals, rcrs, label="", peaks=None):
         verdict = "POOR"
     if mid_noise and verdict == "GOOD":
         verdict = "FAIR"
-    mixed["quality"] = (f"{label}: READ QUALITY {verdict} - mean quality {mean_q:.0f}, "
-                        f"bases with quality >= 20: {100 * frac20:.0f}%, >= 30: {100 * n30 / len(qv):.0f}% "
-                        f"(of {len(qv)} bases after trimming; {len(seq)} bases in the file)")
+    mixed["quality"] = T(f"{label}: READ QUALITY {verdict} - mean quality {mean_q:.0f}, "
+                         f"bases with quality >= 20: {100 * frac20:.0f}%, >= 30: {100 * n30 / len(qv):.0f}% "
+                         f"(of {len(qv)} bases after trimming; {len(seq)} bases in the file)",
+                         f"{label}: איכות הקריאה {dict(GOOD='טובה', FAIR='בינונית', POOR='חלשה')[verdict]} - איכות ממוצעת {mean_q:.0f}, "
+                         f"בסיסים באיכות 20 ומעלה: {100 * frac20:.0f}%, 30 ומעלה: {100 * n30 / len(qv):.0f}% "
+                         f"(מתוך {len(qv)} בסיסים אחרי חיתוך הקצוות; {len(seq)} בסיסים בקובץ)")
+    mixed["verdict"] = verdict  # GOOD / FAIR / POOR - לתקציר (בלי לחפש מילים בהערות, שהן בשפת הממשק)
     first, last = (covered[0], covered[-1]) if covered else (0, 0)
-    note = (f"{label}: {'reverse' if rev else 'forward'} read, {len(seq)} bases, {b2 - a2} after trimming, "
-            f"rCRS {first}-{last}" + (" (circular, passes 16569->1)" if first > last else "") +
-            f", {len(covered)} good bases (quality >= {SANGER_MIN_QUALITY})" +
-            ("" if ratio else ", no peak data (secondary peaks not checked)"))
+    note = T(f"{label}: {'reverse' if rev else 'forward'} read, {len(seq)} bases, {b2 - a2} after trimming, "
+             f"rCRS {first}-{last}" + (" (circular, passes 16569->1)" if first > last else "") +
+             f", {len(covered)} good bases (quality >= {SANGER_MIN_QUALITY})" +
+             ("" if ratio else ", no peak data (secondary peaks not checked)"),
+             f"{label}: קריאה {'הפוכה' if rev else 'ישרה'}, {len(seq)} בסיסים, {b2 - a2} אחרי חיתוך הקצוות, "
+             f"rCRS {first}-{last}" + (" (מעגלי, עובר 16569 אל 1)" if first > last else "") +
+             f", {len(covered)} בסיסים טובים (איכות {SANGER_MIN_QUALITY} ומעלה)" +
+             ("" if ratio else ", אין נתוני פסגות (פסגות משניות לא נבדקו)"))
     return {"calls": calls, "quality": cq, "insertions": insertions, "note": note, "mixed": mixed,
             "low": low, "low_ins": low_ins}
 
@@ -1476,6 +1568,8 @@ def process_sanger(reads, rcrs, name, source="ab1"):
     best_q = {}
     s.mixed_positions = {}  # מיקום -> (בסיס ראשי, בסיס משני, יחס) - כולל מיקומים שהוצאו מהחישוב
     all_low, all_low_ins, all_ins = {}, [], []
+    s.read_quality = []      # (תווית הקריאה, GOOD / FAIR / POOR)
+    s.mid_read_noise = False  # קטע כפול באמצע קריאה
     for item in reads:
         label, seq, quals = item[:3]
         peaks = item[3] if len(item) > 3 else None
@@ -1485,7 +1579,10 @@ def process_sanger(reads, rcrs, name, source="ab1"):
             all_low.setdefault(p, []).append((base, q, why, label))
         all_low_ins += [(p, sq, q, why, label) for p, sq, q, why in res["low_ins"]]
         all_ins += [(p, sq, label) for p, sq in ins]
-        s.notes.append(mixed["quality"] if source == "ab1" else f"{label}: no quality data (every base is used) - the certainty is unknown")
+        if source == "ab1":
+            s.read_quality.append((label, mixed["verdict"]))
+        s.notes.append(mixed["quality"] if source == "ab1" else T(f"{label}: no quality data (every base is used) - the certainty is unknown",
+                                                                   f"{label}: אין נתוני איכות (כל בסיס בשימוש) - הוודאות לא ידועה"))
         s.notes.append(note)
         for p, b1, b2, r_ in mixed["positions"]:
             s.mixed_positions[p] = (b1, b2, r_)
@@ -1493,17 +1590,23 @@ def process_sanger(reads, rcrs, name, source="ab1"):
         if mixed["excluded"]:
             for p, b1, b2, r_ in mixed["excluded"]:
                 s.mixed_positions[p] = (b1, b2, r_)
-            s.notes.append(f"{label}: positions with two almost equal peaks - not used (unknown base): " +
+            s.notes.append(T(f"{label}: positions with two almost equal peaks - not used (unknown base): ",
+                             f"{label}: מיקומים עם שתי פסגות כמעט שוות - לא בשימוש (בסיס לא ידוע): ") +
                            ", ".join(f"{p}({b1}/{b2} {round(100 * r_)}%)" for p, b1, b2, r_ in mixed["excluded"]))
         for a_, b_, avg, at_end in mixed["regions"]:
             if at_end:
-                why = "near the end of the read - usually normal Sanger noise, but these bases are less reliable"
+                why = T("near the end of the read - usually normal Sanger noise, but these bases are less reliable",
+                        "קרוב לסוף הקריאה - בדרך כלל רעש רגיל של סנגר, אבל הבסיסים האלה פחות אמינים")
             else:
-                why = "in the middle of the read - possible length heteroplasmy (after a C stretch) or a mixed sample"
-            s.notes.append(f"{label}: WARNING - noisy / double read in rCRS {a_}-{b_} (secondary peaks ~{round(100 * avg)}%), {why}")
+                s.mid_read_noise = True
+                why = T("in the middle of the read - possible length heteroplasmy (after a C stretch) or a mixed sample",
+                        "באמצע הקריאה - אולי הטרופלסמיית אורך (אחרי רצף של C) או דגימה מעורבת")
+            s.notes.append(T(f"{label}: WARNING - noisy / double read in rCRS {a_}-{b_} (secondary peaks ~{round(100 * avg)}%), {why}",
+                             f"{label}: אזהרה - קריאה רועשת / כפולה ב-rCRS {a_}-{b_} (פסגות משניות ~{round(100 * avg)}%), {why}"))
         for p, base in calls.items():
             if p in best_q and s.calls[p] != base:
-                s.notes.append(f"position {p}: reads disagree ({s.calls[p]} q{best_q[p]} / {base} q{cq[p]}) - the better one was used")
+                s.notes.append(T(f"position {p}: reads disagree ({s.calls[p]} q{best_q[p]} / {base} q{cq[p]}) - the better one was used",
+                                 f"מיקום {p}: הקריאות לא מסכימות ({s.calls[p]} q{best_q[p]} / {base} q{cq[p]}) - נבחרה הטובה יותר"))
             if cq[p] > best_q.get(p, -1):
                 s.calls[p], best_q[p] = base, cq[p]
         for item in ins:
@@ -1536,7 +1639,8 @@ def process_sanger(reads, rcrs, name, source="ab1"):
     if source == "ab1":
         s.base_quality = best_q  # איכות הבסיס בכל מיקום (מוצגת ליד המוטציות המגדירות)
     s.insertions.sort()
-    s.notes.append(f"Sanger: {len(s.calls)} positions with a good base. Positions outside the read are unknown (not assumed to be like rCRS)")
+    s.notes.append(T(f"Sanger: {len(s.calls)} positions with a good base. Positions outside the read are unknown (not assumed to be like rCRS)",
+                     f"סנגר: {len(s.calls)} מיקומים עם בסיס טוב. מיקומים מחוץ לקריאה לא ידועים (לא מניחים שהם כמו rCRS)"))
     return s
 
 
@@ -1770,9 +1874,12 @@ def safe_text(results):
         return ""
     sf = results.safe
     if sf["n_candidates"] <= 1:
-        return f"Confirmed branch (safe): {sf['name']}   - no other branch fits the data as well"
-    return (f"Confirmed branch (safe): {sf['name']}   - the common ancestor of all {sf['n_candidates']} branches "
-            f"that fit the data as well as the best branch")
+        return T(f"Confirmed branch (safe): {sf['name']}   - no other branch fits the data as well",
+                 f"ענף ודאי: {sf['name']}   - אין ענף אחר שמתאים לנתונים באותה מידה")
+    return T(f"Confirmed branch (safe): {sf['name']}   - the common ancestor of all {sf['n_candidates']} branches "
+             f"that fit the data as well as the best branch",
+             f"ענף ודאי: {sf['name']}   - האב המשותף של כל {sf['n_candidates']} הענפים "
+             f"שמתאימים לנתונים כמו הענף הטוב ביותר")
 
 
 def node_details(mtree, sample, idx):
@@ -1802,7 +1909,7 @@ def node_details(mtree, sample, idx):
                     mark = "?"; n_q += 1
                     if m.pos in sample.uncertain:
                         ub, uq, _w, _l = max(sample.uncertain[m.pos], key=lambda x: x[1])
-                        mark = f"?{{weak: {ub} q{uq}}}"
+                        mark = f"?{{{T('weak', 'חלש')}: {ub} q{uq}}}"
                 elif a == m.der:
                     mark = "+"; n_plus += 1
                 else:
@@ -1812,7 +1919,7 @@ def node_details(mtree, sample, idx):
                 qtxt = ""
                 if m.pos in sample.base_quality and mark[0] in "+-":
                     qq = sample.base_quality[m.pos]
-                    qtxt = f"[q{qq} = {'reliable' if qq >= 30 else 'weak'}]"
+                    qtxt = f"[q{qq} = {T('reliable', 'אמין') if qq >= 30 else T('weak', 'חלש')}]"
                 items.append(f"{mark}{m.raw}{qtxt}")
             elif m.kind == "ins":
                 items.append(("+" if (m.pos, m.der) in sample_ins else "~") + m.raw)
@@ -1839,50 +1946,57 @@ def node_details(mtree, sample, idx):
     missing = sorted(p for p, b in expected.items()
                      if p not in IGNORED_POSITIONS and sample.covered(p) and sample.allele(p) != b)
     extra = sorted(p for p, b in sample_diff.items() if expected.get(p) != b)
-    report = [f"Haplogroup: {mtree.names[idx]}",
-              f"Path: " + " > ".join(mtree.names[n] for n in mtree.path(idx)),
-              f"Branch mutations: +{n_plus}  -{n_minus}  ?{n_q}   (r = changed again later on the path, ~ = indel, not scored)", ""]
+    report = [T("Haplogroup: ", "הפלוגרופ: ") + mtree.names[idx],
+              T("Path: ", "מסלול: ") + " > ".join(mtree.names[n] for n in mtree.path(idx)),
+              T(f"Branch mutations: +{n_plus}  -{n_minus}  ?{n_q}   (r = changed again later on the path, ~ = indel, not scored)",
+                f"מוטציות במסלול: +{n_plus}  -{n_minus}  ?{n_q}   (+ נמצאה, - לא נמצאה, ? לא נבדקה, "
+                f"r = משתנה שוב בהמשך המסלול, ~ = הכנסה / השמטה, לא נספרת)"), ""]
     report += lines
     report.append("")
-    report.append("Expected but not found (in covered positions): " +
-                  (", ".join(f"{rcrs[p - 1]}{p}{expected[p]}(sample:{sample.allele(p)})" for p in missing) or "none"))
+    report.append(T("Expected but not found (in covered positions): ", "צפויות ולא נמצאו (במיקומים שנבדקו): ") +
+                  (", ".join(f"{rcrs[p - 1]}{p}{expected[p]}({T('sample', 'בדגימה')}:{sample.allele(p)})" for p in missing)
+                   or T("none", "אין")))
     extra_txt = []
     for p in extra:
         occ = mtree.occurrences.get(p, 0)
-        tag = "" if occ == 0 else f"[x{occ} in tree]"
+        tag = "" if occ == 0 else T(f"[x{occ} in tree]", f"[x{occ} בעץ]")
         extra_txt.append(f"{rcrs[p - 1]}{p}{sample_diff[p]}{tag}")
-    report.append("Extra mutations in the sample (private / not on this path): " + (", ".join(extra_txt) or "none"))
+    report.append(T("Extra mutations in the sample (private / not on this path): ",
+                    "מוטציות נוספות בדגימה (פרטיות / לא במסלול הזה): ") + (", ".join(extra_txt) or T("none", "אין")))
     if sample.base_quality:
         support = [(sample.base_quality[m.pos], m.raw, mtree.names[n]) for k, n in enumerate(path) if n
                    for m in mtree.muts[n] if m.kind == "sub" and m.pos in sample.base_quality
                    and last_change.get(m.pos, k) <= k and sample.allele(m.pos) == m.der]
         if support:
             low = sorted(support)[:3]
-            report.append("Quality of the supporting bases: lowest " + ", ".join(f"{raw} ({nm}) q{q}" for q, raw, nm in low) +
-                          "   (q20 = 1% error, q30 = 0.1%, q40 = 0.01%)")
+            report.append(T("Quality of the supporting bases: lowest ", "איכות הבסיסים התומכים - הנמוכים ביותר: ")
+                          + ", ".join(f"{raw} ({nm}) q{q}" for q, raw, nm in low) +
+                          T("   (q20 = 1% error, q30 = 0.1%, q40 = 0.01%)", "   (q20 = 1% טעות, q30 = 0.1%, q40 = 0.01%)"))
     if mixed_def:
-        report.append("!!! ATTENTION - defining mutations of this path in positions with two peaks / heteroplasmy: " +
-                      ", ".join(mixed_def) + "  - check these positions in the chromatogram / reads")
+        report.append(T("!!! ATTENTION - defining mutations of this path in positions with two peaks / heteroplasmy: ",
+                        "!!! שים לב - מוטציות מגדירות של המסלול הזה במיקומים עם שתי פסגות / הטרופלסמיה: ") +
+                      ", ".join(mixed_def) + T("  - check these positions in the chromatogram / reads",
+                                               "  - כדאי לבדוק את המיקומים האלה בכרומטוגרמה / בקריאות"))
     if sample.insertions or sample.deletions():
-        report.append("Sample indels: " + " ".join(x for x in sample.mutation_list() if "." in x or x.endswith("d")))
+        report.append(T("Sample indels: ", "הכנסות / השמטות בדגימה: ") + " ".join(x for x in sample.mutation_list() if "." in x or x.endswith("d")))
     return "\n".join(report)
 
 
 def position_details(mtree, sample, pos):
     """מידע על מיקום גנומי: הבסיס ב rCRS, אצל הדגימה, ובאילו ענפים בעץ יש בו מוטציה"""
     rcrs = sample.rcrs if sample else None
-    out = [f"Position {pos}" + (f": rCRS = {rcrs[pos - 1]}" if rcrs else "")]
+    out = [T(f"Position {pos}", f"מיקום {pos}") + (f": rCRS = {rcrs[pos - 1]}" if rcrs else "")]
     if sample:
         a = sample.allele(pos)
-        out.append(f"Sample: {a if a else 'no coverage'}")
+        out.append(T("Sample: ", "בדגימה: ") + (a if a else T("no coverage", "לא נבדק")))
         if sample.counts and pos in sample.counts:
             c = sample.counts[pos]
-            out.append("Reads: " + "  ".join(f"{l}={n}" for l, n in zip("ACGT-", c) if n))
+            out.append(T("Reads: ", "קריאות: ") + "  ".join(f"{l}={n}" for l, n in zip("ACGT-", c) if n))
     nodes = mtree.nodes_with_position(pos)
-    out.append(f"Branches with a mutation in this position ({len(nodes)}):")
+    out.append(T(f"Branches with a mutation in this position ({len(nodes)}):", f"ענפים עם מוטציה במיקום הזה ({len(nodes)}):"))
     out += [f"  {name}: {raw}" for name, raw in nodes[:300]]
     if len(nodes) > 300:
-        out.append(f"  ... and {len(nodes) - 300} more")
+        out.append(T(f"  ... and {len(nodes) - 300} more", f"  ... ועוד {len(nodes) - 300}"))
     return "\n".join(out)
 
 
@@ -1945,35 +2059,65 @@ def _in_range(p, a, b):
     return a <= p <= b if a <= b else (p >= a or p <= b)
 
 
+def tested_range_text(sample):
+    """שורה אחת ברורה (למסך הראשי): אילו מיקומים ברצף המיטוכונדרי נבדקו בפועל.
+    בדיקה של רצף (סנגר, FASTA, טווחים) - הטווחים עצמם, למשל 16024-16383. שבב / קובץ גולמי - מיקומים מפוזרים"""
+    n = sample.n_covered()
+    if sample.full:
+        return T("Tested: the whole mitochondrial sequence (1-16569)", "נבדק: כל הרצף המיטוכונדרי (1-16569)")
+    runs = covered_ranges(sample)
+    if not runs:
+        return T("Tested: no position was read", "נבדק: אף מיקום לא נקרא")
+    if len(runs) > 8:
+        return T(f"Tested: {n:,} scattered positions - not a continuous stretch (a chip / raw DNA file)",
+                 f"נבדקו: {n:,} מיקומים מפוזרים - לא רצף (שבב / קובץ גולמי)")
+    if len(runs) == 1 and runs[0][0] == 1 and runs[0][1] == 16569:
+        return T("Tested: the whole mitochondrial sequence (1-16569)", "נבדק: כל הרצף המיטוכונדרי (1-16569)")
+    parts = []
+    for a, b, gap in runs:
+        t = str(a) if a == b else f"{a}-{b}"
+        if a > b:
+            t += T(" (through 16569 to 1)", " (דרך 16569 אל 1)")
+        if gap:
+            t += T(f" ({gap} not read inside)", f" ({gap} לא נקראו בתוכו)")
+        parts.append(t)
+    return (T("Tested range: " if len(runs) == 1 else "Tested ranges: ", "טווח שנבדק: " if len(runs) == 1 else "טווחים שנבדקו: ")
+            + ",  ".join(parts) + T(f"   ({n:,} positions)", f"   ({n:,} מיקומים)"))
+
+
 def coverage_text(sample):
     """תיאור ברור של מה שנקרא: טווחים, ואילו אזורים (HVR1/2/3, אזור הבקרה, האזור המקודד) נקראו במלואם או בחלקם"""
     if sample.full:
-        return "The whole mitochondrial DNA (1-16569) is assumed to be known."
+        return T("The whole mitochondrial DNA (1-16569) is assumed to be known.", "כל הדנ\"א המיטוכונדרי (1-16569) נחשב ידוע.")
     runs = covered_ranges(sample)
     if len(runs) > 8:
-        return f"{sample.n_covered()} scattered positions were read (not continuous stretches)."
-    lines = ["Positions read (rCRS numbering): " + ",  ".join(
-        f"{a}-{b}" + (f" (crosses 16569->1)" if a > b else "") + (f" [{gap} unread inside]" if gap else "") for a, b, gap in runs)]
+        return T(f"{sample.n_covered()} scattered positions were read (not continuous stretches).",
+                 f"נקראו {sample.n_covered()} מיקומים מפוזרים (לא רצפים).")
+    lines = [T("Positions read (rCRS numbering): ", "מיקומים שנקראו (מספור rCRS): ") + ",  ".join(
+        f"{a}-{b}" + (T(" (crosses 16569->1)", " (עובר 16569 אל 1)") if a > b else "")
+        + (T(f" [{gap} unread inside]", f" [{gap} לא נקראו בתוכו]") if gap else "") for a, b, gap in runs)]
     covered = set(sample.calls)
     parts = []
     for name, a, b in MT_REGIONS + [("control region (non-coding)", *CONTROL_REGION)]:
         size = (b - a + 1) if a <= b else (16569 - a + 1 + b)
         n = sum(1 for p in covered if _in_range(p, a, b))
         if n == 0:
-            state = "not read"
+            state = T("not read", "לא נקרא")
         elif n >= 0.95 * size:
-            state = "read"
+            state = T("read", "נקרא")
         else:
-            state = f"partly read ({100 * n // size}%)"
+            state = T(f"partly read ({100 * n // size}%)", f"נקרא בחלקו ({100 * n // size}%)")
+        name = T(name, {"control region (non-coding)": "אזור הבקרה (לא מקודד)"}.get(name, name))
         parts.append(f"{name} {a}-{b}: {state}")
     coding = sorted(p for p in covered if 577 <= p <= 16023)
     if not coding:
-        parts.append("coding region 577-16023: not read")
+        parts.append(T("coding region 577-16023: not read", "האזור המקודד 577-16023: לא נקרא"))
     else:
         sub = Sample("", "", sample.rcrs)
         sub.calls = {p: "A" for p in coding}
         rr = covered_ranges(sub)
-        parts.append(f"coding region 577-16023: only {len(coding)} of 15447 positions read" +
+        parts.append(T(f"coding region 577-16023: only {len(coding)} of 15447 positions read",
+                       f"האזור המקודד 577-16023: נקראו רק {len(coding)} מתוך 15447 מיקומים") +
                      (" (" + ", ".join(f"{a}-{b}" for a, b, _g in rr) + ")" if len(rr) <= 5 else ""))
     lines += ["  " + x for x in parts]
     return "\n".join(lines)
@@ -1985,7 +2129,7 @@ def uncertain_text(sample):
     for p in sorted(sample.uncertain):
         for base, q, why, label in sample.uncertain[p]:
             if base != sample.rcrs[p - 1] and p != 3107:
-                items.append(f"{p}{'d' if base == '-' else base} (q{q} = weak, {why}, {label})")
+                items.append(f"{p}{'d' if base == '-' else base} (q{q} = {T('weak', 'חלש')}, {why}, {label})")
     for p, sq, q, why, label in sample.uncertain_ins:
         items.append(f"{p}.1{sq} (q{q}, {why}, {label})")
     return items
@@ -3194,17 +3338,14 @@ def plain_summary_segments(mtree, sample, results):
     problems, cautions = [], []
     quality = []
     if sample.source == "ab1":
-        for note in sample.notes:
-            if "READ QUALITY" in note:
-                verdict = note.split("READ QUALITY")[1].split()[0]
-                rn = note.split(":")[0]
-                quality.append((rn, verdict))
-                if verdict == "POOR":
-                    problems.append(T(f"Sanger read {rn}: poor quality - the result may be wrong.",
-                                      f"קריאת סנגר {rn}: איכות ירודה - ייתכן שהתוצאה שגויה."))
-            if "in the middle of the read" in note:
-                problems.append(T("Part of the Sanger read is doubled - the bases there are less reliable.",
-                                  "חלק מקריאת הסנגר כפול - הבסיסים שם פחות אמינים."))
+        for rn, verdict in getattr(sample, "read_quality", []):
+            quality.append((rn, verdict))
+            if verdict == "POOR":
+                problems.append(T(f"Sanger read {rn}: poor quality - the result may be wrong.",
+                                  f"קריאת סנגר {rn}: איכות ירודה - ייתכן שהתוצאה שגויה."))
+        if getattr(sample, "mid_read_noise", False):
+            problems.append(T("Part of the Sanger read is doubled - the bases there are less reliable.",
+                              "חלק מקריאת הסנגר כפול - הבסיסים שם פחות אמינים."))
     marks = path_marks(mtree, sample, best["idx"])
     minus = [m.raw for n, m, mark in marks if mark == "-" and mtree.occurrences.get(m.pos, 0) < 20]
     if minus:
@@ -3282,33 +3423,38 @@ def plain_summary(mtree, sample, results):
 
 def mutations_text(sample):
     """רשימות ההבדלים של הדגימה - במסגרת נפרדת"""
-    out = [f"Sample: {sample.name}", ""]
+    out = [T("Sample: ", "דגימה: ") + sample.name, ""]
     rc = sample.mutation_list()
-    out.append(f"Differences from rCRS ({len(rc)}):")
+    out.append(T(f"Differences from rCRS ({len(rc)}):", f"{len(rc)} הבדלים מ-rCRS:"))
     out.append(" ".join(rc))
     out.append("")
     rs = rsrs_differences(sample)
-    out.append(f"Differences from RSRS ({len(rs)}):")
+    out.append(T(f"Differences from RSRS ({len(rs)}):", f"{len(rs)} הבדלים מ-RSRS:"))
     out.append(" ".join(rs))
     if sample.heteroplasmies:
         out.append("")
-        out.append("Possible heteroplasmies (second peak, % of the main peak - check in the chromatogram):" if sample.source == "ab1"
-                   else "Possible heteroplasmies (read counts):")
+        out.append(T("Possible heteroplasmies (second peak, % of the main peak - check in the chromatogram):",
+                     "הטרופלסמיות אפשריות (פסגה שנייה, באחוזים מהפסגה הראשית - לבדוק בכרומטוגרמה):") if sample.source == "ab1"
+                   else T("Possible heteroplasmies (read counts):", "הטרופלסמיות אפשריות (מספר קריאות):"))
         out.append(", ".join(f"{p}(" + " ".join(f"{k}={v}" for k, v in c.items()) + ")" for p, c in sample.heteroplasmies))
     if sample.rescued:
         out.append("")
-        out.append("Weak positions accepted because two reads agree (used for the result):")
+        out.append(T("Weak positions accepted because two reads agree (used for the result):",
+                     "מיקומים חלשים שהתקבלו כי שתי קריאות מסכימות (משמשים לתוצאה):"))
         out.append(", ".join(f"{k}{v[0]} (q{'+q'.join(str(x) for x in v[1])})" for k, v in
                              sorted(sample.rescued.items(), key=lambda x: float(str(x[0])))))
     unc = uncertain_text(sample)
     if unc:
         out.append("")
-        out.append(f"!! Differences read with WEAK quality - NOT used for the result ({len(unc)}):")
-        out.append("   They may be real or may be reading errors. Check them in the chromatogram, or with a second read.")
+        out.append(T(f"!! Differences read with WEAK quality - NOT used for the result ({len(unc)}):",
+                     f"!! הבדלים שנקראו באיכות חלשה - לא משמשים לתוצאה ({len(unc)}):"))
+        out.append(T("   They may be real or may be reading errors. Check them in the chromatogram, or with a second read.",
+                     "   הם יכולים להיות אמיתיים או טעויות קריאה. כדאי לבדוק בכרומטוגרמה, או בקריאה נוספת."))
         out += ["   " + x for x in unc]
     if not sample.full:
         out.append("")
-        out.append(f"Only {sample.n_covered()} positions were read well; the lists above include only them.")
+        out.append(T(f"Only {sample.n_covered()} positions were read well; the lists above include only them.",
+                     f"רק {sample.n_covered()} מיקומים נקראו היטב, והרשימות למעלה כוללות רק אותם."))
         out.append(coverage_text(sample))
     return "\n".join(out)
 

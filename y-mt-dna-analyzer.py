@@ -133,6 +133,16 @@ def main(keep=None):
         relaunch()
 
     tk.Button(top, text="עברית / English", command=switch_language).pack(side="right", padx=4)
+
+    # עזרה: כפתור בולט. נפתח על החלק של הלשונית שפתוחה עכשיו
+    def show_help():
+        import help_window
+        sections = help_window.help_texts(he, ("y", "mt"))
+        on_mt = notebook.select() == str(f_mt)
+        help_window.show_help(root, he, sections, select=len(sections) - 1 if on_mt else 0)
+
+    import help_window as _hw
+    tk.Button(top, text=L("Help", "עזרה"), command=show_help, **_hw.BUTTON_STYLE).pack(side="right", padx=4)
     status.pack(side="left", padx=8, fill="x", expand=True)
 
     def start():

@@ -9,6 +9,11 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Help: a prominent Help button on the main screen opens a help window (Hebrew or English), instead of
+  "Information" inside the menu. The help text is now also in Hebrew.
+- The expert tabs (Details, Sample mutations) and the file notes are now in Hebrew too.
+- mtDNA: a clear line under the file shows exactly what was tested - a range (e.g. 16024-16383), several
+  ranges, the whole sequence (1-16569), or scattered positions (chip / raw file).
 Display only (no result changes):
 - Hebrew display through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) on all systems: labels, buttons, menus,
   tabs, tables, messages and reports. Mixed Hebrew / English / numbers lines are shown in the right order,

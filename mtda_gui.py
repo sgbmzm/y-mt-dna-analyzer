@@ -38,6 +38,7 @@ except ImportError:
 import app_lang  # noqa: E402
 import hebrew_ui  # noqa: E402
 import tk_hebrew_fix as htk  # noqa: E402
+import help_window  # noqa: E402
 SETTINGS_FILE = app_lang.SETTINGS_FILE
 
 
@@ -180,19 +181,6 @@ def run_gui(state=None, parent=None, on_lang=None):
     def show_text(text):
         set_box(details, text)
         notebook.select(1)
-
-    def show_information():
-        win = tk.Toplevel(root)
-        win.title("Information")
-        win.geometry("650x520")
-        t = tk.Text(win, wrap="word")
-        sb = ttk.Scrollbar(win, orient="vertical", command=t.yview)
-        t.config(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        t.pack(fill="both", expand=True)
-        htk.text_insert(t, "1.0", INFORMATION)
-        hebrew_ui.text_box(t, he)
-        t.config(state="disabled")
 
     def load_required(ask=True):
         files_dir = find_required_files_dir()
@@ -374,6 +362,7 @@ def run_gui(state=None, parent=None, on_lang=None):
         g["sample"], g["results"], g["selected"], g["file_text"] = None, [], None, None
         rtl_segments.clear()
         file_label.config(text=L("No DNA file loaded", "לא נטען קובץ DNA"), fg="red")
+        range_label.config(text="")
         result_tree.delete(*result_tree.get_children())
         for box in (summary_box, details, muts_box, pop_box, own_box):
             set_box(box, "")
@@ -387,6 +376,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     def calculate():
         sample, mtree = g["sample"], g["mtree"]
+        range_label.config(text=tested_range_text(sample) if sample else "")
         set_status(L("Calculating haplogroup ...", "מחשב הפלוגרופ ..."), "blue")
         g["results"] = score_tree(mtree, sample, top_n=15)
         result_tree.delete(*result_tree.get_children())
@@ -430,7 +420,10 @@ def run_gui(state=None, parent=None, on_lang=None):
         if not sel or not g["sample"]:
             return
         r = g["results"][int(sel[0])]
-        header = [f"Sample: {g['sample'].name}  ({g['sample'].source})"] + ["  " + n for n in g["sample"].notes] + \
+        src = g["sample"].source
+        src = L(src, {"manual mutation list": "רשימת מוטציות ידנית", "pasted sequence": "רצף מודבק",
+                      "partial sequence": "רצף חלקי", "ab1": "סנגר (AB1)", "raw": "קובץ DNA גולמי"}.get(src, src))
+        header = [L("Sample: ", "דגימה: ") + f"{g['sample'].name}  ({src})"] + ["  " + n for n in g["sample"].notes] + \
                  ["", safe_text(g["results"]), ""]
         text = "\n".join(header) + "\n" + node_details(g["mtree"], g["sample"], r["idx"])
         text += "\n\n" + mb_groups_text(g["mtree"], g["sample"], g["results"], full=True)
@@ -451,20 +444,23 @@ def run_gui(state=None, parent=None, on_lang=None):
             # חיפוש מוטציה בשמה, למשל A12720G
             hits = [(mtree.names[i], m.raw) for i in range(len(mtree.names)) for m in mtree.muts[i] if m.raw.upper() == q.upper()]
             if hits:
-                show_text(f"Mutation {q} is on these branches:\n" + "\n".join(f"  {n}: {r}" for n, r in hits))
+                show_text(L(f"Mutation {q} is on these branches:", f"המוטציה {q} נמצאת בענפים האלה:") + "\n" +
+                          "\n".join(f"  {n}: {r}" for n, r in hits))
             else:
-                show_text(f"'{q}' was not found (type a haplogroup name, a position, or a mutation like A12720G)")
+                show_text(L(f"'{q}' was not found (type a haplogroup name, a position, or a mutation like A12720G)",
+                            f"'{q}' לא נמצא (אפשר להקליד שם של הפלוגרופ, מיקום, או מוטציה כמו A12720G)"))
             return
         g["selected"] = idx
         if g["sample"]:
             show_text(node_details(mtree, g["sample"], idx))
         else:
             exp = mtree.expected_state(idx, g["rcrs"])
-            lines = [f"Haplogroup: {mtree.names[idx]}", "Path: " + " > ".join(mtree.names[n] for n in mtree.path(idx)), ""]
+            lines = [L("Haplogroup: ", "הפלוגרופ: ") + mtree.names[idx],
+                     L("Path: ", "מסלול: ") + " > ".join(mtree.names[n] for n in mtree.path(idx)), ""]
             for n in mtree.path(idx)[1:]:
                 lines.append(f"{mtree.names[n]:<16} " + ", ".join(m.raw for m in mtree.muts[n]))
             lines.append("")
-            lines.append("Expected mutations relative to rCRS: " + " ".join(f"{p}{b}" for p, b in sorted(exp.items())))
+            lines.append(L("Expected mutations relative to rCRS: ", "המוטציות הצפויות ביחס ל-rCRS: ") + " ".join(f"{p}{b}" for p, b in sorted(exp.items())))
             show_text("\n".join(lines))
 
     def paste():
@@ -569,7 +565,6 @@ def run_gui(state=None, parent=None, on_lang=None):
     mb["menu"] = mb.menu
     mb.menu.add_command(label="עברית / English", command=switch_language)
     mb.menu.add_separator()
-    mb.menu.add_command(label=L("Information", "מידע (באנגלית)"), command=show_information)
     mb.menu.add_command(label=L("Save full report to TXT", "שמירת דוח מלא לקובץ TXT"), command=save_report)
     mb.menu.add_command(label=L("Export consensus FASTA (rCRS coordinates)", "ייצוא רצף FASTA (קואורדינטות rCRS)"), command=save_fasta)
     mb.menu.add_command(label=L("Export Haplogrep HSD", "ייצוא Haplogrep HSD"), command=save_hsd)
@@ -592,6 +587,8 @@ def run_gui(state=None, parent=None, on_lang=None):
     mb.menu.add_command(label=L("Edit the Jewish groups list (jewishdna.net)", "עריכת רשימת הקבוצות היהודיות (jewishdna.net)"), command=edit_groups)
     mb.menu.add_command(label=L("Download/Update required files", "הורדה / עדכון של הקבצים הדרושים"), command=update_required_files)
     mb.pack(side="right", padx=4)
+    if standalone:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
+        help_window.help_button(top, he, ("mt",)).pack(side="right", padx=4)
     tk.Button(top, text=L("Open\njewishdna.net", "פתח\njewishdna.net"), command=lambda: webbrowser.open_new(MB_GROUPS_URL)).pack(side="right", padx=4)
     tk.Button(top, text=L("Open in\nFTDNA Discover", "פתח ב-\nFTDNA Discover"), command=open_ftdna).pack(side="right", padx=4)
     tk.Button(top, text=L("Open in\nYFull MTree", "פתח ב-\nYFull MTree"), command=open_yfull).pack(side="right", padx=4)
@@ -607,6 +604,9 @@ def run_gui(state=None, parent=None, on_lang=None):
     info.pack(fill="x", padx=8)
     file_label = tk.Label(info, text=L("No DNA file loaded", "לא נטען קובץ DNA"), fg="red", anchor="e" if he else "w")
     file_label.pack(fill="x")
+    # מה נבדק בפועל ברצף המיטוכונדרי (טווחים, או מיקומים מפוזרים בשבב) - בולט, מתחת לשורת הקובץ
+    range_label = tk.Label(info, text="", fg="#1f4fa0", font=("Arial", 11, "bold"), anchor="e" if he else "w")
+    range_label.pack(fill="x")
     tree_label = tk.Label(info, text="", anchor="e" if he else "w")
     tree_label.pack(fill="x")
     status_label = tk.Label(info, text="", anchor="e" if he else "w")

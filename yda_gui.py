@@ -37,6 +37,7 @@ import subprocess
 import yda_core as _core
 import app_lang
 import hebrew_ui
+import help_window
 import tk_hebrew_fix as htk
 
 last_user_file = None  # הקובץ האחרון שנפתח (בשביל החלפת שפה בתוכנה המשולבת)
@@ -114,40 +115,6 @@ def L(en, he=None):
 
 
 # פונקצייה להצגת המידע על התוכנה
-def show_information():
-    # יצירת חלון חדש מעל root
-    info_win = tk.Toplevel(root)
-    info_win.title(L("Information"))
-    info_win.geometry("500x400")
-
-    # יצירת Frame פנימי שיחזיק את הטקסט וה־Scrollbar
-    frame = ttk.Frame(info_win)
-    frame.pack(fill="both", expand=True, padx=10, pady=10)
-
-    # יצירת Scrollbar אנכי
-    scrollbar = ttk.Scrollbar(frame, orient="vertical")
-    scrollbar.pack(side="right", fill="y")
-
-    # תיבת טקסט לקריאה בלבד
-    text_box = tk.Text(frame, wrap="word", height=20, width=60, yscrollcommand=scrollbar.set)
-    text_box.pack(side="left", fill="both", expand=True)
-
-    # חיבור ה־Scrollbar לתיבה
-    scrollbar.config(command=text_box.yview)
-
-    # הוספת המידע
-    htk.text_insert(text_box, "1.0", INFORMATION)
-    hebrew_ui.text_box(text_box, LANG == "he")
-
-    # נעילת התיבה לעריכה, עדיין מאפשרת העתקה
-    text_box.config(state="disabled")
-
-
-######################################################################################################
-                    # איזור הטיפול בקבצים הדרושים לתוכנה
-######################################################################################################
-
-# פונקצייה לעדכון הקבצים החשובים הדרושים לפעולת התוכנה
 def update_required_files():
     # שאלה למשתמש האם מעוניין להוריד את הקבצים
     proceed = messagebox.askyesno(
@@ -809,11 +776,12 @@ def build(parent=None):
     # תפריט לחצנים נוספים לאפשרויות נוספות
     mb=  Menubutton ( root, text= L("Menu: Info & Options"), relief=RAISED ,bg="gray87")
     mb.grid(column=4, row=12)
+    if parent is None:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
+        help_window.help_button(root, LANG == "he", ("y",)).grid(column=4, row=11, pady=4)
     mb.menu =  Menu ( mb, tearoff = 0 )
     mb["menu"] =  mb.menu
     mb.menu.add_command(label="עברית / English", command=lambda: switch_language(parent))
     mb.menu.add_separator()
-    mb.menu.add_command ( label= L("Information"), command= show_information)
     mb.menu.add_command ( label= L("open yda dir"), command= lambda: subprocess.run(["explorer" if is_windows else "xdg-open", str(yda_dir_path)]))
     mb.menu.add_command ( label= L("Download/Update required files"), command= update_required_files)
     mb.menu.add_command ( label= L("Find multiple branches MRCA"), command= searc_lca)
