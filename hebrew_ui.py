@@ -1,10 +1,12 @@
 # עברית בממשק: כל טקסט שמוצג על המסך עובר דרך המודול tk_hebrew_fix
-# (https://github.com/sgbmzm/tk_hebrew_fix - הקובץ tk_hebrew_fix.py מועתק לכאן כמו שהוא, בלי שינוי. גרסה 0.4.0).
+# (https://github.com/sgbmzm/tk_hebrew_fix - הקובץ tk_hebrew_fix.py מועתק לכאן כמו שהוא, בלי שינוי. גרסה 0.5.0).
 #
 # install() נקרא פעם אחת בתחילת התוכנה, לפני שנבנה החלון. מאז:
 #   - טקסט של תוויות, כפתורים, תפריטים, לשוניות וטבלאות  -> htk.prepare (פעם אחת בדיוק)
 #     ותווית עם wraplength נשברת לשורות מראש (htk.wrap_lines), כי שבירה של Tk עצמו הופכת עברית
-#   - הודעות (messagebox) וחלונות בחירת קובץ                -> htk.prepare_dialog
+#   - הודעות (messagebox.showinfo / askyesno ...)            -> הפונקציות של המודול עצמו (htk.showinfo ...):
+#     בווינדוס חלון הודעה מימין לשמאל, ובשאר המערכות prepare_dialog
+#   - חלונות בחירת קובץ                                    -> htk.prepare_dialog
 #   - כותרות חלונות                                        -> htk.prepare_title
 # לכן בקוד של התוכנה כותבים את הטקסט רגיל (בסדר הכתיבה), ואסור לקרוא בו ל-prepare בעצמו.
 # מה שלא מכוסה כאן ונעשה בקוד עצמו: חלונות טקסט (htk.text_insert + htk.fix_text_widget),
@@ -12,7 +14,7 @@
 
 import tkinter as tk
 import tkinter.font as tkfont
-from tkinter import commondialog, ttk
+from tkinter import commondialog, messagebox, ttk
 
 import tk_hebrew_fix as htk
 
@@ -89,11 +91,19 @@ def install():
 
     tk.Misc._options = _options
 
-    # הודעות וחלונות בחירת קובץ
+    # הודעות: הפונקציות של המודול (מקבלות טקסט רגיל). פונקציה שכבר הוחלפה (למשל בבדיקה אוטומטית) נשארת
+    for name in ("showinfo", "showwarning", "showerror", "askquestion", "askyesno", "askokcancel",
+                 "askretrycancel", "askyesnocancel"):
+        if getattr(getattr(messagebox, name), "__module__", "") == "tkinter.messagebox":
+            setattr(messagebox, name, getattr(htk, name))
+
+    # חלונות בחירת קובץ (ההודעות כבר מטופלות במודול, ולכן לא נוגעים בהן כאן)
     orig_show = commondialog.Dialog.show
 
     def dialog_show(self, **options):
         self.options.update(options)
+        if isinstance(self, messagebox.Message):
+            return orig_show(self)
         for k in ("title", "message", "detail"):
             if isinstance(self.options.get(k), str):
                 self.options[k] = htk.prepare_dialog(self.options[k])
