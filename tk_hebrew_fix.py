@@ -71,7 +71,7 @@ _frozen_tk_library()
 
 import tkinter  # noqa: E402
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 RLE, PDF, RLM, LRM = "‫", "‬", "‏", "‎"
 _CONTROLS = re.compile("[‎‏‪-‮⁦-⁩]")
@@ -542,6 +542,109 @@ def entry_get(entry):
 # ---------------------------------------------------------------------------
 # תיקון אוטומטי: מירכוז ויישור ב-Tk 9.1 ומעלה
 # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# הודעות (messagebox) - מקבלות את הטקסט המקורי, בלי prepare.
+# בווינדוס, כשיש עברית: חלון ההודעות של ווינדוס עם MB_RTLREADING | MB_RIGHT
+# (טקסט מיושר לימין, שבירת שורות נכונה). Tk עצמו לא מעביר את הדגלים האלה, ולכן
+# tkinter.messagebox מציג עברית מיושרת לשמאל. בשאר המערכות: tkinter.messagebox עם prepare_dialog.
+# ---------------------------------------------------------------------------
+
+_MB_TYPES = {"ok": 0x0, "okcancel": 0x1, "abortretryignore": 0x2, "yesnocancel": 0x3,
+             "yesno": 0x4, "retrycancel": 0x5}
+_MB_BUTTONS = {"ok": ["ok"], "okcancel": ["ok", "cancel"], "abortretryignore": ["abort", "retry", "ignore"],
+               "yesnocancel": ["yes", "no", "cancel"], "yesno": ["yes", "no"], "retrycancel": ["retry", "cancel"]}
+_MB_ICONS = {"error": 0x10, "question": 0x20, "warning": 0x30, "info": 0x40}
+_MB_RESULT = {1: "ok", 2: "cancel", 3: "abort", 4: "retry", 5: "ignore", 6: "yes", 7: "no"}
+_MB_RIGHT, _MB_RTLREADING, _MB_TASKMODAL = 0x00080000, 0x00100000, 0x00002000
+
+
+def _owner_hwnd(parent):
+    try:
+        w = parent or tkinter._default_root
+        return int(w.winfo_toplevel().wm_frame(), 16), w
+    except Exception:
+        return 0, None
+
+
+def _win_message(title, message, icon, type_, default, parent):
+    import ctypes
+    import threading
+    flags = _MB_TYPES[type_] | _MB_ICONS.get(icon, 0x40) | _MB_RIGHT | _MB_RTLREADING
+    buttons = _MB_BUTTONS[type_]
+    if default in buttons:
+        flags |= 0x100 * buttons.index(default)
+    hwnd, widget = _owner_hwnd(parent)
+    if not hwnd:
+        flags |= _MB_TASKMODAL
+    result = []
+
+    def run():
+        result.append(ctypes.windll.user32.MessageBoxW(hwnd, message, title, flags))
+
+    # החלון נפתח בתהליכון נפרד, ובינתיים Tk ממשיך לצייר את החלון הראשי (כמו ב-tk_messageBox).
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    while t.is_alive():
+        try:
+            if widget is not None:
+                widget.update()
+        except Exception:
+            pass
+        t.join(0.02)
+    return _MB_RESULT.get(result[0] if result else 2, "cancel")
+
+
+def _message(title, message, icon, type_, default=None, parent=None, **options):
+    title = "" if title is None else str(title)
+    message = "" if message is None else str(message)
+    if _SYSTEM == "Windows" and (has_hebrew(title) or has_hebrew(message)):
+        try:
+            return _win_message(title, message, icon, type_, default, parent)
+        except Exception:
+            pass
+    from tkinter import messagebox as _mb
+    opts = dict(icon=icon, type=type_, **options)
+    if default:
+        opts["default"] = default
+    if parent is not None:
+        opts["parent"] = parent
+    return str(_mb.Message(title=prepare_title(title), message=prepare_dialog(message), **opts).show())
+
+
+def showinfo(title=None, message=None, **options):
+    return _message(title, message, options.pop("icon", "info"), "ok", **options)
+
+
+def showwarning(title=None, message=None, **options):
+    return _message(title, message, options.pop("icon", "warning"), "ok", **options)
+
+
+def showerror(title=None, message=None, **options):
+    return _message(title, message, options.pop("icon", "error"), "ok", **options)
+
+
+def askquestion(title=None, message=None, **options):
+    return _message(title, message, options.pop("icon", "question"), "yesno", **options)
+
+
+def askyesno(title=None, message=None, **options):
+    return askquestion(title, message, **options) == "yes"
+
+
+def askokcancel(title=None, message=None, **options):
+    return _message(title, message, options.pop("icon", "question"), "okcancel", **options) == "ok"
+
+
+def askretrycancel(title=None, message=None, **options):
+    return _message(title, message, options.pop("icon", "warning"), "retrycancel", **options) == "retry"
+
+
+def askyesnocancel(title=None, message=None, **options):
+    r = _message(title, message, options.pop("icon", "question"), "yesnocancel", **options)
+    return None if r == "cancel" else r == "yes"
+
 
 _installed = False
 
