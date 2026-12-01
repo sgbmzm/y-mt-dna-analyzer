@@ -13,7 +13,7 @@ Display only (no result changes):
 - Hebrew display through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) on all systems: labels, buttons, menus,
   tabs, tables, messages and reports. Mixed Hebrew / English / numbers lines are shown in the right order,
   also on Linux (before, Hebrew was right only on Windows). In the reports, lines are selected and copied whole.
-- tk_hebrew_fix is now a pip package (`pip install tk-hebrew-fix`, version 0.5.1 or newer), not a copied file.
+- tk_hebrew_fix is now a pip package (`pip install tk-hebrew-fix`, version 0.5.2 or newer), not a copied file.
 - Builds: the unofficial build (release `auto-build`) is Windows + Linux only; Mac is built only in official releases.
 
 ## 1.0.0 - 2026-11-24

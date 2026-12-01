@@ -134,7 +134,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             f = box.tag_cget(tag, "font") if tag else ""
             font = tkfont.Font(font=f) if f else base
             rtl = ("rtl",) if all_rtl or htk.has_hebrew(line) else ()
-            if len(parts) > 1 and (rtl or font.measure(line) > width):
+            if len(parts) > 1 and (rtl or font.measure(line) > width or not htk.line_fits(line)):
                 parts = [(line, tag)]  # חלקים בסגנונות שונים באותה שורה עברית לא יוצגו בסדר הנכון - שורה אחת בסגנון אחד
             end = "\n" if n < len(lines) - 1 else ""
             if len(parts) > 1:
@@ -145,7 +145,8 @@ def run_gui(state=None, parent=None, on_lang=None):
             out, cur = [], ""
             for word in line.split(" "):
                 test = (cur + " " + word) if cur else word
-                if cur and font.measure(test) > width:
+                # גם שורה צרה נשברת אם היא ארוכה מדי לציור בבת אחת (ווינדוס: עד 200 בתים - htk.line_fits)
+                if cur and (font.measure(test) > width or not htk.line_fits(test)):
                     out.append(cur)
                     cur = "   " + word if line.startswith(" ") else word
                 else:
