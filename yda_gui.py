@@ -524,7 +524,7 @@ def run_calculate_clade(Final_clade_index = 0):
 
         # הצגת התוצאה במסך
         # השם גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
-        show_result(result["name"], result["verdict"], result["ab_category"])
+        show_result(result["name"], result["verdict"], result["ab_category"], result.get("warning", ""))
         result_var.set(result["details"])
 
         #######################################################################################
@@ -582,11 +582,12 @@ def save_clades_to_file():
 VERDICT_COLORS = {"in": "dark green", "maybe": "#c06000", "old": "#a04000", "between": "#a04000", "above": "#1f4fa0", None: "gray30"}
 
 
-def show_result(name="", verdict="", category=None):
-    """שם הענף (גדול) ומשפט הקבוצה היהודית. בלי פרמטרים - ניקוי"""
+def show_result(name="", verdict="", category=None, warning=""):
+    """שם הענף (גדול), משפט הקבוצה היהודית, ואזהרה בולטת על סתירה. בלי פרמטרים - ניקוי"""
     try:
         name_label.config(text=name)
         verdict_label.config(text=verdict, fg=VERDICT_COLORS.get(category, "gray30"))
+        warning_label.config(text=warning)
     except (NameError, tk.TclError):
         pass
 
@@ -676,7 +677,7 @@ def switch_language(parent=None):
 
 def build(parent=None):
     """בניית הממשק. parent=None: חלון עצמאי. אחרת - בתוך מסגרת של התוכנה המשולבת"""
-    global name_label, verdict_label, CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
+    global name_label, verdict_label, warning_label, CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
     global LANG
     LANG = _core.LANG = app_lang.get_lang(yda_dir_path)
     if parent is None:
@@ -751,7 +752,9 @@ def build(parent=None):
     name_label = tk.Label(result_box, text="", fg="dark green", font=("Arial", 24, "bold"))
     name_label.pack()
     verdict_label = tk.Label(result_box, text="", font=("Arial", 13, "bold"), wraplength=CENTER_WRAP)
-    verdict_label.pack(pady=(0, 8))
+    verdict_label.pack(pady=(0, 4))
+    warning_label = tk.Label(result_box, text="", fg="red", font=("Arial", 11, "bold"), wraplength=CENTER_WRAP)
+    warning_label.pack(pady=(0, 6))
     result_var = hebrew_ui.DisplayVar(root)
     result_label = tk.Label(result_box, textvariable=result_var, fg="gray15", wraplength=CENTER_WRAP,
                             justify="right" if LANG == "he" else "left")
