@@ -6,8 +6,8 @@ import tkinter.font as tkfont
 import tk_hebrew_fix as htk
 
 S = "סביר מאוד K1a9 (כ-97%)"
-FONTS = ["david 12 bold", "David 12", "Arial 12 bold", "Tahoma 12", "Segoe UI 12", "Narkisim 12", "Miriam 12",
-         "FrankRuehl 12", "Times New Roman 12", "Courier New 12", "TkDefaultFont"]
+FONTS = ["david 12 bold", "David 12", "Arial 12 bold", "Tahoma 12", "{Segoe UI} 12", "Narkisim 12", "Miriam 12",
+         "FrankRuehl 12", "{Times New Roman} 12", "{Courier New} 12", "TkDefaultFont"]
 root = tk.Tk()
 root.geometry("640x560+0+0")
 info = {}
