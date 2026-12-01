@@ -21,7 +21,7 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.11"
-    - run: pip install pillow platformdirs yclade networkx "tk-hebrew-fix>=0.5"
+    - run: pip install pillow platformdirs yclade networkx "tk-hebrew-fix>=0.5.1"
     - name: Screenshots
       shell: bash
       run: |
