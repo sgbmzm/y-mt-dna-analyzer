@@ -9,6 +9,9 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Y-DNA: a second ranking of the top 50 branches by positives minus negatives on the path. When it puts another
+  branch first, the branch common to both is shown big, the two possibilities under it (positives, negatives,
+  Jewish group of each), and the links open the common branch first and ask about the two possibilities.
 - Y-DNA: a strong red warning when the branch found contradicts many negative SNPs on its path (a whole branch on the
   path negative, or many negatives); Help explains why this happens. The branch calculation is unchanged.
 - Y-DNA: the result is shown big and clear - the branch name large, the Jewish group sentence in color under it,
