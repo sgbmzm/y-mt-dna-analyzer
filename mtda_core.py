@@ -1569,6 +1569,7 @@ def process_sanger(reads, rcrs, name, source="ab1"):
     s.mixed_positions = {}  # מיקום -> (בסיס ראשי, בסיס משני, יחס) - כולל מיקומים שהוצאו מהחישוב
     all_low, all_low_ins, all_ins = {}, [], []
     s.read_quality = []      # (תווית הקריאה, GOOD / FAIR / POOR)
+    s.read_labels = [item[0] for item in reads]  # שמות הקריאות (קבצים) - כדי להציג את ההערות של כל קריאה תחת כותרת אחת
     s.mid_read_noise = False  # קטע כפול באמצע קריאה
     for item in reads:
         label, seq, quals = item[:3]
@@ -1919,7 +1920,7 @@ def node_details(mtree, sample, idx):
                 qtxt = ""
                 if m.pos in sample.base_quality and mark[0] in "+-":
                     qq = sample.base_quality[m.pos]
-                    qtxt = f"[q{qq} = {T('reliable', 'אמין') if qq >= 30 else T('weak', 'חלש')}]"
+                    qtxt = f"[q{qq}]" if qq >= 30 else f"[q{qq} {T('weak', 'חלש')}]"  # הסבר על q בשורת המקרא
                 items.append(f"{mark}{m.raw}{qtxt}")
             elif m.kind == "ins":
                 items.append(("+" if (m.pos, m.der) in sample_ins else "~") + m.raw)
@@ -1946,13 +1947,19 @@ def node_details(mtree, sample, idx):
     missing = sorted(p for p, b in expected.items()
                      if p not in IGNORED_POSITIONS and sample.covered(p) and sample.allele(p) != b)
     extra = sorted(p for p, b in sample_diff.items() if expected.get(p) != b)
-    report = [T("Haplogroup: ", "הפלוגרופ: ") + mtree.names[idx],
-              T("Path: ", "מסלול: ") + " > ".join(mtree.names[n] for n in mtree.path(idx)),
-              T(f"Branch mutations: +{n_plus}  -{n_minus}  ?{n_q}   (r = changed again later on the path, ~ = indel, not scored)",
-                f"מוטציות במסלול: +{n_plus}  -{n_minus}  ?{n_q}   (+ נמצאה, - לא נמצאה, ? לא נבדקה, "
-                f"r = משתנה שוב בהמשך המסלול, ~ = הכנסה / השמטה, לא נספרת)"), ""]
+    report = [HEAD + T("Branch: ", "הענף: ") + mtree.names[idx],
+              T("Path from the root of the tree: ", "המסלול משורש העץ: ") + " > ".join(mtree.names[n] for n in mtree.path(idx)),
+              "",
+              HEAD + T("Mutations along the path (from the root to the branch)", "המוטציות לאורך המסלול (משורש העץ עד הענף)"),
+              T(f"Found {n_plus}, not found {n_minus}, not tested {n_q}",
+                f"נמצאו {n_plus}, לא נמצאו {n_minus}, לא נבדקו {n_q}"),
+              T("Legend: + found   - not found   ? not tested   r = changes again later on the path   ~ = insertion / deletion (not scored)",
+                "מקרא: + נמצאה   - לא נמצאה   ? לא נבדקה   r = משתנה שוב בהמשך המסלול   ~ = הכנסה / השמטה (לא נספרת)"),
+              T("[q..] = quality of the base: 20 = 1% chance of error, 30 = 0.1%, 40 = 0.01%. Under 30 it is marked weak.",
+                "[q..] = איכות הבסיס: 20 = סיכוי של 1% לטעות, 30 = 0.1%, 40 = 0.01%. מתחת ל-30 מסומן חלש."), ""]
     report += lines
     report.append("")
+    report.append(HEAD + T("Compared with this branch", "בהשוואה לענף הזה"))
     report.append(T("Expected but not found (in covered positions): ", "צפויות ולא נמצאו (במיקומים שנבדקו): ") +
                   (", ".join(f"{rcrs[p - 1]}{p}{expected[p]}({T('sample', 'בדגימה')}:{sample.allele(p)})" for p in missing)
                    or T("none", "אין")))
@@ -3664,12 +3671,32 @@ def mutations_text(sample):
     return "\n".join(out)
 
 
+HEAD = "■ "  # תחילת שורת כותרת בפירוט (מודגשת במסך)
+
+
+def notes_lines(sample):
+    """ההערות על הקובץ. הערות של קריאת סנגר מתחילות בשם הקריאה ("MITO.ab1: ...") - כאן השם מופיע פעם אחת
+    ככותרת, וההערות שלה מתחתיו. כמה קריאות (למשל HVR1 + HVR2) - כל אחת בנפרד"""
+    labels = getattr(sample, "read_labels", []) or []
+    out, used = [], set()
+    for label in labels:
+        mine = [i for i, n in enumerate(sample.notes) if i not in used and n.startswith(label + ": ")]
+        if not mine:
+            continue
+        out.append("  " + T("Read: ", "קריאה: ") + label)
+        for i in mine:
+            used.add(i)
+            out.append("     - " + sample.notes[i][len(label) + 2:])
+    out += ["  " + n for i, n in enumerate(sample.notes) if i not in used]
+    return out
+
+
 def full_report(mtree, sample, results):
     out = [f"{APP_NAME} {APP_VERSION} | YFull MTree {mtree.version}", "",
            "=" * 30 + " SUMMARY " + "=" * 30, plain_summary(mtree, sample, results), "",
            "=" * 30 + " TECHNICAL DETAILS " + "=" * 30,
            f"Sample: {sample.name}  (source: {sample.source})"]
-    out += ["  " + n for n in sample.notes]
+    out += notes_lines(sample)
     out.append("")
     out.append("Top haplogroups:")
     for i, r in enumerate(results, start=1):

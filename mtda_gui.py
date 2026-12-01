@@ -103,7 +103,8 @@ def run_gui(state=None, parent=None, on_lang=None):
         if isinstance(text, str):
             # הדגשת שורות חשובות ברשימות
             text = [(x + ("\n" if i < len(text.split("\n")) - 1 else ""),
-                     "warn" if x.startswith("!!!") else "caution_b" if x.startswith("!!") else None)
+                     "warn" if x.startswith("!!!") else "caution_b" if x.startswith("!!") else
+                     "good_b" if x.startswith(HEAD) else None)
                     for i, x in enumerate(text.split("\n"))]
         box.config(state="normal")
         box.delete("1.0", "end")
@@ -423,10 +424,10 @@ def run_gui(state=None, parent=None, on_lang=None):
         src = g["sample"].source
         src = L(src, {"manual mutation list": "רשימת מוטציות ידנית", "pasted sequence": "רצף מודבק",
                       "partial sequence": "רצף חלקי", "ab1": "סנגר (AB1)", "raw": "קובץ DNA גולמי"}.get(src, src))
-        header = [L("Sample: ", "דגימה: ") + f"{g['sample'].name}  ({src})"] + ["  " + n for n in g["sample"].notes] + \
-                 ["", safe_text(g["results"]), ""]
+        header = [HEAD + L("The file", "הקובץ"), L("Sample: ", "דגימה: ") + f"{g['sample'].name}  ({src})"] + \
+            notes_lines(g["sample"]) + ["", HEAD + L("Result", "התוצאה"), safe_text(g["results"]), ""]
         text = "\n".join(header) + "\n" + node_details(g["mtree"], g["sample"], r["idx"])
-        text += "\n\n" + mb_groups_text(g["mtree"], g["sample"], g["results"], full=True)
+        text += "\n\n" + HEAD + mb_groups_text(g["mtree"], g["sample"], g["results"], full=True)
         set_box(details, text)
         if int(sel[0]) != 0:  # בחירה של ענף אחר מהרשימה - מעבר ללשונית הפירוט
             notebook.select(1)
