@@ -1,24 +1,32 @@
-# בדיקת תצוגת עברית מעורבת באנגלית ב-tkinter (צילום מסך). python tests/bidi_test.py out.png
+# בדיקת תצוגה של שורות מעורבות קשות (סוגריים עם אנגלית ליד עברית) עם tk_hebrew_fix. python tests/bidi_test.py out.png
+# כל שורה פעמיים: עם prepare (המודול), ואחריה (באפור) רק RLE...PDF - השיטה הישנה, להשוואה
+import os
 import sys
 import tkinter as tk
 from PIL import ImageGrab
 
-RLM, RLE, PDF = "‏", "‫", "‬"
-lines = ["ההפלוגרופ שלך:  K1a1b1a", "ההפלוגרופ שלך: K1a1b1a", RLM + "ההפלוגרופ שלך:  K1a1b1a",
-         "ההפלוגרופ שלך:  K1a1b1a" + RLM, RLE + "ההפלוגרופ שלך:  K1a1b1a" + PDF,
-         "ענף K1a1b1a (הענף הוודאי שלך)", "לא נמצאו בעיות.", "לא נמצאו בעיות." + RLM,
-         "קובץ: test.bam | דגימה: X", RLM + "קובץ: test.bam | דגימה: X", RLE + "קובץ: test.bam | דגימה: X" + PDF,
-         "  ! לא נמצא אצל ספרדים (0 מתוך 655): אפשרי.", RLM + "  ! לא נמצא אצל ספרדים (0 מתוך 655): אפשרי." + RLM]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import tk_hebrew_fix as htk  # noqa: E402
+
+LINES = ["(Y-DNA + mtDNA יחד)",
+         "יהודים לפי הצהרה עצמית (GenBank) 22 מתוך 236 (9.3%) מלא",
+         "קבוצות אבותינו: נתונים של JewishDNA (jewishdna.net), עם Avotaynu Online",
+         "מעל קבוצות אבותינו: [AB-049(A), AB-209, AB-714]",
+         "אב משותף (TMRCA): לפני 7100 שנה",
+         "מיקום ה-SNP (ברצף) 12:30",
+         "{names}: הסתיים - ראה בשתי הלשוניות (Y-DNA / mtDNA)"]
 root = tk.Tk()
-root.geometry("900x700+0+0")
-t = tk.Text(root, font=("Arial", 13), height=16)
+root.geometry("900x760+0+0")
+tk.Label(root, text=f"tk_hebrew_fix {htk.__version__} mode={htk.MODE}").pack(anchor="w")
+t = tk.Text(root, font=("Arial", 13), height=15, wrap="none")
 t.pack(fill="x")
 t.tag_configure("r", justify="right")
-t.tag_configure("big", font=("Arial", 18, "bold"))
-for i, ln in enumerate(lines, 1):
-    t.insert("end", f"{ln}\n", ("r", "big") if i <= 5 else ("r",))
-for ln in (lines[0], lines[2], lines[8], lines[9]):
-    tk.Label(root, text=ln, font=("Arial", 13), anchor="e").pack(fill="x")
+t.tag_configure("old", justify="right", foreground="gray50")
+for ln in LINES:
+    htk.text_insert(t, "end", ln + "\n", ("r",))
+    t.insert("end", (htk.RLE + ln + htk.PDF if htk.MODE == "embed" else ln) + "\n", ("old",))
+for ln in LINES:
+    tk.Label(root, text=htk.prepare(ln), font=("Arial", 13), anchor="e").pack(fill="x")
 
 
 def shot():
