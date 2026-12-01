@@ -101,11 +101,17 @@ Why a positive branch can contradict negatives on its path:
 3. Chip files: a SNP on the opposite DNA strand (A/T, C/G) can be read the wrong way.
 4. hg19 files: a position that was converted (lifted over) wrongly, or a SNP in a repeated / palindromic region of Y.
 5. The tree: a SNP placed on a branch that is not reliable for everyone in it.
-A second ranking (positives minus negatives on the path, like yclade's score with negatives) is made for the top 50
-branches. If it puts the same branch first - fine. If another branch comes first, the negatives change the result: the
+A second ranking is made for the top 50 branches, with ideas of YSEQ Clade Finder (hprovyn/clade-finder): each branch
+on the path is judged by itself - the share of its tested SNPs that are positive, from -1 (all negative) to +1 (all
+positive) - so one negative in a mostly positive branch (a reading error, common in chips) hardly matters, and a fully
+negative branch counts a whole point against. Negatives on the last branch itself are not counted (the branch may split
+in the future), but when that branch has more negatives than positives, the result goes up to the branch above it.
+If it puts the same branch first - fine. If another branch comes first, the negatives change the result: the
 branch shown big is the one common to both possibilities (where they split), the two possibilities are listed under it
 (each with its positives, negatives and Jewish group), and the Jewish group is decided by the common branch. The YFull /
 FTDNA / group buttons open the common branch, and ask whether to open the two possibilities too.
+A star after the branch name (for example J-L243*) means: the sub-branches of this branch that were tested are all
+negative - probably in the branch itself and not in one of its known sub-branches (a "paragroup", as in Clade Finder).
 What to do: save the clades to TXT and look at the next results; check the negative SNPs in the reads (BAM) or by a
 targeted test.
 
@@ -173,10 +179,14 @@ https://github.com/sgbmzm/y-mt-dna-analyzer/tree/main
 3. קובצי שבב: ווריאנט על הגדיל ההפוך של ה-DNA (A/T, C/G) יכול להיקרא הפוך.
 4. קובצי hg19: מיקום שהומר (lift over) לא נכון, או ווריאנט באזור חוזר / פלינדרומי של כרומוזום Y.
 5. העץ: ווריאנט שמשויך לענף, אבל לא אמין אצל כל מי שבענף.
-לענפים המובילים (50) נעשה דירוג שני: חיוביים פחות שליליים במסלול (כמו הציון של yclade עם שליליים). אם גם בו אותו
-ענף ראשון - בסדר. אם ענף אחר ראשון, השליליים משנים את התוצאה: בגדול מוצג הענף המשותף לשתי האפשרויות (נקודת
+לענפים המובילים (50) נעשה דירוג שני, עם רעיונות של Clade Finder של YSEQ (hprovyn/clade-finder): כל ענף במסלול נשפט
+לבד - כמה מהווריאנטים שנבדקו בו חיוביים, מ-1- (כולם שליליים) עד 1+ (כולם חיוביים). כך שלילי אחד בענף שרובו חיובי
+(טעות קריאה, נפוץ בשבב) כמעט לא משנה, וענף שכולו שלילי מוריד נקודה שלמה. שליליים בענף האחרון עצמו לא נספרים (אולי
+הוא יתפצל בעתיד), אבל כשבענף הזה יותר שליליים מחיוביים, התוצאה עולה לענף שמעליו. אם גם בדירוג הזה אותו ענף ראשון - בסדר. אם ענף אחר ראשון, השליליים משנים את התוצאה: בגדול מוצג הענף המשותף לשתי האפשרויות (נקודת
 הפיצול), מתחתיו שתי האפשרויות (לכל אחת החיוביים, השליליים והקבוצה היהודית שלה), והקבוצה היהודית נקבעת לפי
 הענף המשותף. הכפתורים של YFull / FTDNA / הקבוצה פותחים את הענף המשותף, ושואלים אם לפתוח גם את שתי האפשרויות.
+כוכבית אחרי שם הענף (לדוגמא J-L243*) אומרת: תתי-הענפים של הענף הזה שנבדקו כולם שליליים - כנראה בענף עצמו ולא באחד
+מתתי-הענפים הידועים שלו ("פרגרופ", כמו ב-Clade Finder).
 מה לעשות: לשמור את הענפים לקובץ TXT ולבדוק את התוצאות הבאות; לבדוק את הווריאנטים השליליים בקריאות (BAM) או בבדיקה ממוקדת.
 
 המידע על AB לא תמיד מדויק, משתי סיבות:
@@ -354,9 +364,9 @@ def lowest_common_ancestor_multiple(tree_data, snp_list):
             raise ValueError(f"SNP {snp_name} not found in tree after normalization")
         canonical_snp = next(iter(snp_results_normalized.positive))
 
-        for n, snps_set in tree_data.clade_snps.items():
-            if canonical_snp in snps_set:
-                return n
+        n = _snp_node(tree_data, canonical_snp)
+        if n is not None:
+            return n
         raise ValueError(f"No matching node found for {snp_name}")
 
     nodes = [get_canonical_node(snp) for snp in snp_list]
@@ -369,11 +379,43 @@ def lowest_common_ancestor_multiple(tree_data, snp_list):
         return None
 
     # האב האחרון = הצומת הכי נמוך בעץ
-    def distance_from_root(n):
-        return len(list(nx.ancestors(tree_data.graph, n)))
-
-    lca = max(common_ancestors, key=distance_from_root)
+    depths = _tree_depths(tree_data)
+    lca = max(common_ancestors, key=lambda n: depths.get(n, 0))
     return lca
+
+
+def _tree_depths(tree_data):
+    """עומק כל ענף בעץ (מספר האבות שלו), מחושב פעם אחת לכל עץ. מחליף len(nx.ancestors(...)) שהיה איטי מאוד
+    כשנקרא אלפי פעמים (התוכנה "קפאה" לכמה שניות אחרי קריאת קובץ)"""
+    depths = getattr(tree_data, "_yda_depths", None)
+    if depths is None:
+        g = tree_data.graph
+        depths = {}
+        stack = [(n, 0) for n in g if g.in_degree(n) == 0]
+        while stack:
+            n, d = stack.pop()
+            depths[n] = d
+            stack.extend((c, d + 1) for c in g.successors(n))
+        try:
+            tree_data._yda_depths = depths
+        except Exception:
+            pass
+    return depths
+
+
+def _snp_node(tree_data, canonical_snp):
+    """הענף הראשון (בסדר של clade_snps) שה-SNP מגדיר אותו, עם אינדקס שנבנה פעם אחת לכל עץ"""
+    index = getattr(tree_data, "_yda_snp_node", None)
+    if index is None:
+        index = {}
+        for n, snps_set in tree_data.clade_snps.items():
+            for x in snps_set:
+                index.setdefault(x, n)
+        try:
+            tree_data._yda_snp_node = index
+        except Exception:
+            pass
+    return index.get(canonical_snp)
 
 
 # פונקצייה מאוד חשובה שמחזירה את שמות כל ענפי הצאצאים שתחת ענף מסויים בוויפול
@@ -400,11 +442,7 @@ def get_clade_and_descendants_lists(tree_data, snp_name: str, include_descendant
     canonical_snp = next(iter(snp_results_normalized.positive))
 
     # מציאת הצומת הקנוני בעץ
-    node = None
-    for n, snps_set in tree_data.clade_snps.items():
-        if canonical_snp in snps_set:
-            node = n
-            break
+    node = _snp_node(tree_data, canonical_snp)
     if node is None:
         raise ValueError(f"לא נמצא צומת מתאים ל-{snp_name}")
 
@@ -417,10 +455,8 @@ def get_clade_and_descendants_lists(tree_data, snp_name: str, include_descendant
         nodes = [node]
 
     # מיון לפי סדר מהשורש לעץ
-    def distance_from_root(n):
-        return len(list(nx.ancestors(tree_data.graph, n)))
-
-    nodes_sorted = sorted(nodes, key=distance_from_root)
+    depths = _tree_depths(tree_data)
+    nodes_sorted = sorted(nodes, key=lambda n: depths.get(n, 0))
 
     # יצירת הרשימות
     branch_names = nodes_sorted
@@ -455,7 +491,8 @@ def find_mrca(yfull_tree_data, lca_snps_input):
 def node_and_descendants(tree_data, node):
     """רשימת הענף וכל הצאצאים שלו, מהשורש לעלים (כמו get_clade_and_descendants_lists, אבל מקבלת שם ענף ולא SNP)"""
     nodes = [node] + list(nx.descendants(tree_data.graph, node))
-    return sorted(nodes, key=lambda n: len(nx.ancestors(tree_data.graph, n)))
+    depths = _tree_depths(tree_data)
+    return sorted(nodes, key=lambda n: depths.get(n, 0))
 
 
 def ab_group_clades(row, yfull_tree_data):
@@ -662,11 +699,16 @@ def path_evidence(clade, positives, negatives, yfull_tree_data):
     negative_clades = []
     negative_counts = {}  # ענף בדרך שכולו שלילי -> כמה ווריאנטים שליליים נבדקו בו
     negative_snps = []    # (שם הווריאנט, הענף) - כל השליליים במסלול, כדי שאפשר יהיה לבדוק אותם
+    final_neg = 0  # שליליים בענף האחרון עצמו: לא נספרים כסתירה (כמו ב-Clade Finder) - אולי הענף יתפצל בעתיד
     for node in path:
         node_snps = yfull_tree_data.clade_snps.get(node, set())
         p = len(node_snps & positives)
         n = len(node_snps & negatives)
         negative_snps += [(s, node) for s in sorted(node_snps & negatives)]
+        if node == clade:
+            final_neg = n
+            path_pos += p
+            continue
         path_pos += p
         path_neg += n
         if n and not p:  # ענף בדרך שכל הווריאנטים שנבדקו בו שליליים - סתירה ממשית
@@ -677,7 +719,7 @@ def path_evidence(clade, positives, negatives, yfull_tree_data):
         node_snps = yfull_tree_data.clade_snps.get(node, set())
         below_pos += len(node_snps & positives)
         below_neg += len(node_snps & negatives)
-    return {"path_pos": path_pos, "path_neg": path_neg, "negative_clades": negative_clades,
+    return {"path_pos": path_pos, "path_neg": path_neg, "final_neg": final_neg, "negative_clades": negative_clades,
             "negative_counts": negative_counts, "negative_snps": negative_snps,
             "below_pos": below_pos, "below_neg": below_neg}
 
@@ -756,7 +798,8 @@ def safe_branch(clades, final_clade_index, yfull_tree_data):
         return None
     graph = yfull_tree_data.graph
     common = set.intersection(*[set(nx.ancestors(graph, n)) | {n} for n in tied])
-    return max(common, key=lambda n: len(nx.ancestors(graph, n))) if common else None
+    depths = _tree_depths(yfull_tree_data)
+    return max(common, key=lambda n: depths.get(n, 0)) if common else None
 
 
 ######################################################################################################
@@ -783,34 +826,94 @@ def _path_counts(name, positives, negatives, yfull_tree_data, memo):
     """(חיוביים, שליליים) במסלול משורש העץ עד הענף - בלי הצאצאים (מהיר)"""
     tot_p = tot_n = 0
     for node in list(nx.ancestors(yfull_tree_data.graph, name)) + [name]:
-        if node not in memo:
-            s = yfull_tree_data.clade_snps.get(node, set())
-            memo[node] = (len(s & positives), len(s & negatives))
-        p, n = memo[node]
+        p, n = _branch_counts(node, positives, negatives, yfull_tree_data, memo)
         tot_p += p
         tot_n += n
     return tot_p, tot_n
 
 
+def _branch_counts(node, positives, negatives, yfull_tree_data, memo):
+    """(חיוביים, שליליים) שנבדקו בענף אחד"""
+    if node not in memo:
+        s = yfull_tree_data.clade_snps.get(node, set())
+        memo[node] = (len(s & positives), len(s & negatives))
+    return memo[node]
+
+
+def branch_fraction_score(name, positives, negatives, yfull_tree_data, memo):
+    """
+    הציון של הדירוג השני, ברעיון של Clade Finder (YSEQ, hprovyn/clade-finder) - כל ענף נשפט לבד:
+    לכל ענף במסלול שנבדק בו משהו: חלק החיוביים מהנבדקים בו, בין -1 (כולם שליליים) ל-1 (כולם חיוביים).
+    כך שלילי בודד בענף שרובו חיובי (טעות קריאה, נפוץ בשבב) כמעט לא מזיז, וענף שכולו שלילי מוריד נקודה שלמה.
+    (Clade Finder נותן לכל ענף משקל לפי מספר הווריאנטים שלו. בבדיקה על העץ זה העדיף ענפים ישנים עם אלפי ווריאנטים
+    על סמך חיובי אחד, ולכן כאן לכל ענף אותו משקל.)
+    השליליים בענף האחרון עצמו לא נספרים (אולי הוא יתפצל בעתיד, וחלק מהווריאנטים שלו יהיו בתת-ענף אחר)
+    """
+    total = 0.0
+    for node in list(nx.ancestors(yfull_tree_data.graph, name)) + [name]:
+        p, n = _branch_counts(node, positives, negatives, yfull_tree_data, memo)
+        if node == name:
+            n = 0
+        if p + n:
+            total += -1 + 2 * p / (p + n)
+    return total
+
+
+def back_off(name, positives, negatives, yfull_tree_data, memo):
+    """כמו Clade Finder: כשבענף האחרון נבדקו יותר שליליים מחיוביים - עולים לענף שמעליו (עד ענף שאין בו יותר שליליים)"""
+    graph = yfull_tree_data.graph
+    while True:
+        p, n = _branch_counts(name, positives, negatives, yfull_tree_data, memo)
+        parents = list(graph.predecessors(name))
+        if n <= p or not parents:
+            return name
+        name = parents[0]
+
+
+def paragroup(name, positives, negatives, yfull_tree_data, memo=None):
+    """
+    True כשנבדקו תתי-ענפים ישירים של הענף, וכולם שליליים (ואין שום חיובי מתחת לענף).
+    כמו ב-Clade Finder מסמנים אז את הענף ב-* (פרגרופ): כנראה בענף עצמו, ולא באחד מתתי-הענפים הידועים שלו
+    """
+    if positives is None or negatives is None:
+        return False
+    memo = {} if memo is None else memo
+    graph = yfull_tree_data.graph
+    children = list(graph.successors(name))
+    tested = [c for c in children if sum(_branch_counts(c, positives, negatives, yfull_tree_data, memo))]
+    if not tested or any(_branch_counts(c, positives, negatives, yfull_tree_data, memo)[0] for c in tested):
+        return False
+    return not any(_branch_counts(d, positives, negatives, yfull_tree_data, memo)[0] for d in nx.descendants(graph, name))
+
+
 def negatives_check(clades, positives, negatives, yfull_tree_data, top_n=RANK2_TOP_N):
     """
-    הדירוג השני על הענפים המובילים. None אם הענף הראשון נשאר ראשון גם כשסופרים את השליליים.
+    הדירוג השני על הענפים המובילים (branch_fraction_score, ועם back_off). None אם הענף הראשון נשאר ראשון גם כשסופרים את השליליים.
     אחרת מילון: best = (שם, חיוביים, שליליים) של הראשון לפי yclade, clean = אותו דבר לראשון לפי הדירוג השני,
     split = הענף המשותף לשניהם (נקודת הפיצול)
     """
     if not clades or not negatives:
         return None
     memo = {}
-    counts = {c.name: _path_counts(c.name, positives, negatives, yfull_tree_data, memo) for c in clades[:top_n]}
-    first = clades[0].name
-    score2 = {n: p - q for n, (p, q) in counts.items()}
+    names = [c.name for c in clades[:top_n]]
+    first = names[0]
+    score2 = {n: branch_fraction_score(n, positives, negatives, yfull_tree_data, memo) for n in names}
     top2 = max(score2.values())
-    if score2[first] >= top2:
+    counts = {n: _path_counts(n, positives, negatives, yfull_tree_data, memo) for n in names}
+    # בשוויון בדירוג השני: הענף עם יותר חיוביים (כמו yclade), ואז לפי הסדר של yclade
+    clean = sorted((n for n in names if score2[n] >= top2 - 1e-9), key=lambda n: (-counts[n][0], names.index(n)))[0]
+    clean = back_off(clean, positives, negatives, yfull_tree_data, memo)
+    if clean == first:
         return None
-    clean = sorted((n for n in counts if score2[n] == top2), key=lambda n: (-counts[n][0], n))[0]
+    if clean not in counts:
+        counts[clean] = _path_counts(clean, positives, negatives, yfull_tree_data, memo)
     graph = yfull_tree_data.graph
     common = (set(nx.ancestors(graph, first)) | {first}) & (set(nx.ancestors(graph, clean)) | {clean})
-    split = max(common, key=lambda n: len(nx.ancestors(graph, n))) if common else first
+    if clean in common:  # הענף הנקי הוא אב של הראשון: אין שתי אפשרויות שונות, רק פחות עמוק
+        return {"best": (first, *counts[first]), "clean": (clean, *counts[clean]), "split": clean}
+    depths = _tree_depths(yfull_tree_data)
+    split = max(common, key=lambda n: depths.get(n, 0)) if common else first
+    split = back_off(split, positives, negatives, yfull_tree_data, memo)
     return {"best": (first, *counts[first]), "clean": (clean, *counts[clean]), "split": split}
 
 
@@ -826,6 +929,16 @@ def conflict_text(conflict, ab_data, yfull_tree_data):
     (b, bp, bn), (c, cp, cn) = conflict["best"], conflict["clean"]
     bv, _ = ab_verdict(b, ab_data, yfull_tree_data)
     cv, _ = ab_verdict(c, ab_data, yfull_tree_data)
+    if conflict["split"] == c:  # הענף הנקי נמצא מעל הענף הראשון: השליליים לא מאפשרים לרדת עמוק כל כך
+        return T(
+            f"!!! The negative SNPs do not support going as deep as {b}. Shown: {c}, the deepest branch they support.\n"
+            f"{b}: {bp} positive, {bn} negative on its path - {bv}\n"
+            f"{c}: {cp} positive, {cn} negative on its path - {cv}\n"
+            f"Check the negative SNPs (reads / a targeted test). See Help.",
+            f"!!! הווריאנטים השליליים לא מאפשרים לרדת עד {b}. מוצג {c}, הענף העמוק ביותר שהם מאפשרים.\n"
+            f"{b}: {bp} חיוביים, {bn} שליליים במסלול שלו - {bv}\n"
+            f"{c}: {cp} חיוביים, {cn} שליליים במסלול שלו - {cv}\n"
+            f"כדאי לבדוק את הווריאנטים השליליים (בקריאות / בבדיקה ממוקדת). ראה עזרה.")
     return T(
         f"!!! The negative SNPs change the result. Shown: the branch common to both possibilities ({conflict['split']}).\n"
         f"Possibility 1: {b} - the most positive SNPs ({bp}), but {bn} negative on its path - {bv}\n"
@@ -1014,12 +1127,16 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     warning_level = ""
     evidence = ""
     neg_list = ""
+    is_para = False
     if positives is not None and negatives is not None:
         ev = path_evidence(name, positives, negatives, yfull_tree_data)
         warning = contradiction_warning(ev)
         warning_level = contradiction_level(ev)
         evidence = T(f"On the path to this branch: {ev['path_pos']} positive SNPs, {ev['path_neg']} negative",
                      f"במסלול לענף הזה: {ev['path_pos']} ווריאנטים חיוביים, {ev['path_neg']} שליליים")
+        if ev["final_neg"]:
+            evidence += T(f" (and {ev['final_neg']} negative on the branch itself - not counted)",
+                          f" (ועוד {ev['final_neg']} שליליים בענף עצמו - לא נספרים)")
         if ev["negative_snps"]:
             items = ", ".join(f"{s} ({n})" for s, n in ev["negative_snps"][:20])
             more = len(ev["negative_snps"]) - 20
@@ -1027,6 +1144,17 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
                         (T(f" ... and {more} more", f" ... ועוד {more}") if more > 0 else ""))
         extra.append(T(f"SNPs on the path to this branch: {ev['path_pos']} positive, {ev['path_neg']} negative",
                          f"ווריאנטים בדרך לענף הזה: {ev['path_pos']} חיוביים, {ev['path_neg']} שליליים"))
+        if ev["final_neg"]:
+            extra.append(T(f"negative on the branch itself: {ev['final_neg']} - not counted as a contradiction "
+                           "(the branch may split in the future, as in YSEQ Clade Finder)",
+                           f"שליליים בענף עצמו: {ev['final_neg']} - לא נחשבים סתירה "
+                           "(אולי הענף יתפצל בעתיד, כמו ב-Clade Finder של YSEQ)"))
+        is_para = paragroup(name, positives, negatives, yfull_tree_data)
+        if is_para:
+            extra.append(T(f"{name}*: all the sub-branches of {name} that were tested are negative - "
+                           "probably in the branch itself and not in one of its known sub-branches (paragroup, as in YSEQ Clade Finder)",
+                           f"{name}*: כל תתי-הענפים של {name} שנבדקו שליליים - "
+                           "כנראה בענף עצמו ולא באחד מתתי-הענפים הידועים שלו (פרגרופ, כמו ב-Clade Finder של YSEQ)"))
         if ev["negative_clades"]:
             extra.append(T("negative only in: ", "שליליים רק ב: ") + ", ".join(ev["negative_clades"][:5]) + (" ..." if len(ev["negative_clades"]) > 5 else ""))
         below_tested = ev["below_pos"] + ev["below_neg"]
@@ -1098,7 +1226,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
             "yfull_link": yfull_link, "ftdna_link": ftdna_link, "ab_link": ab_link,
             "text": text, "next_index": next_index, "has_tie": has_tie,
             "verdict": verdict, "ab_category": ab_category, "details": details, "warning": warning,
-            "warning_level": warning_level, "evidence": evidence}
+            "warning_level": warning_level, "evidence": evidence, "paragroup": is_para}
 
 
 MORE_RESULT_WARNING = "\n\nwarning!: There is more result with the same 'score'\nOne of them may be wrong \nsave results and check it"
