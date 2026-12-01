@@ -1,5 +1,5 @@
 # עברית בממשק: כל טקסט שמוצג על המסך עובר דרך המודול tk_hebrew_fix
-# (https://github.com/sgbmzm/tk_hebrew_fix). מותקן כחבילה: pip install tk-hebrew-fix (גרסה 0.5.1 ומעלה).
+# (https://github.com/sgbmzm/tk_hebrew_fix). מותקן כחבילה: pip install tk-hebrew-fix (גרסה 0.5.2 ומעלה).
 #
 # install() נקרא פעם אחת בתחילת התוכנה, לפני שנבנה החלון. מאז:
 #   - טקסט של תוויות, כפתורים, תפריטים, לשוניות וטבלאות  -> htk.prepare (פעם אחת בדיוק)
@@ -69,10 +69,10 @@ def show(text, widget=None, cnf=None):
                 wl = int(wl or 0)
             except Exception:
                 wl = 0
-        if wl > 0:
-            font = _font(widget, _opt(widget, cnf, "font"))
-            if font is not None:
-                text = "\n".join(htk.wrap_lines(text, font, wl))
+        font = _font(widget, _opt(widget, cnf, "font"))
+        if font is not None and (wl > 0 or not all(htk.line_fits(x) for x in text.split("\n"))):
+            # שבירה לפי רוחב התווית, וגם (בווינדוס) של שורה ארוכה מדי לציור בבת אחת
+            text = "\n".join(htk.wrap_lines(text, font, wl if wl > 0 else 10 ** 6))
     return htk.prepare(text)
 
 

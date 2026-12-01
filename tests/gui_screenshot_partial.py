@@ -64,7 +64,7 @@ def _mainloop(self, *a):
                         f = next((t.tag_cget(x, "font") for x in tags if t.tag_cget(x, "font")), "") or t.cget("font")
                         txt = t.get(f"{i}.0", f"{i}.end")
                         info.append(f"  {i} tags={tags} layout={t.count(f'{i}.0', f'{i}.end', 'xpixels')} "
-                                    f"measure={tkfont.Font(font=f).measure(txt)} len={len(txt)} font={f}")
+                                    f"measure={tkfont.Font(font=f).measure(txt)} len={len(txt)} bytes={len(txt.encode())} font={f}")
             except Exception as ex:
                 info.append(str(ex))
         open(f"{prefix}_widths.txt", "w").write("\n".join(info))
