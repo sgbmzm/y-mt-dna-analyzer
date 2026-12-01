@@ -30,6 +30,7 @@ jobs:
         python tests/gui_screenshot.py he shots/he k1/test_rcrs.bam
         python tests/gui_screenshot.py en shots/en k1/test_rcrs.bam
         python tests/bidi_test.py shots/bidi.png
+        python tests/bidi_variants.py shots/bidi_variants.png
         python tests/gui_screenshot_y.py he shots/y_he.png k1/test_hg19.bam L243
         python tests/gui_screenshot_y.py en shots/y_en.png k1/test_hg19.bam L243
         ls shots
