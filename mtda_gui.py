@@ -248,7 +248,10 @@ def run_gui(state=None, parent=None, on_lang=None):
                     "בחר קובץ DNA (אפשר לבחור יחד כמה קבצי AB1 של אותה בדיקת סנגר)"),
             filetypes=[(L("DNA files", "קבצי DNA"), "*.bam *.vcf *.gz *.txt *.csv *.zip *.fasta *.fa *.fas *.ab1 *.abi *.seq"), (L("All files", "כל הקבצים"), "*.*")])
         if paths:
-            open_paths(list(paths))
+            import zip_open
+            paths = zip_open.resolve(list(paths), root, he)  # zip עם סנגר / FASTA / BAM: הקבצים שבתוכו
+            if paths:
+                open_paths(paths)
 
     def open_paths(paths, vcf_cov=None):
         """פתיחת קובץ (או כמה קבצי AB1). vcf_cov: full / listed - אם כבר ידוע, בלי לשאול"""
