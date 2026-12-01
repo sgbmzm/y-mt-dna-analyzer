@@ -36,6 +36,8 @@ import webbrowser
 import subprocess
 import yda_core as _core
 import app_lang
+import hebrew_ui
+import tk_hebrew_fix as htk
 
 last_user_file = None  # הקובץ האחרון שנפתח (בשביל החלפת שפה בתוכנה המשולבת)
 
@@ -105,10 +107,10 @@ HE = {
 
 
 def L(en, he=None):
-    """טקסט בשפה הנוכחית. he=None: התרגום מהמילון HE. בעברית כל שורה עטופה בסימני כיוון (בשביל Windows)"""
+    """טקסט בשפה הנוכחית. he=None: התרגום מהמילון HE. (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
     if LANG != "he":
         return en
-    return app_lang.rtl(he if he is not None else HE.get(en, en))
+    return he if he is not None else HE.get(en, en)
 
 
 # פונקצייה להצגת המידע על התוכנה
@@ -134,7 +136,8 @@ def show_information():
     scrollbar.config(command=text_box.yview)
 
     # הוספת המידע
-    text_box.insert("1.0", INFORMATION)
+    htk.text_insert(text_box, "1.0", INFORMATION)
+    hebrew_ui.text_box(text_box, LANG == "he")
 
     # נעילת התיבה לעריכה, עדיין מאפשרת העתקה
     text_box.config(state="disabled")
@@ -301,7 +304,7 @@ def searc_lca():
 
     try:
         # קבלת הקלט מהמשתמש
-        search_input_raw = entry_search.get()  # לדוגמה: "l243, zs222"
+        search_input_raw = htk.entry_get(entry_search)  # לדוגמה: "l243, zs222"
         # הופכים את הקלט לרשימה. לדוגמא: [L243, ZS222]
         lca_snps_input = [snp.strip().upper() for snp in search_input_raw.split(",") if snp.strip()]
 
@@ -629,7 +632,7 @@ def check_search_input(ref_search = True):
         btn_save_results.grid_forget()
 
     # לוקחים את מה שהמשתמש הקליד בתיבת החיפוש
-    search_input = entry_search.get().strip().upper()[:30] # מסירים רווחים הופכים לאותיות גדולות וחותכים את כל מה שמעבר ל 30 תווים (יש שמות ווריאנטים ארוכים מ 10 תווים כמו IMS-JST022449)
+    search_input = htk.entry_get(entry_search).strip().upper()[:30] # מסירים רווחים הופכים לאותיות גדולות וחותכים את כל מה שמעבר ל 30 תווים (יש שמות ווריאנטים ארוכים מ 10 תווים כמו IMS-JST022449)
 
     if not search_input:   # אם אין כלום בשדה החיפש
         return
@@ -757,8 +760,9 @@ def build(parent=None):
     yclade_label.grid(row=1, column=2, padx=5, pady=5)
 
     # תווית מידע של תוצאת חישובי yclade
-    result_var = tk.StringVar()
+    result_var = hebrew_ui.DisplayVar(root)
     result_label = tk.Label(root, textvariable=result_var, fg="green", wraplength=CENTER_WRAP)
+    result_var.label = result_label
     result_label.grid(row=2, column=2, padx=5, pady=10)
 
     # כפתורי לינקיף לעצים של y-dna. ולאתר גואיש דנא, וכפתור לשמירת תוצאות מלאות של yclade. # הגריד שלהם נמצא בפונקציית חישוב הקלייד
@@ -778,7 +782,7 @@ def build(parent=None):
     btn_paste.grid(row=12, column=2, padx=5, pady=5)
 
     # תיבת חיפוש 
-    entry_search = tk.Entry(root, width=15)
+    entry_search = hebrew_ui.entry(tk.Entry(root, width=15), LANG == "he")
     entry_search.grid(row=13, column=2, padx=5, pady=5)
 
     # כפתור בדיקה עבור הנתונים מתיבת החיפוש
@@ -786,13 +790,15 @@ def build(parent=None):
     btn_check.grid(row=14, column=2, padx=5, pady=5)
 
     # איזור לתוצאות החיפוש בנתוני הרפרנס
-    ref_result_var = tk.StringVar()
+    ref_result_var = hebrew_ui.DisplayVar(root)
     ref_result_label = tk.Label(root, textvariable=ref_result_var, fg="green", wraplength=SIDE_WRAP)
+    ref_result_var.label = ref_result_label
     ref_result_label.grid(row=14, column=0)
 
     # איזור לתוצאות החיפוש בנתוני המשתמש
-    user_result_var = tk.StringVar()
+    user_result_var = hebrew_ui.DisplayVar(root)
     user_result_label = tk.Label(root, textvariable=user_result_var, fg="green", wraplength=SIDE_WRAP)
+    user_result_var.label = user_result_label
     user_result_label.grid(row=14, column=4)
 
     # תווית מידע

@@ -1,0 +1,191 @@
+# עברית בממשק: כל טקסט שמוצג על המסך עובר דרך המודול tk_hebrew_fix
+# (https://github.com/sgbmzm/tk_hebrew_fix - הקובץ tk_hebrew_fix.py מועתק לכאן כמו שהוא, בלי שינוי).
+#
+# install() נקרא פעם אחת בתחילת התוכנה, לפני שנבנה החלון. מאז:
+#   - טקסט של תוויות, כפתורים, תפריטים, לשוניות וטבלאות  -> htk.prepare (פעם אחת בדיוק)
+#     ותווית עם wraplength נשברת לשורות מראש (htk.wrap_lines), כי שבירה של Tk עצמו הופכת עברית
+#   - הודעות (messagebox) וחלונות בחירת קובץ                -> htk.prepare_dialog
+#   - כותרות חלונות                                        -> htk.prepare_title
+# לכן בקוד של התוכנה כותבים את הטקסט רגיל (בסדר הכתיבה), ואסור לקרוא בו ל-prepare בעצמו.
+# מה שלא מכוסה כאן ונעשה בקוד עצמו: חלונות טקסט (htk.text_insert + htk.fix_text_widget),
+# שדות הקלדה (htk.fix_entry + htk.entry_get), ותוויות עם textvariable (DisplayVar שלמטה).
+
+import tkinter as tk
+import tkinter.font as tkfont
+from tkinter import commondialog, ttk
+
+import tk_hebrew_fix as htk
+
+_installed = False
+_fonts = {}
+
+
+def _font(widget, f):
+    key = str(f)
+    if key not in _fonts:
+        try:
+            _fonts[key] = tkfont.Font(root=widget, font=f) if f else tkfont.nametofont("TkDefaultFont", root=widget)
+        except Exception:
+            _fonts[key] = None
+    return _fonts[key]
+
+
+def _opt(widget, cnf, name):
+    if cnf and name in cnf:
+        return cnf[name]
+    try:
+        return widget.cget(name)
+    except Exception:  # הווידג'ט עוד לא נוצר, או שאין לו אפשרות כזו
+        return None
+
+
+def show(text, widget=None, cnf=None):
+    """טקסט לתצוגה בווידג'ט של Tk. widget: אם יש לו wraplength - שבירה לשורות מראש"""
+    if not isinstance(text, str) or not htk.has_hebrew(text):
+        return text
+    if widget is not None and htk.MODE != "native":
+        wl = _opt(widget, cnf, "wraplength")
+        try:
+            wl = int(widget.winfo_fpixels(wl))
+        except Exception:
+            try:
+                wl = int(wl or 0)
+            except Exception:
+                wl = 0
+        if wl > 0:
+            font = _font(widget, _opt(widget, cnf, "font"))
+            if font is not None:
+                text = "\n".join(htk.wrap_lines(text, font, wl))
+    return htk.prepare(text)
+
+
+def _values(values):
+    if isinstance(values, (list, tuple)):
+        return type(values)(show(v) for v in values)
+    return show(values)
+
+
+def install():
+    global _installed
+    if _installed:
+        return
+    _installed = True
+
+    # תוויות, כפתורים, תפריטים (text / label) - בכל יצירה ובכל config
+    orig_options = tk.Misc._options
+
+    def _options(self, cnf, kw=None):
+        if kw:
+            cnf = tk._cnfmerge((cnf, kw))
+        elif cnf:
+            cnf = tk._cnfmerge(cnf)
+        if cnf and ("text" in cnf or "label" in cnf):
+            cnf = dict(cnf)
+            if isinstance(cnf.get("text"), str):
+                cnf["text"] = show(cnf["text"], self, cnf)
+            if isinstance(cnf.get("label"), str):
+                cnf["label"] = show(cnf["label"])
+        return orig_options(self, cnf)
+
+    tk.Misc._options = _options
+
+    # הודעות וחלונות בחירת קובץ
+    orig_show = commondialog.Dialog.show
+
+    def dialog_show(self, **options):
+        self.options.update(options)
+        for k in ("title", "message", "detail"):
+            if isinstance(self.options.get(k), str):
+                self.options[k] = htk.prepare_dialog(self.options[k])
+        return orig_show(self)
+
+    commondialog.Dialog.show = dialog_show
+
+    # כותרות חלונות
+    orig_title = tk.Wm.wm_title
+
+    def wm_title(self, string=None):
+        return orig_title(self, htk.prepare_title(string) if string else string)
+
+    tk.Wm.wm_title = tk.Wm.title = wm_title
+
+    # לשוניות
+    orig_nb_add, orig_nb_tab = ttk.Notebook.add, ttk.Notebook.tab
+
+    def nb_add(self, child, **kw):
+        if "text" in kw:
+            kw["text"] = show(kw["text"])
+        return orig_nb_add(self, child, **kw)
+
+    def nb_tab(self, tab_id, option=None, **kw):
+        if "text" in kw:
+            kw["text"] = show(kw["text"])
+        return orig_nb_tab(self, tab_id, option, **kw)
+
+    ttk.Notebook.add, ttk.Notebook.tab = nb_add, nb_tab
+
+    # טבלאות (Treeview): כותרות עמודות ותאים
+    orig_heading, orig_insert, orig_item = ttk.Treeview.heading, ttk.Treeview.insert, ttk.Treeview.item
+
+    def heading(self, column, option=None, **kw):
+        if "text" in kw:
+            kw["text"] = show(kw["text"])
+        return orig_heading(self, column, option, **kw)
+
+    def insert(self, parent, index, iid=None, **kw):
+        if "text" in kw:
+            kw["text"] = show(kw["text"])
+        if "values" in kw:
+            kw["values"] = _values(kw["values"])
+        return orig_insert(self, parent, index, iid, **kw)
+
+    def item(self, item, option=None, **kw):
+        if "text" in kw:
+            kw["text"] = show(kw["text"])
+        if "values" in kw:
+            kw["values"] = _values(kw["values"])
+        return orig_item(self, item, option, **kw)
+
+    ttk.Treeview.heading, ttk.Treeview.insert, ttk.Treeview.item = heading, insert, item
+
+
+class DisplayVar(tk.StringVar):
+    """StringVar של תווית (textvariable). set מקבל טקסט רגיל, ומה שמוצג עובר דרך tk_hebrew_fix.
+    label: התווית שמציגה אותו (לשבירה לשורות לפי ה-wraplength שלה). get מחזיר את הטקסט הרגיל"""
+
+    def __init__(self, master=None, label=None):
+        super().__init__(master)
+        self.label = label
+        self._raw = ""
+
+    def set(self, value):
+        self._raw = value
+        return super().set(show(value, self.label) if isinstance(value, str) else value)
+
+    def get(self):
+        return self._raw
+
+
+def text_box(widget, he):
+    """חלון טקסט לקריאה בלבד (דוח). בעברית: בחירה והעתקה בלי 'קפיצה' (שורות שלמות)"""
+    if he:
+        htk.fix_text_widget(widget)
+    else:
+        htk.fix_text_widget(widget, whole_lines=False)  # העתקה של הטקסט המקורי, אם יש בו עברית
+    return widget
+
+
+def entry(widget, he):
+    """שדה הקלדה. בעברית (בווינדוס): הקלדה מעורבת מוצגת נכון. את הערך קוראים עם htk.entry_get"""
+    if he:
+        htk.fix_entry(widget)
+    return widget
+
+
+def set_text(widget, text, tags=()):
+    """מחליף את כל התוכן של חלון טקסט (גם אם הוא נעול) בטקסט, דרך htk.text_insert"""
+    state = widget.cget("state")
+    widget.config(state="normal")
+    widget.delete("1.0", "end")
+    htk.text_insert(widget, "end", text, *tags)
+    widget.config(state=state)

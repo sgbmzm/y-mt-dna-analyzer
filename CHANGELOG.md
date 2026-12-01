@@ -8,6 +8,13 @@ Version numbers: MAJOR.MINOR.PATCH (the number is kept only in `app_version.py`)
 The YFull tree versions (YTree, MTree) are separate and are shown next to the program version.
 A result can be reproduced with: program version + YTree version + MTree version.
 
+## Unreleased
+Display only (no result changes):
+- Hebrew display through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) on all systems: labels, buttons, menus,
+  tabs, tables, messages and reports. Mixed Hebrew / English / numbers lines are shown in the right order,
+  also on Linux (before, Hebrew was right only on Windows). In the reports, lines are selected and copied whole.
+- Builds: the unofficial build (release `auto-build`) is Windows + Linux only; Mac is built only in official releases.
+
 ## 1.0.0 - 2026-11-24
 First version of the combined program (Y-DNA + mtDNA), replacing the two separate programs.
 - One window with two tabs; one "Open DNA file" for both lines. Separate files per line: "Separate files..." menu.

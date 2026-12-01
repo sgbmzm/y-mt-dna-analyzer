@@ -18,6 +18,8 @@ go to the mtDNA part only. Each part also has its own buttons, as in the separat
 | `yda_gui.py` + `yda_core.py` | Y-DNA: window + logic |
 | `mtda_gui.py` + `mtda_core.py` | mtDNA: window + logic |
 | `app_lang.py` | the display language (English / Hebrew) |
+| `hebrew_ui.py` | Hebrew display: every text shown on screen goes through `tk_hebrew_fix` |
+| `tk_hebrew_fix.py` | a copy (unchanged) of [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) - correct Hebrew in tkinter on Windows and Linux |
 | `y-dna-analyzer.py`, `mt-dna-analyzer.py` | run one part alone |
 | `app_version.py` | the program version |
 | `android/` | the Android app (the same two cores, through Chaquopy) |
@@ -44,9 +46,13 @@ The built programs already include them.
 The program version is kept in one place, `app_version.py` (MAJOR.MINOR.PATCH), and is shown in the window title and in
 the saved reports, next to the YFull tree versions. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
-Official versions: the releases named `vX.Y.Z` (never overwritten).
-Test builds: https://github.com/sgbmzm/y-mt-dna-analyzer/releases/tag/auto-build
-(Windows x64, Linux x64, Mac .app, and the Android app `y-mt-dna-analyzer_android.apk`). They are not signed, because signing costs money.
+Two separate releases (workflow "Build y-mt-dna-analyzer for all systems"):
+- Official versions (the option `official`): the releases named `vX.Y.Z` - Windows x64, Linux x64 and Mac .app. Never overwritten.
+- Unofficial (test) builds: https://github.com/sgbmzm/y-mt-dna-analyzer/releases/tag/auto-build - Windows x64 and Linux x64 only.
+  Each unofficial build replaces the previous one, and never touches the official releases.
+  The Android app `y-mt-dna-analyzer_android.apk` is built separately (workflow "build_android").
+
+The builds are not signed, because signing costs money.
 
 Details of each part: [docs/README_Y-DNA.md](docs/README_Y-DNA.md), [docs/README_mtDNA.md](docs/README_mtDNA.md).
 

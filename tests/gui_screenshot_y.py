@@ -33,7 +33,7 @@ def _mainloop(self, *a):
     import yda_gui
 
     def go():
-        _button(self, "(Y-DNA + mtDNA").invoke()
+        _button(self, "Y-DNA + mtDNA")  # בלי הסוגריים: בלינוקס הטקסט מסודר מראש לתצוגה.invoke()
         self.after(8000, check)
 
     def check():

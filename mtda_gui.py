@@ -36,6 +36,8 @@ except ImportError:
 ######################################################################################################
 
 import app_lang  # noqa: E402
+import hebrew_ui  # noqa: E402
+import tk_hebrew_fix as htk  # noqa: E402
 SETTINGS_FILE = app_lang.SETTINGS_FILE
 
 
@@ -68,13 +70,10 @@ def run_gui(state=None, parent=None, on_lang=None):
     settings = load_settings()
     _core.LANG = settings.get("lang", "en")  # ברירת המחדל: אנגלית
     he = _core.LANG == "he"
-    RLE, PDF = "\u202b", "\u202c"
 
     def L(en, he_txt):
-        """טקסט בשפה הנוכחית. בעברית כל שורה עטופה בסימני כיוון (RLE...PDF), כדי ש-Windows יציג אותה מימין לשמאל"""
-        if not he:
-            return en
-        return "\n".join(RLE + x + PDF if x.strip() else x for x in he_txt.split("\n"))
+        """טקסט בשפה הנוכחית (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
+        return he_txt if he else en
 
     standalone = parent is None
     if standalone:
@@ -97,53 +96,62 @@ def run_gui(state=None, parent=None, on_lang=None):
         root.update()
 
     def set_box(box, text):
-        """text: מחרוזת, או רשימה של (טקסט, סגנון) להדגשה. בעברית - בלשוניות התקציר והאוכלוסיות הטקסט מיושר לימין"""
-        rtl = ("rtl",) if he and box in (summary_box, pop_box, own_box) else ()
+        """text: מחרוזת, או רשימה של (טקסט, סגנון) להדגשה.
+        עברית: השבירה לשורות נעשית בקוד (insert_rtl) וכל שורה עוברת דרך tk_hebrew_fix, כי שבירה של Tk עצמו
+        הופכת את סדר השורות. בלשוניות התקציר והאוכלוסיות כל הטקסט מיושר לימין, ובשאר - שורות עם עברית"""
+        if isinstance(text, str):
+            # הדגשת שורות חשובות ברשימות
+            text = [(x + ("\n" if i < len(text.split("\n")) - 1 else ""),
+                     "warn" if x.startswith("!!!") else "caution_b" if x.startswith("!!") else None)
+                    for i, x in enumerate(text.split("\n"))]
         box.config(state="normal")
         box.delete("1.0", "end")
-        if isinstance(text, str):
-            box.insert("1.0", text)
-            # הדגשת שורות חשובות ברשימות
-            for i, line in enumerate(text.split("\n"), start=1):
-                if line.startswith("!!!"):
-                    box.tag_add("warn", f"{i}.0", f"{i}.end")
-                elif line.startswith("!!"):
-                    box.tag_add("caution_b", f"{i}.0", f"{i}.end")
+        if he:
+            rtl_segments[box] = text
+            insert_rtl(box, text)
         else:
-            if rtl:
-                rtl_segments[box] = text
-                insert_rtl(box, text)
-            else:
-                for chunk, tag in text:
-                    box.insert("end", chunk, tag or ())
+            for chunk, tag in text:
+                htk.text_insert(box, "end", chunk, (tag,) if tag else ())
         box.config(state="disabled")
 
     rtl_segments = {}
 
     def insert_rtl(box, segs):
-        """
-        עברית: Windows מציג כל שורה מימין לשמאל רק אם היא עטופה ב-RLE...PDF. שורה ארוכה ש-tkinter שובר בעצמו
-        מאבדת את הסימן, ולכן השבירה לשורות נעשית כאן, לפי רוחב החלון, וכל שורה נעטפת בנפרד
-        """
         import tkinter.font as tkfont
+        all_rtl = box in (summary_box, pop_box, own_box)
         width = max(200, box.winfo_width() - 40)
         base = tkfont.Font(font=box.cget("font"))
+        lines = [[]]  # כל שורה: רשימה של (טקסט, סגנון)
         for chunk, tag in segs:
+            for i, part in enumerate(chunk.split("\n")):
+                if i:
+                    lines.append([])
+                if part:
+                    lines[-1].append((part, tag))
+        for n, parts in enumerate(lines):
+            line = "".join(p for p, _ in parts)
+            tag = max(parts, key=lambda x: len(x[0]))[1] if parts else None
             f = box.tag_cget(tag, "font") if tag else ""
             font = tkfont.Font(font=f) if f else base
-            lines = chunk.split("\n")
-            for i, line in enumerate(lines):
-                out, cur = [], ""
-                for word in line.split(" "):
-                    test = (cur + " " + word) if cur else word
-                    if cur and font.measure(test) > width:
-                        out.append(cur)
-                        cur = "   " + word if line.startswith(" ") else word
-                    else:
-                        cur = test
-                out.append(cur)
-                text = "\n".join(RLE + x + PDF if x.strip() else x for x in out)
-                box.insert("end", text + ("\n" if i < len(lines) - 1 else ""), ((tag,) if tag else ()) + ("rtl",))
+            rtl = ("rtl",) if all_rtl or htk.has_hebrew(line) else ()
+            if len(parts) > 1 and (rtl or font.measure(line) > width):
+                parts = [(line, tag)]  # חלקים בסגנונות שונים באותה שורה עברית לא יוצגו בסדר הנכון - שורה אחת בסגנון אחד
+            end = "\n" if n < len(lines) - 1 else ""
+            if len(parts) > 1:
+                for p, t in parts:
+                    htk.text_insert(box, "end", p, (t,) if t else ())
+                box.insert("end", end)
+                continue
+            out, cur = [], ""
+            for word in line.split(" "):
+                test = (cur + " " + word) if cur else word
+                if cur and font.measure(test) > width:
+                    out.append(cur)
+                    cur = "   " + word if line.startswith(" ") else word
+                else:
+                    cur = test
+            out.append(cur)
+            htk.text_insert(box, "end", "\n".join(out) + end, ((tag,) if tag else ()) + rtl)
 
     def rerender_rtl(box):
         if box in rtl_segments and box.winfo_width() != getattr(box, "_last_w", 0):
@@ -181,7 +189,8 @@ def run_gui(state=None, parent=None, on_lang=None):
         t.config(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         t.pack(fill="both", expand=True)
-        t.insert("1.0", INFORMATION)
+        htk.text_insert(t, "1.0", INFORMATION)
+        hebrew_ui.text_box(t, he)
         t.config(state="disabled")
 
     def load_required(ask=True):
@@ -312,16 +321,16 @@ def run_gui(state=None, parent=None, on_lang=None):
         mode = tk.StringVar(value="listed")
         tk.Radiobutton(cov, text=L("Only the positions in my list (everything else is unknown)  - the safe choice",
                                    "רק המיקומים שברשימה שלי (כל השאר לא ידוע)  - הבחירה הבטוחה"),
-                       variable=mode, value="listed").pack(anchor="w")
+                       variable=mode, value="listed").pack(anchor="e" if he else "w")
         tk.Radiobutton(cov, text=L("The FULL mitochondrial sequence (every position not in the list is like rCRS)",
                                    "רצף מיטוכונדריאלי מלא (כל מיקום שלא ברשימה זהה ל-rCRS)"),
-                       variable=mode, value="full").pack(anchor="w")
+                       variable=mode, value="full").pack(anchor="e" if he else "w")
         row_r = tk.Frame(cov)
         row_r.pack(anchor="w", fill="x")
         tk.Radiobutton(row_r, text=L("These ranges (inside them, positions not in the list are like rCRS):",
                                      "הטווחים האלה (בתוכם, מיקום שלא ברשימה זהה ל-rCRS):"),
                        variable=mode, value="ranges").pack(side="left")
-        ranges_entry = tk.Entry(row_r, width=24)
+        ranges_entry = hebrew_ui.entry(tk.Entry(row_r, width=24), he)
         ranges_entry.pack(side="left", padx=4)
         presets = tk.Frame(cov)
         presets.pack(anchor="w", padx=24, pady=2)
@@ -336,7 +345,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
         def ok():
             text = t.get("1.0", "end")
-            coverage = mode.get() if mode.get() != "ranges" else ranges_entry.get()
+            coverage = mode.get() if mode.get() != "ranges" else htk.entry_get(ranges_entry)
             win.destroy()
             clear_display()  # קודם כל מנקים את התוצאות הקודמות
             try:
@@ -429,7 +438,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             notebook.select(1)
 
     def check_search():
-        q = entry_search.get().strip()
+        q = htk.entry_get(entry_search).strip()
         if not q or not g["mtree"]:
             return
         mtree = g["mtree"]
@@ -588,9 +597,9 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     result_row = tk.Frame(root)
     result_row.pack(fill="x", padx=8)
-    result_var = tk.StringVar()
+    result_var = hebrew_ui.DisplayVar(root)
     tk.Label(result_row, textvariable=result_var, fg="green", font="david 20 bold").pack(side="left", padx=(4, 10))
-    maybe_var = tk.StringVar()
+    maybe_var = hebrew_ui.DisplayVar(root)
     tk.Label(result_row, textvariable=maybe_var, fg="#1f4fa0", font="david 12 bold", justify="left").pack(side="left")
 
     info = tk.Frame(root)
@@ -626,7 +635,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     search = tk.LabelFrame(left, text=L("Check: haplogroup / position / mutation", "בדיקה: הפלוגרופ / מיקום / מוטציה"))
     search.pack(fill="x", pady=8)
-    entry_search = tk.Entry(search, width=22)
+    entry_search = hebrew_ui.entry(tk.Entry(search, width=22), he)
     entry_search.pack(padx=5, pady=3)
     entry_search.bind("<Return>", lambda e: check_search())
     row = tk.Frame(search)
@@ -642,6 +651,7 @@ def run_gui(state=None, parent=None, on_lang=None):
         t = tk.Text(frame, wrap="word", font=font)
         bar = ttk.Scrollbar(frame, orient="vertical", command=t.yview)
         t.config(yscrollcommand=bar.set, state="disabled")
+        hebrew_ui.text_box(t, he)  # בעברית: בחירה והעתקה של שורות שלמות, בלי "קפיצה"
         bar.pack(side="right", fill="y")
         t.pack(fill="both", expand=True)
         return frame, t
@@ -667,7 +677,7 @@ def run_gui(state=None, parent=None, on_lang=None):
     notebook.add(f_own, text=L("  Your sequence  ", "  הרצף שלך  "))
     mid.add(right)
     if he:
-        for _b in (summary_box, pop_box, own_box):
+        for _b in (summary_box, details, muts_box, pop_box, own_box):
             _b.config(wrap="none")  # השבירה לשורות נעשית בקוד (insert_rtl)
             _b.bind("<Configure>", lambda e, b=_b: root.after(200, lambda: rerender_rtl(b)))
 
