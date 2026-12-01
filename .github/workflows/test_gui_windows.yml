@@ -21,7 +21,7 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.11"
-    - run: pip install pillow platformdirs yclade networkx
+    - run: pip install pillow platformdirs yclade networkx "tk-hebrew-fix>=0.5"
     - name: Screenshots
       shell: bash
       run: |
@@ -30,8 +30,6 @@ jobs:
         python tests/gui_screenshot.py he shots/he k1/test_rcrs.bam
         python tests/gui_screenshot.py en shots/en k1/test_rcrs.bam
         python tests/bidi_test.py shots/bidi.png
-        python tests/htk_module_test.py shots/htk_module.png || echo "tk_hebrew_fix module test FAILED"
-        cp shots/htk_module.json shots/htk_module.txt || true
         python tests/gui_screenshot_y.py he shots/y_he.png k1/test_hg19.bam L243
         python tests/gui_screenshot_y.py en shots/y_en.png k1/test_hg19.bam L243
         ls shots

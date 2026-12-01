@@ -1,5 +1,5 @@
 # עברית בממשק: כל טקסט שמוצג על המסך עובר דרך המודול tk_hebrew_fix
-# (https://github.com/sgbmzm/tk_hebrew_fix - הקובץ tk_hebrew_fix.py מועתק לכאן כמו שהוא, בלי שינוי. גרסה 0.5.0).
+# (https://github.com/sgbmzm/tk_hebrew_fix). מותקן כחבילה: pip install tk-hebrew-fix (גרסה 0.5 ומעלה).
 #
 # install() נקרא פעם אחת בתחילת התוכנה, לפני שנבנה החלון. מאז:
 #   - טקסט של תוויות, כפתורים, תפריטים, לשוניות וטבלאות  -> htk.prepare (פעם אחת בדיוק)
@@ -16,7 +16,22 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import commondialog, messagebox, ttk
 
-import tk_hebrew_fix as htk
+try:
+    import tk_hebrew_fix as htk
+except ImportError:  # החבילה לא מותקנת (הרצה מהקוד)
+    import sys
+    _msg = ("This program needs the Python package tk-hebrew-fix (Hebrew display).\n\n"
+            "In Thonny: Tools -> Manage packages -> install:  tk-hebrew-fix\n"
+            "(or in a terminal:  pip install tk-hebrew-fix)\n\n"
+            "Then close and reopen the program.")
+    try:
+        from tkinter import messagebox as _mb
+        _r = tk.Tk()
+        _r.withdraw()
+        _mb.showerror("tk-hebrew-fix", _msg)
+    except Exception:
+        print(_msg)
+    sys.exit(1)
 
 _installed = False
 _fonts = {}

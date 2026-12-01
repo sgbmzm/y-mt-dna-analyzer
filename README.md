@@ -18,15 +18,15 @@ go to the mtDNA part only. Each part also has its own buttons, as in the separat
 | `yda_gui.py` + `yda_core.py` | Y-DNA: window + logic |
 | `mtda_gui.py` + `mtda_core.py` | mtDNA: window + logic |
 | `app_lang.py` | the display language (English / Hebrew) |
-| `hebrew_ui.py` | Hebrew display: every text shown on screen goes through `tk_hebrew_fix` |
-| `tk_hebrew_fix.py` | a copy of [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) (version 0.5.0) - correct Hebrew in tkinter on Windows and Linux |
+| `hebrew_ui.py` | Hebrew display: every text shown on screen goes through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) (`pip install tk-hebrew-fix`, version 0.5 or newer) |
 | `y-dna-analyzer.py`, `mt-dna-analyzer.py` | run one part alone |
 | `app_version.py` | the program version |
 | `android/` | the Android app (the same two cores, through Chaquopy) |
 | `required_files/` | the small data files |
 
 To run the python code (recommended through https://thonny.org/): download all the files above, keep them in one folder,
-and install the libraries of the Y part: `pip install yclade networkx platformdirs`.
+and install the libraries: `pip install tk-hebrew-fix yclade networkx platformdirs`
+(in Thonny: Tools -> Manage packages). `tk-hebrew-fix` (Hebrew display) is needed for the whole program; the other three for the Y part.
 
 The large data files are not kept in the code. They are in the release
 [required_large_files](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/tag/required_large_files):
