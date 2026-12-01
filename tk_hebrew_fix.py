@@ -247,7 +247,8 @@ def visual(line):
 def _embed_line(line):
     """שורה לווינדוס עם Tk 8.6: RLE...PDF, ובנוסף RLM/LRM בלתי נראה בכל מקום שבו סימן ניטרלי
     (סוגריים, רווח, נקודתיים) צמוד לכיוון אחר מזה שהוא צריך לקבל לפי האלגוריתם המלא.
-    כך גם ווינדוס (שלא מיישם את כלל הסוגריים N0) מציג "(GenBank)" או "(Y-DNA + mtDNA יחד)" נכון."""
+    כך גם ווינדוס (שלא מיישם את כלל הסוגריים N0) מציג "(GenBank)" או "(Y-DNA + mtDNA יחד)" נכון.
+    RLM נוסף תמיד מיד אחרי ה-RLE: בלעדיו, סוגריים בתחילת השורה מוצגים הפוכים (נבדק בצילום בווינדוס)."""
     t = _resolve(line)
     kind = [_bidi_class(c) for c in line]
     neutral = [k in ("WS", "ON", "CS", "ES", "ET") and t[i] != "EN" for i, k in enumerate(kind)]
@@ -264,7 +265,7 @@ def _embed_line(line):
         out.append(c)
         if (_strong(t[i + 1]) if i < n - 1 else "R") != d:    # השכן הבא (או סוף השורה)
             out.append(mark)
-    return RLE + "".join(out) + PDF
+    return RLE + RLM + "".join(out) + PDF
 
 
 def _windows_tk91_line(line):
