@@ -44,15 +44,34 @@ def main(keep=None):
 
     top = tk.Frame(root)
     top.pack(fill="x", padx=8, pady=(6, 0))
-    status = tk.Label(top, text="", anchor="e" if he else "w", justify="right" if he else "left")
+    import progress_bar
+    # פס ההתקדמות: מקום אחד לכל ההודעות (שם הקובץ, השלבים, מה קורה עכשיו)
+    status = progress_bar.Panel(top, he)
+    progress_bar.panel = status
+    MT_STEP = L("Maternal line (mtDNA)", "הקו האימהי (mtDNA)")
+    Y_STEP = L("Paternal line (Y-DNA)", "הקו האבהי (Y-DNA)")
+
+    def results_summary(with_mt=True, with_y=True):
+        """שורת הסיכום בסוף: מה יצא בכל קו"""
+        out = []
+        if with_mt and "mt" in parts:
+            r = parts["mt"]["result"]()
+            out.append(L("maternal line: ", "הקו האימהי: ") + (r or L("no result", "אין תוצאה")))
+        if with_y and "y" in parts:
+            try:
+                r = parts["y"].name_label.cget("text")
+            except Exception:
+                r = ""
+            if not r:
+                r = " ".join(str(parts["y"].yclade_label.cget("text")).split()) or L("no result", "אין תוצאה")
+            out.append(L("paternal line: ", "הקו האבהי: ") + r)
+        return L("Done - ", "הסתיים - ") + "   |   ".join(out)
     SUPPORTED = L("Supported files: BAM, VCF, raw DNA files of 23andMe / Ancestry / MyHeritage / FTDNA (also zip),\n"
                   "FASTA, Sanger AB1, or a list of mutations (in the mtDNA tab)",
                   "קבצים נתמכים: BAM, VCF, קובצי DNA גולמיים של 23andMe / Ancestry / MyHeritage / FTDNA (גם zip),\n"
                   "FASTA, סנגר AB1, או רשימת מוטציות (בלשונית mtDNA)")
 
-    def file_status(names, en, he_txt, color):
-        """שתי שורות: שם הקובץ, ומתחתיו מה קורה איתו"""
-        status.config(text=L("File: ", "קובץ: ") + names + "\n" + L(en, he_txt), fg=color)
+
 
     notebook = ttk.Notebook(root)
     notebook.pack(fill="both", expand=True, padx=4, pady=4)
@@ -90,25 +109,29 @@ def main(keep=None):
             if "y" in parts:
                 parts["y"].reset_user()
                 parts["y"].dna_loading_label.config(text=L(f"{names}: this kind of file has no Y-DNA", f"{names}: בסוג הקובץ הזה אין Y-DNA"), fg="red")
-            file_status(names, "This file has only mtDNA (maternal line) - this kind of file has no Y-DNA",
-                        "בקובץ הזה יש רק mtDNA (הקו האימהי) - בסוג הקובץ הזה אין Y-DNA", "blue")
+            status.start(L("File: ", "קובץ: ") + names + L("   (this kind of file has only mtDNA - no Y-DNA)",
+                                                              "   (בסוג הקובץ הזה יש רק mtDNA - אין בו Y-DNA)"), [MT_STEP])
+            status.step(0, L("Reading the file ...", "קורא את הקובץ ..."))
             notebook.select(f_mt)
             parts["mt"]["open_paths"](paths)
+            status.finish(results_summary(with_y=False))
             return
-        file_status(names, "Reading mtDNA ...", "קורא mtDNA ...", "blue")
+        status.start(L("File: ", "קובץ: ") + names, [MT_STEP, Y_STEP])
+        status.step(0, L("Reading the file for mtDNA ...", "קורא את הקובץ ל-mtDNA ..."))
         notebook.select(f_mt)
         root.update()
         parts["mt"]["open_paths"](paths)
         if "y" not in parts:
-            file_status(names, "mtDNA done. Y-DNA is not available (a library is missing - see the Y-DNA tab)",
-                        "mtDNA הסתיים. Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)", "red")
+            status.step(1)
+            progress_bar.fail(L("Y-DNA is not available (a library is missing - see the Y-DNA tab)",
+                                "Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"))
             return
-        file_status(names, "Reading Y-DNA ...", "קורא Y-DNA ...", "blue")
+        status.step(1, L("Reading the file for Y-DNA ...", "קורא את הקובץ ל-Y-DNA ..."))
         notebook.select(f_y)
         root.update()
         keep["y_path"] = paths[0]
         parts["y"].load_user_dna_file(paths[0])
-        file_status(names, "Done - see the two tabs (Y-DNA and mtDNA)", "הסתיים - ראה בשתי הלשוניות, Y-DNA ו-mtDNA", "green")
+        status.finish(results_summary())
 
     tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
               command=open_file).pack(side="left", padx=4)
@@ -116,16 +139,24 @@ def main(keep=None):
     # קבצים נפרדים לכל קו (אותו אדם): פתיחה לחלק אחד בלבד. מוסתר בתפריט קטן כדי שיהיה כפתור פתיחה אחד בולט
     def separate(part):
         if part == "y":
+            status.start(L("Separate file for Y-DNA only", "קובץ נפרד ל-Y-DNA בלבד"), [Y_STEP])
+            status.step(0, L("Choose the file ...", "בחר את הקובץ ..."))
             if "y" not in parts:
                 messagebox.showerror("Y-DNA", L("The Y-DNA part is not available (a library is missing - see the Y-DNA tab)", "החלק של Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"))
+                progress_bar.fail(L("Y-DNA is not available (a library is missing)", "Y-DNA לא זמין (חסרה ספרייה)"))
                 return
             notebook.select(f_y)
             parts["y"].load_user_dna_file()
             keep["y_path"] = getattr(parts["y"], "last_user_file", None)
+            summary = results_summary(with_mt=False)
         else:
+            status.start(L("Separate file for mtDNA only", "קובץ נפרד ל-mtDNA בלבד"), [MT_STEP])
+            status.step(0, L("Choose the file ...", "בחר את הקובץ ..."))
             notebook.select(f_mt)
             parts["mt"]["choose_file"]()
-        status.config(text=L("Separate file opened for one line only - check that both tabs are of the same person", "נפתח קובץ נפרד לקו אחד בלבד - בדוק ששתי הלשוניות הן של אותו אדם"), fg="blue")
+            summary = results_summary(with_y=False)
+        status.finish(summary + L("   (separate file - check that both tabs are of the same person)",
+                                  "   (קובץ נפרד - בדוק ששתי הלשוניות הן של אותו אדם)"))
 
     sep = tk.Menubutton(top, text=L("Separate files...", "קבצים נפרדים..."), relief="raised", bg="gray87")
     sep.menu = tk.Menu(sep, tearoff=0)
@@ -162,7 +193,7 @@ def main(keep=None):
     import help_window as _hw
     tk.Button(top, text=L("Help", "עזרה"), command=show_help, **_hw.BUTTON_STYLE).pack(side="right", padx=4)
     status.pack(side="left", padx=8, fill="x", expand=True)
-    status.config(text=SUPPORTED, fg="gray25")  # לפני שנטען קובץ: אילו קבצים אפשר לפתוח
+    status.say(L("Loading the program (trees and data) ...", "טוען את התוכנה (העצים והנתונים) ..."))
 
     def start():
         import mtda_gui
@@ -180,10 +211,25 @@ def main(keep=None):
                     "(או בטרמינל:  pip install yclade networkx platformdirs)\n\n"
                     "אחר כך לסגור ולפתוח מחדש את התוכנה. לשונית mtDNA עובדת גם בלעדיהן.")
             tk.Label(f_y, text=msg, fg="red", justify="right" if he else "left", font=("Arial", 12)).pack(padx=20, pady=30, anchor="e" if he else "w")
+            status.note(L("Ready for mtDNA only (the Y-DNA part needs a library - see the Y-DNA tab). ",
+                          "מוכן ל-mtDNA בלבד (החלק של Y-DNA צריך ספרייה - ראה בלשונית Y-DNA). ") + SUPPORTED, "red")
             return
         yda_gui.on_switch_language = relaunch
+        status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
         yda_gui.build(parent=f_y)
         parts["y"] = yda_gui
+
+        def ready(n=0):
+            # מוכן כששני החלקים סיימו להיטען (העץ של mtDNA נטען אחרי שהחלון נבנה)
+            if status.steps:  # כבר נפתח קובץ
+                return
+            if not parts["mt"]["is_ready"]() and n < 600:
+                root.after(100, lambda: ready(n + 1))
+                return
+            if parts["mt"]["is_ready"]():
+                status.file_label.config(text=L("Ready. Open a DNA file.", "מוכן. פתח קובץ דנ\"א."), fg="dark green")
+                status.note(SUPPORTED)  # לפני שנטען קובץ: אילו קבצים אפשר לפתוח
+        ready()
         if keep.get("y_path") and os.path.exists(keep["y_path"]):  # אחרי החלפת שפה: אותו קובץ שוב
             root.after(300, lambda: yda_gui.load_user_dna_file(keep["y_path"]))
 
