@@ -1229,10 +1229,15 @@ def process_raw_file(text, rcrs, name):
             company = val
             break
     n = 0
+    split = re.compile(r"[\t,]").split
     for line in text.splitlines():
         if not line or line.startswith("#") or line.lower().startswith(("rsid", '"rsid')):
             continue
-        cols = [c.strip().strip('"') for c in re.split(r"[\t,]", line)]
+        # קודם רק עמודת הכרומוזום (מהיר): רוב מאות אלפי השורות בקובץ אינן מיטוכונדריאליות
+        first = split(line, 2)
+        if len(first) < 3 or first[1].strip().strip('"').lower() not in MT_CHROM_NAMES:
+            continue
+        cols = [c.strip().strip('"') for c in split(line)]
         if len(cols) < 4 or cols[1].lower() not in MT_CHROM_NAMES:
             continue
         try:
@@ -2868,20 +2873,31 @@ def _covers(ranges, runs):
     return True
 
 
+_PARSED_TOKENS = {}  # מחרוזת המוטציות של דגימה -> רשימה מפוענחת (פעם אחת לכל המאגר, לא בכל קובץ)
+
+
+def _parse_tokens(tokens):
+    parsed = _PARSED_TOKENS.get(tokens)
+    if parsed is None:
+        parsed = []
+        for t in tokens.split():
+            m = _TOKEN_RE.match(t)
+            if m:
+                parsed.append((int(m.group(1)), m.group(2), m.group(3).upper()))
+        parsed = tuple(parsed)
+        _PARSED_TOKENS[tokens] = parsed
+    return parsed
+
+
 def _window_tokens(tokens, wset):
     """המוטציות של דגימה בתוך החלון. None אם יש בחלון אות לא ודאית (Y, R, N...)"""
     out = []
-    for t in tokens.split():
-        m = _TOKEN_RE.match(t)
-        if not m:
-            continue
-        p = int(m.group(1))
+    for p, ins_i, base in _parse_tokens(tokens):
         if p not in wset:
             continue
-        base = m.group(3).upper()
         if base not in ("A", "C", "G", "T", "D", "DEL", ""):
             return None
-        out.append((p, m.group(2), base))
+        out.append((p, ins_i, base))
     return out
 
 
@@ -2957,8 +2973,15 @@ def private_segments(sample, files_dir=None):
     eligible = defaultdict(int)
     countries_same, countries_near = defaultdict(int), defaultdict(int)
     n_elig = 0
+    # הרבה דגימות במאגר נבדקו באותם קטעים בדיוק: הבדיקה אם הקטעים מכסים את המיקומים שלך נעשית פעם אחת לכל צורה של קטעים
+    # (בשבב יש מאות קטעים קצרים, והבדיקה לכל דגימה בנפרד "הקפיאה" את התוכנה לכמה שניות)
+    covers_memo = {}
     for grp, ranges, tokens in db["samples"]:
-        if not _covers(ranges, runs):
+        rkey = tuple(ranges)
+        ok = covers_memo.get(rkey)
+        if ok is None:
+            ok = covers_memo[rkey] = _covers(ranges, runs)
+        if not ok:
             continue
         items = _window_tokens(tokens, wset)
         if items is None:

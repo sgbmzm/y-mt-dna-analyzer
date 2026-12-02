@@ -9,6 +9,10 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Freezes found with the slowdown log, fixed: the check for a newer MTree on the internet runs in the background (4 s at
+  start); the "your sequence" comparison checks each shape of database ranges once (13 s with chip files); raw chip files
+  look at the chromosome column first; a big BAM shows progress while its millions of positions are checked (24 s
+  without redrawing before).
 - Y-DNA main screen: no counts of positive / negative SNPs (they made people think the result is wrong). One plain line
   when the SNPs support the branch; a warning only when there are many negatives. The counts are in "All details".
 - Slowdown log: when the window does not respond for more than 2 seconds, the time and the part of the program are

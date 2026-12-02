@@ -438,8 +438,11 @@ def load_user_dna_file(file_path=None):
 
     user_snps_dict = {}
 
-    def progress(n_reads):
-        dna_loading_label.config(text=L(f"Reading BAM: {n_reads:,} Y-reads ...", f"קורא BAM: {n_reads:,} קריאות של Y ..."))
+    def progress(n, stage="reads"):
+        if stage == "positions":
+            dna_loading_label.config(text=L(f"Checking the BAM positions: {n:,} ...", f"בודק את המיקומים ב-BAM: {n:,} ..."))
+        else:
+            dna_loading_label.config(text=L(f"Reading BAM: {n:,} Y-reads ...", f"קורא BAM: {n:,} קריאות של Y ..."))
         root.update()
 
     try:
@@ -448,6 +451,8 @@ def load_user_dna_file(file_path=None):
                                   choose_sample=lambda names: ask_user_sample(names), progress=progress)
         user_snps_dict = user.user_snps_dict
         last_positive_snp_string = user.positive_snp_string
+        dna_loading_label.config(text=L("Preparing the result ...", "מכין את התוצאה ..."))
+        root.update()
         # הווריאנטים החיוביים והשליליים בשמות של עץ YFull, לבדיקת התוצאה (לא משתתפים בחישוב הענף)
         global user_evidence
         user_evidence = (canonical_snps(user.positive_snps, yfull_tree_data), canonical_snps(user.negative_snps, yfull_tree_data))
