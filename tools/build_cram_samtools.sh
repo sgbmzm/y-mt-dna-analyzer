@@ -26,6 +26,11 @@ else
     destination="$root/cram_assets/bin/samtools"
 fi
 ./configure "${options[@]}"
+if [[ ${1:-desktop} == android ]]; then
+    # Android's pthread symbols are provided by bionic libc.
+    find . -type f \( -name Makefile -o -name '*.mk' \) \
+        -exec sed -i 's/-lpthread//g' {} +
+fi
 make -j 4 samtools
 mkdir -p "$(dirname "$destination")"
 cp samtools "$destination"
