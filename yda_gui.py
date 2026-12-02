@@ -127,19 +127,19 @@ def update_required_files():
         return
 
     # ממשג גרפי להצגת התקדמות ההורדה
-    progress_bar = ttk.Progressbar(root, length=200, maximum=len(REQUIRED_FILES_DOWNLOAD))
-    progress_bar.grid(row=4, column=2, padx=5, pady=5)
+    dl_bar = ttk.Progressbar(root, length=200, maximum=len(REQUIRED_FILES_DOWNLOAD))
+    dl_bar.grid(row=4, column=2, padx=5, pady=5)
     root.update()
 
     def progress(i, total):
-        progress_bar['value'] = i
+        dl_bar['value'] = i
         root.update()
 
     # הורדה ושמירה
     failed_files = download_required_files(progress=progress)
 
     # הסרת החלון לאחר סיום ההורדה
-    progress_bar.destroy()
+    dl_bar.destroy()
 
     # הודעה על הצלחה/כשל והחזרת טרו במקרה של ל הצלחה ופאלס במקרה של כשלון
     if not failed_files:
@@ -257,6 +257,7 @@ def reset_user():
     btn_save_results.grid_forget()
     btn_details.grid_forget()
     btn_unload_dna.grid_forget()
+    progress_bar.clear_result("y", L("none (cleared)", "אין (נוקה)"))
     last_dna_file_info = ""
     last_yfull_link = ""
     last_ftdna_link = ""
@@ -380,7 +381,7 @@ def ask_user_sample(sample_names):
 
 
 # פונקצייה לטעינת קובץ הדנא של המשתמש מסוגים שונים ומחברות בדיקה שונות
-def load_user_dna_file(file_path=None):
+def _load_user_dna_file(file_path=None):
 
     # כל פעם כשבוחרים קובץ דנא חדש הכל מתאפס ומחושב מהתחלה
     reset_user()
@@ -470,6 +471,7 @@ def load_user_dna_file(file_path=None):
             run_calculate_clade()
         else:
             yclade_label.config(text=L("female / incorrect reference \n(Too little Y positive variants)"), fg="red")
+            progress_bar.clear_result("y", L("too few Y variants (a woman, or a wrong reference)", "מעט מדי ווריאנטים של Y (אישה, או רפרנס לא נכון)"))
 
         # הצבת כפתור ביטול הטעינה
         btn_unload_dna.grid(row=1, column=4, padx=5, pady=5)
@@ -496,7 +498,7 @@ def get_ab_data():
 
 # פונקצייה שמחשבת על איזה ענף בעץ וויפול יושב הנבדק לפי הווריאנטים החיוביים שלו
 # כברירת מחדל הענף הכי מדוייק הוא הענף הראשון במערך שמתקבל, שהוא בעל הציון סקור הכי גבוה
-def run_calculate_clade(Final_clade_index = 0):
+def _run_calculate_clade(Final_clade_index = 0):
 
     global last_positive_snp_string, last_clades, last_yfull_link, last_ftdna_link, last_ab_link
     result_var.set("") # תמיד לאפס קודם ולרוקן את הכיתוב הישן
@@ -577,13 +579,13 @@ def run_calculate_clade(Final_clade_index = 0):
         #######################################################################################
         # הצבת כפתורים שרלוונטיים לתוצאות
         # לאחר שיש תוצאות הנחת כפתורי הלינקים לאילנות וייפול ופטדנא וכפתור שמירת התוצאות
-        btn_yfull.grid(row=3, column=2, padx=5, pady=5)
-        btn_ftdna.grid(row=4, column=2, padx=5, pady=5)
+        btn_details.grid(row=3, column=2, padx=5, pady=(0, 8))  # מיד מתחת לתוצאה
+        btn_yfull.grid(row=4, column=2, padx=5, pady=5)
+        btn_ftdna.grid(row=5, column=2, padx=5, pady=5)
         if last_ab_link or any(a[3] for a in last_alternatives): # יש קבוצת אבותינו לענף, או לאחת האפשרויות
-            btn_ab.grid(row=5, column=2, padx=5, pady=5)
+            btn_ab.grid(row=6, column=2, padx=5, pady=5)
         else:
             btn_ab.grid_forget()
-        btn_details.grid(row=6, column=2, padx=5, pady=5)
         btn_save_results.grid(row=7, column=2, padx=5, pady=5)
         #####################################################################################
 
@@ -599,6 +601,43 @@ def run_calculate_clade(Final_clade_index = 0):
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
         print(tb_str)
         messagebox.showerror("run_calculate_clade Error", tb_str)
+
+
+# ---- השורה שבראש החלון המשותף (progress_bar): תמיד מראה את התוצאה של Y שמוצגת עכשיו, ומאיפה היא
+def report_y_result():
+    try:
+        name = name_label.cget("text")
+    except (NameError, tk.TclError):
+        return
+    if name:
+        source = os.path.basename(last_dna_file) if (user_loaded and last_dna_file) else \
+            L("Y-SNP check", "בדיקת ווריאנט") + (" " + last_positive_snp_string[:30].replace("+", "") if last_positive_snp_string else "")
+        progress_bar.set_result("y", name, source)
+    elif progress_bar.panel is not None and progress_bar.panel.results.get("y", (None,))[0]:
+        progress_bar.clear_result("y")  # הייתה תוצאה ועכשיו אין (הסבר מדויק יותר, אם יש, כבר נכתב במקום שבו זה קרה)
+
+
+def run_calculate_clade(Final_clade_index=0):
+    try:
+        return _run_calculate_clade(Final_clade_index)
+    finally:
+        report_y_result()
+        progress_bar.idle()
+
+
+def check_search_input(*args, **kwargs):
+    try:
+        return _check_search_input(*args, **kwargs)
+    finally:
+        progress_bar.idle()  # בלי זה הפס למעלה נשאר "תקוע" על טעינת הרפרנס / חישוב הענף
+
+
+def load_user_dna_file(file_path=None):
+    try:
+        return _load_user_dna_file(file_path)
+    finally:
+        report_y_result()
+        progress_bar.idle()
 
 
 # פונקצייה לשמירת התוצאות המלאות של חישוב הענפים החיוביים מ run_calculate_clade
@@ -670,7 +709,7 @@ def show_result(name="", verdict="", category=None, warning="", level="red", evi
         pass
 
 
-def check_search_input(ref_search = True):
+def _check_search_input(ref_search = True):
 
     global last_positive_snp_string
 

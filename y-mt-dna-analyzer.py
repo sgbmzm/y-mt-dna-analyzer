@@ -48,24 +48,9 @@ def main(keep=None):
     # פס ההתקדמות: מקום אחד לכל ההודעות (שם הקובץ, השלבים, מה קורה עכשיו)
     status = progress_bar.Panel(top, he)
     progress_bar.panel = status
-    MT_STEP = L("Maternal line (mtDNA)", "הקו האימהי (mtDNA)")
-    Y_STEP = L("Paternal line (Y-DNA)", "הקו האבהי (Y-DNA)")
+    MT_STEP = ("mt", L("Maternal line (mtDNA)", "הקו האימהי (mtDNA)"))
+    Y_STEP = ("y", L("Paternal line (Y-DNA)", "הקו האבהי (Y-DNA)"))
 
-    def results_summary(with_mt=True, with_y=True):
-        """שורת הסיכום בסוף: מה יצא בכל קו"""
-        out = []
-        if with_mt and "mt" in parts:
-            r = parts["mt"]["result"]()
-            out.append(L("maternal line: ", "הקו האימהי: ") + (r or L("no result", "אין תוצאה")))
-        if with_y and "y" in parts:
-            try:
-                r = parts["y"].name_label.cget("text")
-            except Exception:
-                r = ""
-            if not r:
-                r = " ".join(str(parts["y"].yclade_label.cget("text")).split()) or L("no result", "אין תוצאה")
-            out.append(L("paternal line: ", "הקו האבהי: ") + r)
-        return L("Done - ", "הסתיים - ") + "   |   ".join(out)
     SUPPORTED = L("Supported files: BAM, VCF, raw DNA files of 23andMe / Ancestry / MyHeritage / FTDNA (also zip),\n"
                   "FASTA, Sanger AB1, or a list of mutations (in the mtDNA tab)",
                   "קבצים נתמכים: BAM, VCF, קובצי DNA גולמיים של 23andMe / Ancestry / MyHeritage / FTDNA (גם zip),\n"
@@ -114,7 +99,8 @@ def main(keep=None):
             status.step(0, L("Reading the file ...", "קורא את הקובץ ..."))
             notebook.select(f_mt)
             parts["mt"]["open_paths"](paths)
-            status.finish(results_summary(with_y=False))
+            progress_bar.clear_result("y", L("none (this kind of file has no Y-DNA)", "אין (בסוג הקובץ הזה אין Y-DNA)"))
+            status.finish()
             return
         status.start(L("File: ", "קובץ: ") + names, [MT_STEP, Y_STEP])
         status.step(0, L("Reading the file for mtDNA ...", "קורא את הקובץ ל-mtDNA ..."))
@@ -123,15 +109,16 @@ def main(keep=None):
         parts["mt"]["open_paths"](paths)
         if "y" not in parts:
             status.step(1)
-            progress_bar.fail(L("Y-DNA is not available (a library is missing - see the Y-DNA tab)",
-                                "Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"))
+            progress_bar.clear_result("y", L("not available (a library is missing - see the Y-DNA tab)",
+                                             "לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"))
+            status.finish()
             return
         status.step(1, L("Reading the file for Y-DNA ...", "קורא את הקובץ ל-Y-DNA ..."))
         notebook.select(f_y)
         root.update()
         keep["y_path"] = paths[0]
         parts["y"].load_user_dna_file(paths[0])
-        status.finish(results_summary())
+        status.finish()
 
     tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
               command=open_file).pack(side="left", padx=4)
@@ -143,20 +130,18 @@ def main(keep=None):
             status.step(0, L("Choose the file ...", "בחר את הקובץ ..."))
             if "y" not in parts:
                 messagebox.showerror("Y-DNA", L("The Y-DNA part is not available (a library is missing - see the Y-DNA tab)", "החלק של Y-DNA לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"))
-                progress_bar.fail(L("Y-DNA is not available (a library is missing)", "Y-DNA לא זמין (חסרה ספרייה)"))
+                progress_bar.fail(L("Y-DNA is not available (a library is missing)", "Y-DNA לא זמין (חסרה ספרייה)"), "y")
+                status.flow = False
                 return
             notebook.select(f_y)
             parts["y"].load_user_dna_file()
             keep["y_path"] = getattr(parts["y"], "last_user_file", None)
-            summary = results_summary(with_mt=False)
         else:
             status.start(L("Separate file for mtDNA only", "קובץ נפרד ל-mtDNA בלבד"), [MT_STEP])
             status.step(0, L("Choose the file ...", "בחר את הקובץ ..."))
             notebook.select(f_mt)
             parts["mt"]["choose_file"]()
-            summary = results_summary(with_y=False)
-        status.finish(summary + L("   (separate file - check that both tabs are of the same person)",
-                                  "   (קובץ נפרד - בדוק ששתי הלשוניות הן של אותו אדם)"))
+        status.finish()
 
     sep = tk.Menubutton(top, text=L("Separate files...", "קבצים נפרדים..."), relief="raised", bg="gray87")
     sep.menu = tk.Menu(sep, tearoff=0)

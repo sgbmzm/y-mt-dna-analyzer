@@ -9,6 +9,12 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- The top bar always shows the result now shown in each tab and where it came from: clearing a file or the reference,
+  a Y-SNP check, or a separate file for one line update it at once; when the two lines come from different sources it
+  says so in orange (check that it is the same person). The bar does not stay "stuck" after a Y-SNP check.
+- Y-DNA: "All details of the result" button right under the result; a section "What do the negative SNPs mean?"
+  (how many, what share, and whether they really contradict the result). Scattered negatives (probably reading errors)
+  are no longer shown on the main screen - only a real contradiction is.
 - One progress bar at the top of the window (progress_bar.py) instead of messages in several places: the file name,
   the steps (maternal line -> paternal line) in color (gray = not yet, blue = now, green = done, red = problem), what is
   happening now with a bar, and at the end one summary line with the result of each line.
