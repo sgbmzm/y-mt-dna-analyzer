@@ -10,6 +10,40 @@ One DNA file (BAM, VCF, or a raw file of 23andMe / FTDNA / MyHeritage / Ancestry
 The button **Open DNA file (Y-DNA + mtDNA together)** reads it for both. Files of mtDNA only (Sanger AB1, FASTA)
 go to the mtDNA part only. Each part also has its own buttons, as in the separate programs.
 
+## Download
+
+These links always download the newest official version (the trees and data files are already included):
+
+| System | File |
+|---|---|
+| Windows (single file, no installation) | [win_x64_onefile.exe](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_win_x64_onefile.exe) |
+| Windows (installer) | [win_x64_installer.exe](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_win_x64_installer.exe) |
+| Windows (folder, zip) | [win_x64_onedir.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_win_x64_onedir.zip) |
+| Linux x64 (single file) | [linux_x64_onefile](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onefile) |
+| Linux x64 (folder, zip) | [linux_x64_onedir.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onedir.zip) |
+| Mac (Apple Silicon) | [mac_arm64_app.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_mac_arm64_app.zip) |
+
+All versions: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). Linux: after downloading, run `chmod +x` on the file.
+
+<div dir="rtl">
+
+### הורדה
+
+הקישורים האלה מורידים תמיד את הגרסה הרשמית החדשה ביותר (העצים וקובצי הנתונים כבר כלולים):
+
+| מערכת | קובץ |
+|---|---|
+| ווינדוס (קובץ אחד, בלי התקנה) | [win_x64_onefile.exe](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_win_x64_onefile.exe) |
+| ווינדוס (מתקין) | [win_x64_installer.exe](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_win_x64_installer.exe) |
+| ווינדוס (תיקייה, zip) | [win_x64_onedir.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_win_x64_onedir.zip) |
+| לינוקס x64 (קובץ אחד) | [linux_x64_onefile](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onefile) |
+| לינוקס x64 (תיקייה, zip) | [linux_x64_onedir.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onedir.zip) |
+| מק (Apple Silicon) | [mac_arm64_app.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_mac_arm64_app.zip) |
+
+כל הגרסאות: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). בלינוקס: אחרי ההורדה יש להריץ `chmod +x` על הקובץ.
+
+</div>
+
 **MAIN-CODE_FILE = y-mt-dna-analyzer.py**
 
 | File | What it is |
