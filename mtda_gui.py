@@ -438,7 +438,8 @@ def run_gui(state=None, parent=None, on_lang=None):
                 set_box(pop_box, L("The population summary is not available.\n\n", "סיכום האוכלוסיות לא זמין.\n\n") + _core.POPULATION_LOAD_ERROR)
             root.update()
             try:
-                set_box(own_box, private_segments(sample, g.get("files_dir")))
+                import ui_wait  # ההשוואה למאגר ארוכה (בעיקר בפעם הראשונה): בתהליך צדדי, והחלון ממשיך להתעדכן
+                set_box(own_box, ui_wait.run(root, private_segments, sample, g.get("files_dir")))
             except Exception as e:
                 set_box(own_box, str(e))
             g["selected"] = None  # רק לחיצה של המשתמש על שורה ברשימה קובעת ענף לקישורים

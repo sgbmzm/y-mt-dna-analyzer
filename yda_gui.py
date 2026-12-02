@@ -455,7 +455,9 @@ def load_user_dna_file(file_path=None):
         root.update()
         # הווריאנטים החיוביים והשליליים בשמות של עץ YFull, לבדיקת התוצאה (לא משתתפים בחישוב הענף)
         global user_evidence
-        user_evidence = (canonical_snps(user.positive_snps, yfull_tree_data), canonical_snps(user.negative_snps, yfull_tree_data))
+        import ui_wait  # בקובץ BAM יש מיליוני שמות: החישוב בתהליך צדדי, והחלון ממשיך להתעדכן
+        user_evidence = ui_wait.run(root, lambda: (canonical_snps(user.positive_snps, yfull_tree_data),
+                                                   canonical_snps(user.negative_snps, yfull_tree_data)))
 
         dna_loading_label.config(fg="blue", text=L(user.summary_text(), user.summary_text()))
         user_loaded = True
