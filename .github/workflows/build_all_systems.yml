@@ -40,7 +40,11 @@ jobs:
         MAC='{"os":"macos-latest","os_short_name":"mac","ext":"","sep":":","arch":"arm64"}'
         if [ "${{ inputs.official }}" = "true" ]; then
           # גרסה רשמית: אסור לדרוס גרסה שכבר יצאה - צריך קודם להעלות את המספר ב-app_version.py
-          OLD=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" --jq '.assets[] | select(.name | test("_(win|linux|mac)_")) | .name' 2>/dev/null || true)
+          # כשאין עדיין ריליס כזה gh api מדפיס הודעת שגיאה (404) - לא לבלבל אותה עם קבצים קיימים
+          OLD=""
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" > /dev/null 2>&1; then
+            OLD=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" --jq '.assets[] | select(.name | test("_(win|linux|mac)_")) | .name')
+          fi
           if [ -n "$OLD" ]; then
             echo "Version v$V was already released ($OLD) - raise APP_VERSION in app_version.py first"; exit 1
           fi
@@ -50,9 +54,11 @@ jobs:
           echo "tag=auto-build" >> $GITHUB_OUTPUT
           echo "matrix={\"include\":[$WIN,$LINUX]}" >> $GITHUB_OUTPUT
           # מוחקים את קבצי המחשב של הבנייה הלא רשמית הקודמת (כולל Mac ישן), כדי שלא יישארו קבצים ישנים
-          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/auto-build" --jq '.assets[] | select(.name | test("_(win|linux|mac)_")) | .id' 2>/dev/null || true); do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
-          done
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/auto-build" > /dev/null 2>&1; then
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/auto-build" --jq '.assets[] | select(.name | test("_(win|linux|mac)_")) | .id'); do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+            done
+          fi
         fi
 
   build:
