@@ -9,6 +9,10 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Y-DNA wording: no more "above / below" (it was not clear which way). The Jewish-group lines say "the branch is too
+  old - its sub-branches (younger) have N Jewish groups, and the file does not reach any of them", and "in the line of
+  AB-X, but its Jewish part is a younger sub-branch". In "All details", "What do the negative SNPs mean?" comes after
+  "SNPs of the file" and before the list of the negatives.
 - The top bar always shows the result now shown in each tab and where it came from: clearing a file or the reference,
   a Y-SNP check, or a separate file for one line update it at once; when the two lines come from different sources it
   says so in orange (check that it is the same person). The bar does not stay "stuck" after a Y-SNP check.
