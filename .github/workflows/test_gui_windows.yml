@@ -10,7 +10,7 @@ permissions:
 jobs:
   shots:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
     - uses: actions/checkout@v5
     - name: Download the data files (trees, Msnps_hg38) from the release
@@ -27,6 +27,8 @@ jobs:
       run: |
         python tests/make_test_bam.py K1a1b1a k1 > /dev/null
         mkdir -p shots
+        python tests/freeze_timing.py 23andme shots/freeze_23andme.txt
+        python tests/freeze_timing.py bamsim shots/freeze_bamsim.txt
         python tests/gui_screenshot.py he shots/he k1/test_rcrs.bam
         python tests/gui_screenshot.py en shots/en k1/test_rcrs.bam
         python tests/bidi_test.py shots/bidi.png
