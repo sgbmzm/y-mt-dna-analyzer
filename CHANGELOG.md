@@ -9,6 +9,8 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- The language is switched only by the "עברית / English" button of the main window (no more in the menus of the two
+  tabs), and without the warning message before switching to Hebrew.
 - Y-DNA wording: no more "above / below" (it was not clear which way). The Jewish-group lines say "the branch is too
   old - its sub-branches (younger) have N Jewish groups, and the file does not reach any of them", and "in the line of
   AB-X, but its Jewish part is a younger sub-branch". In "All details", "What do the negative SNPs mean?" comes after

@@ -783,8 +783,6 @@ on_switch_language = None
 
 
 def switch_language(parent=None):
-    if LANG != "he" and not app_lang.confirm_hebrew(messagebox):
-        return
     app_lang.set_lang(yda_dir_path, "en" if LANG == "he" else "he")
     if on_switch_language:
         on_switch_language()
@@ -934,8 +932,9 @@ def build(parent=None):
         help_window.help_button(root, LANG == "he", ("y",)).grid(column=4, row=11, pady=4)
     mb.menu =  Menu ( mb, tearoff = 0 )
     mb["menu"] =  mb.menu
-    mb.menu.add_command(label="עברית / English", command=lambda: switch_language(parent))
-    mb.menu.add_separator()
+    if parent is None:  # בתוכנה המשולבת החלפת השפה רק בכפתור שבראש החלון
+        mb.menu.add_command(label="עברית / English", command=lambda: switch_language(parent))
+        mb.menu.add_separator()
     mb.menu.add_command ( label= L("open yda dir"), command= lambda: subprocess.run(["explorer" if is_windows else "xdg-open", str(yda_dir_path)]))
     mb.menu.add_command ( label= L("Download/Update required files"), command= update_required_files)
     mb.menu.add_command ( label= L("Find multiple branches MRCA"), command= searc_lca)

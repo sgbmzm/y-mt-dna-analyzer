@@ -610,8 +610,6 @@ def run_gui(state=None, parent=None, on_lang=None):
     tk.Button(top, text=L("unload", "נקה"), command=unload).pack(side="left", padx=4)
 
     def switch_language():
-        if not he and not app_lang.confirm_hebrew(messagebox):
-            return
         settings["lang"] = "en" if he else "he"
         save_settings(settings)
         if on_lang:  # בתוכנה המשולבת: שני החלקים מוחלפים יחד
@@ -627,8 +625,9 @@ def run_gui(state=None, parent=None, on_lang=None):
     mb = tk.Menubutton(top, text=L("Menu: Info & Options", "תפריט: מידע ואפשרויות"), relief="raised", bg="gray87")
     mb.menu = tk.Menu(mb, tearoff=0)
     mb["menu"] = mb.menu
-    mb.menu.add_command(label="עברית / English", command=switch_language)
-    mb.menu.add_separator()
+    if standalone:  # בתוכנה המשולבת החלפת השפה רק בכפתור שבראש החלון
+        mb.menu.add_command(label="עברית / English", command=switch_language)
+        mb.menu.add_separator()
     mb.menu.add_command(label=L("Save full report to TXT", "שמירת דוח מלא לקובץ TXT"), command=save_report)
     mb.menu.add_command(label=L("Export consensus FASTA (rCRS coordinates)", "ייצוא רצף FASTA (קואורדינטות rCRS)"), command=save_fasta)
     mb.menu.add_command(label=L("Export Haplogrep HSD", "ייצוא Haplogrep HSD"), command=save_hsd)

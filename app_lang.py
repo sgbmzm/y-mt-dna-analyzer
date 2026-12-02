@@ -36,19 +36,6 @@ def set_lang(data_dir, lang):
         pass
 
 
-def confirm_hebrew(messagebox):
-    """הודעה (באנגלית ובעברית) לפני מעבר לעברית. מחזירה True אם המשתמש אישר"""
-    return messagebox.askokcancel(
-        "Hebrew display / תצוגה בעברית",
-        "The program and its results were written first in English. The Hebrew translation may be less exact,\n"
-        "so check important results in English.\n"
-        "In the reports, lines are selected and copied whole (not part of a line).\n\n"
-        "התוכנה והתוצאות שלה נכתבו קודם באנגלית, והתרגום לעברית עלול להיות פחות מדויק.\n"
-        "לכן כדאי לבדוק תוצאות חשובות גם באנגלית.\n"
-        "בדוחות, בחירה והעתקה הן של שורות שלמות (לא חלק משורה).\n\n"
-        "Switch to Hebrew? / לעבור לעברית?")
-
-
 # ---------- הסכמה לתנאי השימוש: בכניסה לתוכנה (פעם אחת לכל גרסה) ----------
 DISCLAIMER_TITLE = "Terms of use / תנאי שימוש"
 DISCLAIMER = (
