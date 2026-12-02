@@ -8,7 +8,27 @@ Version numbers: MAJOR.MINOR.PATCH (the number is kept only in `app_version.py`)
 The YFull tree versions (YTree, MTree) are separate and are shown next to the program version.
 A result can be reproduced with: program version + YTree version + MTree version.
 
-## Unreleased
+## Planned / open
+- A build for Raspberry Pi (32-bit or 64-bit) - not decided yet.
+
+## 1.0.0 - 2026-12-02
+The first official release (`v1.0.0`): Windows, Linux, Mac and Android. The code was numbered 1.0.0 on 2026-11-24;
+the official build includes everything below, also the changes made after that day.
+
+First version of the combined program (Y-DNA + mtDNA), replacing the two separate programs.
+- One window with two tabs; one "Open DNA file" for both lines. Separate files per line: "Separate files..." menu.
+- The trees and Msnps_hg38 are kept in the release `required_large_files`, with the previous version as a backup.
+- Hebrew display for both parts (default English). One "עברית / English" button switches both tabs together.
+- Terms of use (English + Hebrew) must be accepted when the program opens (once per version), on all systems and Android.
+- Android app `y-mt-dna-analyzer_android.apk` (Kotlin + Chaquopy, the same `yda_core.py` / `mtda_core.py`), in the same release.
+
+Fixes that may change results compared with the separate programs:
+- mtDNA, hg19 BAM files: a deletion near the C-stretch at 16193 no longer moves a nearby mutation
+  (C16186T was lost, so for example T1a1j came out as T1a1).
+- mtDNA, Jewish maternal groups: a marker such as T58C is also found when the file writes the same sequence as 57.1C.
+- mtDNA, population data: 6 full Chueta sequences were counted as Spain; they are now counted as Chueta.
+
+Changes after 2026-11-24, also in the official build:
 - Removed the separate programs mt-dna-analyzer.py and y-dna-analyzer.py: the program is y-mt-dna-analyzer.py only.
 - The language is switched only by the "עברית / English" button of the main window (no more in the menus of the two
   tabs), and without the warning message before switching to Hebrew.
@@ -75,16 +95,3 @@ Display only (no result changes):
   also on Linux (before, Hebrew was right only on Windows). In the reports, lines are selected and copied whole.
 - tk_hebrew_fix is now a pip package (`pip install tk-hebrew-fix`, version 0.5.2 or newer), not a copied file.
 - Builds: the unofficial build (release `auto-build`) is Windows + Linux only; Mac is built only in official releases.
-
-## 1.0.0 - 2026-11-24
-First version of the combined program (Y-DNA + mtDNA), replacing the two separate programs.
-- One window with two tabs; one "Open DNA file" for both lines. Separate files per line: "Separate files..." menu.
-- The trees and Msnps_hg38 are kept in the release `required_large_files`, with the previous version as a backup.
-- Hebrew display for both parts (default English). One "עברית / English" button switches both tabs together.
-- Terms of use (English + Hebrew) must be accepted when the program opens (once per version), on all systems and Android.
-
-Fixes that may change results compared with the separate programs:
-- mtDNA, hg19 BAM files: a deletion near the C-stretch at 16193 no longer moves a nearby mutation
-  (C16186T was lost, so for example T1a1j came out as T1a1).
-- mtDNA, Jewish maternal groups: a marker such as T58C is also found when the file writes the same sequence as 57.1C.
-- mtDNA, population data: 6 full Chueta sequences were counted as Spain; they are now counted as Chueta.
