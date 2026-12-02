@@ -79,7 +79,7 @@ The built programs already include them.
 ## Versions
 
 The program version is kept in one place, `app_version.py` (MAJOR.MINOR.PATCH), and is shown in the window title and in
-the saved reports, next to the YFull tree versions. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+the saved reports, next to the YFull tree versions. What changed in each version: [CHANGELOG.md](CHANGELOG.md). Where the project stands and what is still open: [docs/STATUS.md](docs/STATUS.md).
 
 Two separate releases (workflow "Build y-mt-dna-analyzer for all systems"):
 - Official versions (the option `official`): the releases named `vX.Y.Z` - Windows x64, Linux x64 and Mac .app. Never overwritten.

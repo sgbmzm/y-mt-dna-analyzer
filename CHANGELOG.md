@@ -9,18 +9,14 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Planned / open
-- A build for Raspberry Pi (32-bit or 64-bit) - not decided yet.
-- Checked only with made-up data, to check with the user's real files (the slowdown log, freeze_log.txt, shows what
-  is slow): a big real BAM (30x); the faster "your sequence" comparison (its database file is only on the user's
-  computer, so the result was not compared before / after on real data).
-- The Actions list still shows an old workflow from the repository's earlier history (build_windows_onefile_test.yml,
-  the file no longer exists). Harmless; it can be hidden with "Disable workflow".
+The current state of the project and the open items: `docs/STATUS.md`.
 
 ## Unreleased
 - Android, Y-DNA result like the desktop: the Jewish-group headline with the new wording (branch too old / younger
   sub-branches, no more "Above N Jewish groups"), a green line when the SNPs support the branch, a red warning only for
   a real contradiction, the two possibilities when the negatives disagree (the links open the common branch and ask
   about the two possibilities), the paragroup star, and the details in sections (as "All details" on the desktop).
+  Checked in the emulator (test_android.yml).
 
 ## 1.0.0 - 2026-12-02
 The first official release (`v1.0.0`): Windows, Linux, Mac and Android. The code was numbered 1.0.0 on 2026-11-24;
