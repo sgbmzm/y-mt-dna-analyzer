@@ -10,6 +10,15 @@ A result can be reproduced with: program version + YTree version + MTree version
 
 ## Planned / open
 - A build for Raspberry Pi (32-bit or 64-bit) - not decided yet.
+- Android, Y-DNA result: still behind the desktop. `android/app/src/main/python/yda_android.py` has its own headline
+  table with the old misleading wording ("Above N Jewish groups" / "מעל N קבוצות יהודיות"), and does not show the red
+  warning, the two possibilities when the negatives disagree (`negatives_check`), the paragroup star, or the
+  "All details" text. It should use `clade_result()`'s `headline`, `warning`, `paragroup` and `full_details`.
+- Checked only with made-up data, to check with the user's real files (the slowdown log, freeze_log.txt, shows what
+  is slow): a big real BAM (30x); the faster "your sequence" comparison (its database file is only on the user's
+  computer, so the result was not compared before / after on real data).
+- The Actions list still shows an old workflow from the repository's earlier history (build_windows_onefile_test.yml,
+  the file no longer exists). Harmless; it can be hidden with "Disable workflow".
 
 ## 1.0.0 - 2026-12-02
 The first official release (`v1.0.0`): Windows, Linux, Mac and Android. The code was numbered 1.0.0 on 2026-11-24;
