@@ -18,7 +18,18 @@ if [[ ${1:-desktop} == android ]]; then
       *) exit 2 ;;
     esac
     bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-    export CC="$bin/${triple}24-clang" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib"
+    export REAL_ANDROID_CC="$bin/${triple}24-clang"
+    # htslib generates additional makefiles during make; bionic supplies pthread.
+    cat > "$scratch/android-cc" <<'WRAPPER'
+#!/usr/bin/env bash
+args=()
+for arg in "$@"; do
+    if [[ "$arg" != -lpthread ]]; then args+=("$arg"); fi
+done
+exec "$REAL_ANDROID_CC" "${args[@]}"
+WRAPPER
+    chmod +x "$scratch/android-cc"
+    export CC="$scratch/android-cc" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib"
     export LDFLAGS="-Wl,-z,max-page-size=16384"
     options+=(--host="$host")
     destination="$root/android/app/src/main/jniLibs/$abi/libymt_samtools.so"
@@ -26,11 +37,6 @@ else
     destination="$root/cram_assets/bin/samtools"
 fi
 ./configure "${options[@]}"
-if [[ ${1:-desktop} == android ]]; then
-    # Android's pthread symbols are provided by bionic libc.
-    find . -type f \( -name Makefile -o -name '*.mk' \) \
-        -exec sed -i 's/-lpthread//g' {} +
-fi
 make -j 4 samtools
 mkdir -p "$(dirname "$destination")"
 cp samtools "$destination"
