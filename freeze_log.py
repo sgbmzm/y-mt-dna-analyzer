@@ -12,6 +12,8 @@ LOG_PATH = None
 MIN_SECONDS = 2.0      # האטה קצרה מזה לא נרשמת
 _KEEP = 40             # כמה האטות אחרונות שומרים בקובץ
 _HERE = os.path.dirname(os.path.abspath(__file__))
+_OWN_FILES = {"y-mt-dna-analyzer.py", "yda_gui.py", "yda_core.py", "mtda_gui.py", "mtda_core.py", "hebrew_ui.py",
+              "help_window.py", "zip_open.py", "app_lang.py", "tk_hebrew_fix.py"}
 _generation = [0]      # בפתיחה מחדש של החלון (החלפת שפה) המעקב הישן נעצר
 
 
@@ -62,7 +64,7 @@ def start(root, data_dir, version=""):
 def _where(frame):
     """השרשרת של הפונקציות של התוכנה שרצות עכשיו, והפונקציה האחרונה (גם אם היא של ספרייה)"""
     stack = traceback.extract_stack(frame)
-    own = [f.name for f in stack if os.path.abspath(f.filename).startswith(_HERE) or "tk_hebrew_fix" in f.filename]
+    own = [f.name for f in stack if os.path.basename(f.filename) in _OWN_FILES or os.path.abspath(f.filename).startswith(_HERE)]
     last = f"{os.path.basename(stack[-1].filename)}:{stack[-1].name}" if stack else ""
     return " > ".join(own[-8:]) + f"   [{last}]"
 

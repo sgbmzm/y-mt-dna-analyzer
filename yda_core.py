@@ -2101,7 +2101,12 @@ def process_bam_file(file_path, bam_info, ref_type, reference_positions_dict, pr
     positive_snps = []
     negative_snps = []  # ווריאנטים שהנבדק שלילי בהם (משמש רק לבדיקת התוצאה, לא לחישוב הענף)
     bam_user_snps = {}
-    for pos, base_counts in allele_counts.items():
+    for k, (pos, base_counts) in enumerate(allele_counts.items()):
+        if progress and k % 100000 == 0 and k:
+            try:
+                progress(k, "positions")  # כדי שהחלון לא ייתקע (בקובץ BAM גדול יש מיליוני מיקומים)
+            except TypeError:
+                pass
         allele_str = bam_call_allele(base_counts)
         counts_str = " ".join(f"{b}:{n}" for b, n in sorted(base_counts.items()))
         bam_user_snps[pos] = {"chrom": "Y", "pos": pos, "ref_type": ref_type, "snp_name": "?",

@@ -226,9 +226,25 @@ def run_gui(state=None, parent=None, on_lang=None):
             messagebox.showerror(L("Error", "שגיאה"), traceback.format_exc())
             set_status(L("Failed loading the required files", "טעינת הקבצים הדרושים נכשלה"), "red")
             return
-        version = g["mtree"].version
-        latest = get_latest_mtree_version()
-        show_tree_label(latest)
+        show_tree_label()
+        # בדיקה ברשת אם יש עץ חדש יותר: ברקע (בלי זה החלון נתקע כמה שניות בפתיחה, ויותר כשהרשת איטית)
+        import threading
+        found = {}
+
+        def check():
+            found["latest"] = get_latest_mtree_version()
+
+        def wait(n=0):
+            if "latest" in found:
+                if found["latest"]:
+                    try:
+                        show_tree_label(found["latest"])
+                    except tk.TclError:
+                        pass
+            elif n < 300:
+                root.after(100, lambda: wait(n + 1))
+        threading.Thread(target=check, daemon=True).start()
+        root.after(100, wait)
         set_status(L("Ready. Choose a DNA file, or type mutations manually.", "מוכן. בחר קובץ DNA, או הקלד מוטציות."), "green")
 
     def show_tree_label(latest=None):
