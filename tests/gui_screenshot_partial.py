@@ -86,5 +86,5 @@ import mtda_core  # noqa: E402
 os.makedirs(mtda_core.mtda_dir_path, exist_ok=True)
 with open(os.path.join(mtda_core.mtda_dir_path, "mtda_settings.json"), "w") as f:
     f.write('{"lang": "%s"}' % lang)
-sys.argv = ["mt-dna-analyzer.py"]
-runpy.run_path(os.path.join(ROOT, "mt-dna-analyzer.py"), run_name="__main__")
+sys.argv = ["mtda_gui.py"]
+runpy.run_path(os.path.join(ROOT, "mtda_gui.py"), run_name="__main__")  # חלק ה-mtDNA לבד (לבדיקה)

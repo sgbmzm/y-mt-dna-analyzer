@@ -19,8 +19,8 @@ try:
     from mtda_core import *  # noqa: F401,F403 - כל הלוגיקה
 except ImportError:
     _msg = ("The file mtda_core.py is missing.\n\n"
-            "mt-dna-analyzer needs two files in the same folder:\n"
-            "  mt-dna-analyzer.py  (the window)\n  mtda_core.py  (the logic)\n\n"
+            "The mtDNA part needs mtda_gui.py (the window) and mtda_core.py (the logic) in the same folder.\n"
+            "The program is run from y-mt-dna-analyzer.py.\n\n"
             "Download them from https://github.com/sgbmzm/y-mt-dna-analyzer")
     try:
         import tkinter as _tk

@@ -1,7 +1,7 @@
 # mtda_core.py - הלוגיקה של mt-dna-analyzer (בלי ממשק גרפי)
 # תוכנה לניתוח דנ"א מיטוכונדריאלי (mtDNA) ומציאת ההפלוגרופ המתאים בעץ MTree של YFull
 # הקובץ הזה הוא פייתון טהור בלי ספריות חיצוניות, כדי שאפשר יהיה להשתמש בו מכל ממשק:
-# tkinter במחשב (mt-dna-analyzer.py), אנדרואיד (Chaquopy), או דפדפן (Pyodide).
+# tkinter במחשב (y-mt-dna-analyzer.py), אנדרואיד (Chaquopy), או דפדפן (Pyodide).
 # אפשר גם להריץ אותו לבד משורת הפקודה: python mtda_core.py sample.bam
 # הפרויקט מאוחסן כאן: https://github.com/sgbmzm/y-mt-dna-analyzer (יחד עם חלק ה-Y)
 
@@ -3786,8 +3786,8 @@ def load_base_data(files_dir):
 ######################################################################################################
                     # הרצה משורת הפקודה (בלי ממשק גרפי)
 ######################################################################################################
-# python mt-dna-analyzer.py file.bam [--out report.txt] [--fasta out.fasta]
-# python mt-dna-analyzer.py --mutations "73G 263G 16519C"
+# python mtda_core.py file.bam [--out report.txt] [--fasta out.fasta]
+# python mtda_core.py --mutations "73G 263G 16519C"
 
 def run_cli(argv):
     import argparse

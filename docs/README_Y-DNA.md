@@ -1,9 +1,9 @@
 The code is for personal use only - not for profit
 
-**MAIN-CODE_FILE = y-dna-analyzer.py**
+**The program is run from `y-mt-dna-analyzer.py`** (the combined window)
 
 The code is in two files, and both must be in the same folder:
-- `y-dna-analyzer.py` - the window (tkinter) only
+- `yda_gui.py` - the window (tkinter) only
 - `yda_core.py` - all the logic: reading DNA files (VCF, BAM, raw files of the testing companies), the reference, the YFull tree calculation, the Avotaynu groups and the result texts. No tkinter.
 
 This code is still a work in progress, and I expect to update it from time to time.
@@ -12,7 +12,7 @@ This code is still a work in progress, and I expect to update it from time to ti
 The file is not signed, because signing costs money, but there really are no viruses in it.
 The built files already include both code files.
 
-or run the python code (It is recommended through the software https://thonny.org/) - download both `y-dna-analyzer.py` and `yda_core.py`.
+or run the python code (It is recommended through the software https://thonny.org/) - download the repository and run `y-mt-dna-analyzer.py`.
 
 Command line (no window):
 ```

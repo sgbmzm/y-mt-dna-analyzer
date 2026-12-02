@@ -9,6 +9,7 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Removed the separate programs mt-dna-analyzer.py and y-dna-analyzer.py: the program is y-mt-dna-analyzer.py only.
 - The language is switched only by the "עברית / English" button of the main window (no more in the menus of the two
   tabs), and without the warning message before switching to Hebrew.
 - Y-DNA wording: no more "above / below" (it was not clear which way). The Jewish-group lines say "the branch is too
