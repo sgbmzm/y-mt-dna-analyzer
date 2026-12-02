@@ -1168,9 +1168,10 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         warning_level = contradiction_level(ev)
         evidence = T(f"On the path to this branch: {ev['path_pos']} positive SNPs, {ev['path_neg']} negative",
                      f"במסלול לענף הזה: {ev['path_pos']} ווריאנטים חיוביים, {ev['path_neg']} שליליים")
-        if ev["final_neg"]:
-            evidence += T(f" (and {ev['final_neg']} negative on the branch itself - not counted)",
-                          f" (ועוד {ev['final_neg']} שליליים בענף עצמו - לא נספרים)")
+        # במסך הראשי לא מציגים מספרים של חיוביים ושליליים: מי שלא מכיר את הנושא חושב שכל שלילי אומר שהתוצאה לא נכונה.
+        # כשאין בעיה - משפט אחד פשוט. כשיש בעיה - האזהרה (כתומה או אדומה) מסבירה. המספרים בחלון "כל הפרטים"
+        evidence = "" if warning_level else T("The SNPs in the file support this branch",
+                                               "הווריאנטים בקובץ תומכים בענף הזה")
         if ev["negative_snps"]:
             items = ", ".join(f"{s} ({n})" for s, n in ev["negative_snps"][:20])
             more = len(ev["negative_snps"]) - 20
@@ -1286,6 +1287,10 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
     if sec_snps:
         parts += ["", H + T("SNPs of the file", "הווריאנטים של הקובץ")] + sec_snps
+        parts.append(T("A few negative SNPs on the path are normal (reading errors, mostly in chips and low-coverage files). "
+                       "A warning is shown only when there are many of them.",
+                       "כמה שליליים במסלול הם דבר רגיל (טעויות קריאה, בעיקר בשבב ובקבצים עם כיסוי נמוך). "
+                       "אזהרה מוצגת רק כשיש הרבה מהם."))
     if is_para:
         parts.append(T(f"{name}*: all the sub-branches of {name} that were tested are negative - probably in the branch itself "
                        "(paragroup, as in YSEQ Clade Finder)",

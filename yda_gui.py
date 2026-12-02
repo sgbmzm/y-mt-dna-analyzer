@@ -645,7 +645,7 @@ def show_result(name="", verdict="", category=None, warning="", level="red", evi
     try:
         name_label.config(text=name)
         verdict_label.config(text=verdict, fg=VERDICT_COLORS.get(category, "gray30"))
-        evidence_label.config(text=evidence)
+        evidence_label.config(text=evidence, fg="dark green")
         warning_label.config(text=warning, fg="#c05800" if level == "orange" else "red")
     except (NameError, tk.TclError):
         pass
