@@ -161,8 +161,6 @@ def main(keep=None):
         main(keep)
 
     def switch_language():
-        if not he and not app_lang.confirm_hebrew(messagebox):
-            return
         app_lang.set_lang(DATA_DIR, "en" if he else "he")
         relaunch()
 
