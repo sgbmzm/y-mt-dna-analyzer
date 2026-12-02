@@ -9,6 +9,9 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- One progress bar at the top of the window (progress_bar.py) instead of messages in several places: the file name,
+  the steps (maternal line -> paternal line) in color (gray = not yet, blue = now, green = done, red = problem), what is
+  happening now with a bar, and at the end one summary line with the result of each line.
 - More from the slowdown log: the YFull tree version check runs while the tree is built (with a time limit); the
   "your sequence" comparison and the names of the BAM SNPs are calculated in the background while the window keeps
   updating (ui_wait.py); progress while the BAM counts are collected.

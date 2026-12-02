@@ -66,6 +66,7 @@ def run_gui(state=None, parent=None, on_lang=None):
     parent=None: חלון עצמאי. אחרת - נבנה בתוך parent (מסגרת בתוכנה המשולבת), ומחזיר פונקציות לשימוש מבחוץ
     """
     import tkinter as tk
+    import progress_bar
     from tkinter import filedialog, messagebox, ttk
     import mtda_core as _core
     settings = load_settings()
@@ -93,7 +94,16 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     # ---------- פונקציות ----------
     def set_status(text, color="black"):
-        status_label.config(text=text, fg=color)
+        # בחלון המשותף: ההודעה בפס ההתקדמות שבראש החלון (מקום אחד לכל ההודעות). כחול = עבודה שרצה
+        if progress_bar.active():
+            if color == "blue":
+                progress_bar.say(text)
+            elif color == "red":
+                progress_bar.fail(text)
+            else:
+                progress_bar.note(text, "dark green" if color == "green" else "gray25")
+        else:
+            status_label.config(text=text, fg=color)
         root.update()
 
     def set_box(box, text):
@@ -294,6 +304,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     def open_paths(paths, vcf_cov=None):
         """פתיחת קובץ (או כמה קבצי AB1). vcf_cov: full / listed - אם כבר ידוע, בלי לשאול"""
+        g["result_name"] = None
         if not g["mtree"]:
             return
         if len(paths) > 1 and not all(Path(x).suffix.lower() in (".ab1", ".abi") for x in paths):
@@ -452,6 +463,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             extra_en = "" if not shown else f"   ({lvl_en}: {best}, {pct})"
             extra_he = "" if not shown else f"   ({lvl_he}: {best}, {pct})"
             set_status(L(f"Haplogroup: {safe}{extra_en}", f"הפלוגרופ: {safe}{extra_he}"), "green")
+            g["result_name"] = safe  # לשורת הסיכום בפס ההתקדמות
             # התוצאה הגדולה היא תמיד הענף הוודאי. ענף עמוק יותר שאינו ודאי מוצג קטן ובסימן שאלה
             result_var.set(safe)
             note = broad_note(mtree, sample, g["results"])
@@ -459,6 +471,7 @@ def run_gui(state=None, parent=None, on_lang=None):
                           L(f"{'very likely' if lvl_en == 'very likely' else 'possibly'} {best} ({pct})",
                             f"{'סביר מאוד' if lvl_en == 'very likely' else 'אולי'} {best} ({pct})"))
         else:
+            g["result_name"] = None
             set_status(L("No result", "אין תוצאה"), "red")
 
     def on_select(_event=None):
@@ -656,7 +669,8 @@ def run_gui(state=None, parent=None, on_lang=None):
     tree_label = tk.Label(info, text="", anchor="e" if he else "w")
     tree_label.pack(fill="x")
     status_label = tk.Label(info, text="", anchor="e" if he else "w")
-    status_label.pack(fill="x")
+    if not progress_bar.active():  # בחלון המשותף ההודעות בפס ההתקדמות שבראש החלון
+        status_label.pack(fill="x")
 
     mid = tk.PanedWindow(root, orient="horizontal")
     mid.pack(fill="both", expand=True, padx=8, pady=6)
@@ -743,7 +757,8 @@ def run_gui(state=None, parent=None, on_lang=None):
             load_required()
 
     root.after(100, start)
-    api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g}
+    api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
+           "result": lambda: g.get("result_name")}
     if standalone:
         root.mainloop()
     return api

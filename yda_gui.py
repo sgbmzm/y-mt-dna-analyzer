@@ -29,6 +29,7 @@ except ModuleNotFoundError as _e:
 
 # יבוא הספריות הדרושות לממשק הגרפי
 import tkinter as tk
+import progress_bar
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 import traceback # ללכוד את כל השגיאות באופן מפורט
@@ -321,10 +322,13 @@ def load_reference(ref_path, lift_hg38_to_hg19=False):
     current_reference = None
     reference_loaded = False
 
-    reference_loading_label.config(text=L(f"Loading reference {os.path.basename(ref_path)} ...", f"טוען רפרנס {os.path.basename(ref_path)} ..."), fg="green")
-    root.update()
+    busy(reference_loading_label, L(f"Loading the reference {os.path.basename(ref_path)} ...", f"טוען את הרפרנס {os.path.basename(ref_path)} ..."))
 
     def progress(n_rows):
+        if progress_bar.active():
+            busy(reference_loading_label, L(f"Preparing the reference {os.path.basename(ref_path)} (only the first time): {n_rows:,} rows ...",
+                                            f"מכין את הרפרנס {os.path.basename(ref_path)} (רק בפעם הראשונה): {n_rows:,} שורות ..."))
+            return
         reference_loading_label.config(text=L(f"Indexing reference {os.path.basename(ref_path)} ...\n{n_rows:,} rows\n(only the first time)", f"מכין אינדקס לרפרנס {os.path.basename(ref_path)} ...\n{n_rows:,} שורות\n(רק בפעם הראשונה)"), fg="green")
         root.update()
 
@@ -416,8 +420,8 @@ def load_user_dna_file(file_path=None):
         reference_loaded = False
 
     if not reference_loaded:
-        dna_loading_label.config(text=L("Waiting for Loading reference for this file ..."), fg="green")
-        yclade_label.config(text=L("Waiting for Loading reference & DNA-file ..."), fg="green")
+        busy(dna_loading_label, L("Waiting for Loading reference for this file ..."))
+        busy(yclade_label, L("Waiting for Loading reference & DNA-file ..."))
         # טעינת הרפרנס הנבחר
         load_reference(ref_path, lift_hg38_to_hg19=lift_hg38_to_hg19)
 
@@ -433,17 +437,16 @@ def load_user_dna_file(file_path=None):
     last_positive_snp_string = ""
     last_dna_file = file_path
 
-    dna_loading_label.config(text=L(f"Loading {os.path.basename(file_path)} ...", f"טוען {os.path.basename(file_path)} ..."))
-    root.update()
+    busy(dna_loading_label, L(f"Reading the file for Y-DNA: {os.path.basename(file_path)} ...", f"קורא את הקובץ ל-Y-DNA: {os.path.basename(file_path)} ..."))
 
     user_snps_dict = {}
 
-    def progress(n, stage="reads"):
+    def progress(n, stage="reads", total=None):
         if stage == "positions":
-            dna_loading_label.config(text=L(f"Checking the BAM positions: {n:,} ...", f"בודק את המיקומים ב-BAM: {n:,} ..."))
+            busy(dna_loading_label, L(f"Checking the BAM positions: {n:,}" + (f" of {total:,}" if total else "") + " ...",
+                                      f"בודק את המיקומים ב-BAM: {n:,}" + (f" מתוך {total:,}" if total else "") + " ..."), n, total)
         else:
-            dna_loading_label.config(text=L(f"Reading BAM: {n:,} Y-reads ...", f"קורא BAM: {n:,} קריאות של Y ..."))
-        root.update()
+            busy(dna_loading_label, L(f"Reading the BAM: {n:,} Y-reads ...", f"קורא את ה-BAM: {n:,} קריאות של Y ..."))
 
     try:
         # קריאת הקובץ. אם זה VCF עם כמה נדגמים פותחים חלון לבחירת נדגם
@@ -451,8 +454,7 @@ def load_user_dna_file(file_path=None):
                                   choose_sample=lambda names: ask_user_sample(names), progress=progress)
         user_snps_dict = user.user_snps_dict
         last_positive_snp_string = user.positive_snp_string
-        dna_loading_label.config(text=L("Preparing the result ...", "מכין את התוצאה ..."))
-        root.update()
+        busy(dna_loading_label, L("Preparing the Y-DNA result ...", "מכין את התוצאה של Y-DNA ..."))
         # הווריאנטים החיוביים והשליליים בשמות של עץ YFull, לבדיקת התוצאה (לא משתתפים בחישוב הענף)
         global user_evidence
         import ui_wait  # בקובץ BAM יש מיליוני שמות: החישוב בתהליך צדדי, והחלון ממשיך להתעדכן
@@ -509,7 +511,7 @@ def run_calculate_clade(Final_clade_index = 0):
         return
 
     try:
-        yclade_label.config(text=L("Running clade calculation..."), fg="green")
+        busy(yclade_label, L("Calculating the Y-DNA branch ...", "מחשב את הענף של Y-DNA ..."))
         root.update()
 
         # קריאה ל־yclade עם מחרוזת אחת
@@ -645,6 +647,16 @@ def open_result_links(kind):
 
 # צבע משפט הקבוצה היהודית לפי הקטגוריה
 VERDICT_COLORS = {"in": "dark green", "maybe": "#c06000", "old": "gray30", "between": "gray30", "above": "gray30", None: "gray30"}
+
+
+def busy(label, text, value=None, maximum=None):
+    """הודעה על עבודה שרצה. בחלון המשותף - בפס ההתקדמות שבראש החלון (והתווית המקומית ריקה), אחרת - בתווית"""
+    if progress_bar.active():
+        label.config(text="")
+        progress_bar.say(text, value, maximum)
+    else:
+        label.config(text=text, fg="green")
+    root.update()
 
 
 def show_result(name="", verdict="", category=None, warning="", level="red", evidence=""):
