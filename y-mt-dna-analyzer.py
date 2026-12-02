@@ -39,6 +39,8 @@ def main(keep=None):
     w = min(1250, root.winfo_screenwidth() - 40)
     h = min(800, root.winfo_screenheight() - 90)
     root.geometry(f"{w}x{h}+10+10")
+    import freeze_log
+    freeze_log.start(root, DATA_DIR, APP_VERSION)  # רושם לקובץ כשהחלון נתקע יותר משתי שניות, ובאיזה חלק
 
     top = tk.Frame(root)
     top.pack(fill="x", padx=8, pady=(6, 0))
@@ -130,6 +132,9 @@ def main(keep=None):
     sep["menu"] = sep.menu
     sep.menu.add_command(label=L("Open a file for Y-DNA only (replaces only the Y-DNA tab)", "פתח קובץ ל-Y-DNA בלבד (מחליף רק את לשונית Y-DNA)"), command=lambda: separate("y"))
     sep.menu.add_command(label=L("Open a file for mtDNA only (replaces only the mtDNA tab)", "פתח קובץ ל-mtDNA בלבד (מחליף רק את לשונית mtDNA)"), command=lambda: separate("mt"))
+    sep.menu.add_separator()
+    sep.menu.add_command(label=L("Slowdown log (to send to the developer)", "יומן האטות (לשליחה למפתח)"),
+                         command=lambda: freeze_log.open_log(root, he))
     sep.pack(side="left", padx=4)
 
     # החלפת שפה: לשני החלקים יחד. החלון נפתח מחדש בשפה החדשה, עם אותן תוצאות

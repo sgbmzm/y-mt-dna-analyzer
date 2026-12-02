@@ -9,6 +9,10 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- Y-DNA main screen: no counts of positive / negative SNPs (they made people think the result is wrong). One plain line
+  when the SNPs support the branch; a warning only when there are many negatives. The counts are in "All details".
+- Slowdown log: when the window does not respond for more than 2 seconds, the time and the part of the program are
+  written to freeze_log.txt in the data folder ("Separate files..." menu -> Slowdown log).
 - BAM files no longer freeze the program after reading: the negative SNPs (hundreds of thousands in a BAM) are
   converted to tree names without duplicates, and the order of tied branches counts only the negatives on the path
   (it went over all the sub-branches of high branches before).
