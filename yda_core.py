@@ -223,7 +223,7 @@ os.makedirs(yda_dir_path, exist_ok=True)
 def get_latest_yfull_tree_version() -> str:
     url = "https://raw.githubusercontent.com/YFullTeam/YTree/master/current_version.txt"
     try:
-        with urlopen(url) as resp:
+        with urlopen(url, timeout=10) as resp:
             return resp.read().decode("utf-8").strip()
     except Exception as e:
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
@@ -325,14 +325,24 @@ def load_yfull_tree(paths):
     """טוען את עץ וויפול לשימוש בתוכנה כולל מידע על הגרסה. אם יש באתר גרסה חדשה יותר מוסיפים סימני קריאה לגרסה"""
     with open(paths["yda_tree_version"], "r", encoding="utf-8") as f:
         string_version = f.readline().strip()  # קורא את השורה הראשונה ומסיר רווחים/סוף שורה
-    # זה בודק מה הגרסה האחרונה ואם אין חיבור לרשת או כל שגיאה אחרת זה מחזיר none
-    latest_tree_version = get_latest_yfull_tree_version()
+    # זה בודק מה הגרסה האחרונה ואם אין חיבור לרשת או כל שגיאה אחרת זה מחזיר none.
+    # הבדיקה ברשת רצה במקביל לבניית העץ (שגם היא לוקחת זמן), כדי שהחלון לא יחכה לאינטרנט
+    import threading
+    found = {}
+    checker = threading.Thread(target=lambda: found.update(v=get_latest_yfull_tree_version()), daemon=True)
+    checker.start()
+    tree_data = tree.yfull_tree_to_tree_data(Path(paths["yda_tree_path"]), version=string_version)
+    checker.join(0.5)
+    latest_tree_version = found.get("v")
     # רק אם משתמשים בעץ שנמצא בתיקיית הנתונים (yda_dir_path in yda_tree_path) ויש גרסה עדכנית יותר באתר
     if latest_tree_version and (yda_dir_path in paths["yda_tree_path"]) and latest_tree_version != string_version:
         # מוסיפים סימני קריאה למספר הגרסה
         string_version += "( !!!)"
-    # (file_path: Path, version: str | None = None) -> YTreeData
-    return tree.yfull_tree_to_tree_data(Path(paths["yda_tree_path"]), version=string_version)
+        try:
+            tree_data.version = string_version
+        except Exception:
+            return tree.yfull_tree_to_tree_data(Path(paths["yda_tree_path"]), version=string_version)
+    return tree_data
 
 
 ######################################################################################################
@@ -2007,6 +2017,11 @@ def bam_count_alleles(file_path, y_index, positions_1based, progress=None):
     result = {}
     bases = "ACGT"
     for i in range(n_t):
+        if progress and i % 500000 == 0 and i:
+            try:
+                progress(i, "positions")  # כדי שהחלון לא ייתקע (מיליוני מיקומים)
+            except TypeError:
+                pass
         c = [counts[0][i], counts[1][i], counts[2][i], counts[3][i]]
         if any(c):
             result[targets[i] + 1] = {bases[k]: c[k] for k in range(4) if c[k]}

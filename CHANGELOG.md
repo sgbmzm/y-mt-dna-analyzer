@@ -9,6 +9,9 @@ The YFull tree versions (YTree, MTree) are separate and are shown next to the pr
 A result can be reproduced with: program version + YTree version + MTree version.
 
 ## Unreleased
+- More from the slowdown log: the YFull tree version check runs while the tree is built (with a time limit); the
+  "your sequence" comparison and the names of the BAM SNPs are calculated in the background while the window keeps
+  updating (ui_wait.py); progress while the BAM counts are collected.
 - Freezes found with the slowdown log, fixed: the check for a newer MTree on the internet runs in the background (4 s at
   start); the "your sequence" comparison checks each shape of database ranges once (13 s with chip files); raw chip files
   look at the chromosome column first; a big BAM shows progress while its millions of positions are checked (24 s
