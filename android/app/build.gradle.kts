@@ -12,7 +12,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = Regex("APP_VERSION = \"([^\"]+)\"").find(file("../../app_version.py", "../../cram_import.py").readText())!!.groupValues[1]
+        versionName = Regex("APP_VERSION = \"([^\"]+)\"").find(file("../../app_version.py").readText())!!.groupValues[1]
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     signingConfigs {
