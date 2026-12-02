@@ -1,6 +1,6 @@
 The code is for personal use only - not for profit
 
-**MAIN-CODE_FILE = mt-dna-analyzer.py** (the window) **+ mtda_core.py** (all the logic) – both files must be in the same folder.
+**The program is run from `y-mt-dna-analyzer.py`** (the combined window). The mtDNA part: `mtda_gui.py` (the window) **+ mtda_core.py** (all the logic).
 
 `mtda_core.py` is pure Python with no outside libraries and no user interface, so the same logic can be used from any interface:
 the tkinter window on the computer, an Android app (Chaquopy), or a web page (Pyodide). It also runs alone from the command line.
@@ -74,7 +74,7 @@ python mtda_core.py sample.bam --out report.txt --fasta sample_mt.fasta --hsd sa
 python mtda_core.py --mutations "73G 263G 16519C" --coverage full
 python mtda_core.py read_F.ab1 read_R.ab1
 ```
-`python mt-dna-analyzer.py` opens the window (with a file argument it also works from the command line).
+`python y-mt-dna-analyzer.py` opens the window. From the command line: `python mtda_core.py FILE`.
 
 ## Required files (folder `required_files`)
 * The revised Cambridge Reference Sequence (rCRS, NC_012920) and the RSRS differences are built into the code.

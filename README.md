@@ -19,7 +19,6 @@ go to the mtDNA part only. Each part also has its own buttons, as in the separat
 | `mtda_gui.py` + `mtda_core.py` | mtDNA: window + logic |
 | `app_lang.py` | the display language (English / Hebrew) |
 | `hebrew_ui.py` | Hebrew display: every text shown on screen goes through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) (`pip install tk-hebrew-fix`, version 0.5.2 or newer) |
-| `y-dna-analyzer.py`, `mt-dna-analyzer.py` | run one part alone |
 | `app_version.py` | the program version |
 | `android/` | the Android app (the same two cores, through Chaquopy) |
 | `required_files/` | the small data files |

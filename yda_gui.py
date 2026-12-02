@@ -16,8 +16,8 @@ except ModuleNotFoundError as _e:
     if _e.name != "yda_core":
         raise  # חסרה ספרייה אחרת (לדוגמא yclade) - מציגים את השגיאה המקורית
     _msg = ("The file yda_core.py is missing.\n\n"
-            "y-dna-analyzer needs two files in the same folder:\n"
-            "  y-dna-analyzer.py  (the window)\n  yda_core.py  (the logic)\n\n"
+            "The Y-DNA part needs yda_gui.py (the window) and yda_core.py (the logic) in the same folder.\n"
+            "The program is run from y-mt-dna-analyzer.py.\n\n"
             "Download them from https://github.com/sgbmzm/y-mt-dna-analyzer")
     try:
         import tkinter as _tk
