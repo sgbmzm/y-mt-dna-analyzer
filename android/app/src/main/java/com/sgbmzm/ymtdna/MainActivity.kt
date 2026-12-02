@@ -37,6 +37,11 @@ class MainActivity : Activity() {
     private val REQ_OPEN_Y = 2
     private val REQ_OPEN_MT = 3
     private val REQ_DB = 4
+    private val REQ_CRAM = 21
+    private val REQ_SAVE_CRAM = 22
+    private var cramBam: File? = null
+    private var cramName = "extracted_Y_MT.bam"
+    private lateinit var saveCramButton: Button
     private val MT_ONLY = listOf(".ab1", ".abi", ".fasta", ".fa", ".fas", ".seq")
 
     private val prefs by lazy { getSharedPreferences("ymtda", Context.MODE_PRIVATE) }
@@ -178,6 +183,16 @@ class MainActivity : Activity() {
         })
         root.addView(HorizontalScrollView(this).apply { addView(top) })
 
+        val cramActions = LinearLayout(this)
+        cramActions.addView(button(t("Choose MyHeritage CRAM", "בחר קובץ CRAM של מייהירטייג")) {
+            if (!busy) pick(REQ_CRAM)
+        })
+        saveCramButton = button(t("Save extracted BAM", "שמור BAM שחולץ")) {
+            if (!busy && cramBam != null) startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_SAVE_CRAM)
+        }.apply { isEnabled = cramBam != null }
+        cramActions.addView(saveCramButton)
+        root.addView(HorizontalScrollView(this).apply { addView(cramActions) })
+
         val lines = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         lineButtons = listOf(t("Y-DNA (paternal)", "Y-DNA (אבהי)"), t("mtDNA (maternal)", "mtDNA (אימהי)")).mapIndexed { i, n ->
             button(n) { showLine(i) }.also { lines.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
@@ -230,7 +245,7 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            if (req != REQ_DB && req != REQ_OPEN_Y) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            if (req != REQ_DB && req != REQ_OPEN_Y && req != REQ_CRAM) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
         startActivityForResult(i, req)
     }
@@ -239,6 +254,14 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == REQ_CRAM) {
+            data.data?.let { importCram(it) }
+            return
+        }
+        if (requestCode == REQ_SAVE_CRAM) {
+            data.data?.let { saveCram(it) }
+            return
+        }
         if (requestCode == REQ_DB) {
             val u = data.data ?: return
             thread {
@@ -272,6 +295,103 @@ class MainActivity : Activity() {
             } catch (e: Throwable) {
                 main.post { status(t("Could not read the file: ", "לא הצלחתי לקרוא את הקובץ: ") + e, Color.RED) }
             }
+        }
+    }
+
+    private fun importCram(uri: Uri) {
+        if (busy) return
+        val display = displayName(uri)
+        val work = File(cacheDir, "ymt-cram-" + java.util.UUID.randomUUID()).apply { mkdirs() }
+        runPython(t("Checking and extracting CRAM…", "בודק ומחלץ קריאות מה־CRAM…"), call = {
+            val source = File(work, "input.cram")
+            val refs = File(work, "bundled").apply { mkdirs() }
+            try {
+                requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                    source.outputStream().use { input.copyTo(it) }
+                }
+                for (name in assets.list("cram_ref").orEmpty()) {
+                    assets.open("cram_ref/$name").use { input ->
+                        File(refs, name).outputStream().use { input.copyTo(it) }
+                    }
+                }
+                val engine = File(applicationInfo.nativeLibraryDir, "libymt_samtools.so")
+                val result = JSONObject(Python.getInstance().getModule("cram_import")
+                    .callAttr("extract_android", source.path, work.path, refs.path, engine.path).toString())
+                result.put("ok", true).toString()
+            } finally {
+                source.delete()
+                refs.deleteRecursively()
+                File(work, "ref").deleteRecursively()
+            }
+        }) { result ->
+            if (!result.optBoolean("ok")) {
+                work.deleteRecursively()
+                status(result.optString("error"), Color.RED)
+                return@runPython
+            }
+            val states = result.getJSONObject("status")
+            fun count(key: String) = states.getJSONObject(key).optLong("count")
+            val summary = listOf("Y", "MT").joinToString("\n") { key ->
+                val state = states.getJSONObject(key)
+                val value = when (state.optString("state")) {
+                    "count" -> t("${count(key)} mapped records", "${count(key)} רשומות ממופות")
+                    "missing" -> t("absent from header", "חסר בכותרת")
+                    "ambiguous" -> t("ambiguous chromosome name", "יש יותר משם אפשרי אחד")
+                    else -> t("reference not supported", "רצף הייחוס אינו נתמך")
+                }
+                "$key: $value"
+            }
+            AlertDialog.Builder(this).setTitle("CRAM").setMessage(summary).setPositiveButton("OK", null).show()
+            if (result.isNull("bam")) {
+                work.deleteRecursively()
+                return@runPython
+            }
+            val previous = cramBam
+            val bam = File(result.getString("bam"))
+            cramBam = bam
+            cramName = display.substringBeforeLast('.') + "_Y_MT.bam"
+            saveCramButton.isEnabled = true
+            previous?.parentFile?.deleteRecursively()
+            if (count("MT") > 0 && count("Y") > 0) {
+                openPaths(listOf(bam.path))
+            } else if (count("MT") > 0) {
+                y.clear(t("No Y reads.", "אין קריאות Y."))
+                showLine(1)
+                mt.open(listOf(bam.path))
+            } else {
+                mt.clear()
+                showLine(0)
+                y.analyzeFile(bam.path, "", "")
+            }
+        }
+    }
+
+    private fun saveCram(tree: Uri) {
+        val bam = cramBam ?: return
+        val filename = cramName
+        runPython(t("Saving BAM and BAI…", "שומר BAM ו־BAI…"), call = {
+            val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+            val created = mutableListOf<Uri>()
+            try {
+                for (suffix in listOf("", ".bai")) {
+                    val output = requireNotNull(android.provider.DocumentsContract.createDocument(
+                        contentResolver, parent, "application/octet-stream", filename + suffix))
+                    created.add(output)
+                    requireNotNull(contentResolver.openOutputStream(output)).use { stream ->
+                        File(bam.path + suffix).inputStream().use { it.copyTo(stream) }
+                    }
+                }
+                JSONObject().put("ok", true).toString()
+            } catch (error: Exception) {
+                for (output in created) runCatching {
+                    android.provider.DocumentsContract.deleteDocument(contentResolver, output)
+                }
+                throw error
+            }
+        }) { result ->
+            if (result.optBoolean("ok")) status(t("BAM and BAI saved.", "קובצי BAM ו־BAI נשמרו."))
+            else status(result.optString("error"), Color.RED)
         }
     }
 
@@ -587,6 +707,12 @@ class MainActivity : Activity() {
             panel.addView(bodyScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             last?.let { show(it) }
             return panel
+        }
+
+        fun clear() {
+            last = null
+            lastInput = null
+            for (view in listOf(resultView, maybeView, infoView, bodyView)) view.text = ""
         }
 
         /** קבצים (כמה AB1 של אותה בדיקה מותר). VCF: שואלים אם הוא מרצף מלא */

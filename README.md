@@ -94,3 +94,18 @@ Details of each part: [docs/README_Y-DNA.md](docs/README_Y-DNA.md), [docs/README
 Everything - the code, the trees, the data files and the builds - is kept and updated in this repository.
 
 The Avotaynu groups list (required_files/ab_groups_snp.csv) is updated by hand.
+
+## CRAM Plus
+
+ענף `y-mt-dna-analyzer-plus` מכיל כפתור נפרד **בחר קובץ CRAM של מייהירטייג**.
+הבדיקה מדווחת בנפרד על Y ו־MT. התוצאה עוברת לאותם מנועי ניתוח BAM המשמשים
+גם לפתיחת קובץ רגיל. **שמור BAM שחולץ** שומר גם אינדקס BAI, ללא חילוץ חוזר.
+
+הייחוס המובנה הוא GRCh37 לפי טביעות ה־MD5 של Y ו־MT שאומתו מול דוגמת
+MyHeritage. ההמרה מקומית. באנדרואיד הקלט מועתק זמנית לאחסון האפליקציה,
+ולשמירת התוצאה בוחרים תיקייה. ייתכן שיידרש מקום זמני בגודל ה־CRAM וה־BAM.
+
+תהליך הבנייה של Plus מכין חבילות ל־Windows x64, Linux x64, macOS Apple
+Silicon ו־Android. ל־Android שלושה מנועי פענוח מקומפלים
+(arm64-v8a, armeabi-v7a ו־x86_64), ומזהה חבילה נפרד להתקנה לצד הגרסה הרגילה.
+הבנייה מפרסמת prerelease נפרד לאחר השלמת כל היעדים.

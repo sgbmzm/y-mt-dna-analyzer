@@ -10,6 +10,8 @@
 
 import os
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -142,6 +144,105 @@ def main(keep=None):
             notebook.select(f_mt)
             parts["mt"]["choose_file"]()
         status.finish()
+
+    def save_extracted_bam():
+        source = keep.get("cram_bam")
+        if not source:
+            return
+        target = filedialog.asksaveasfilename(parent=root, defaultextension=".bam",
+                                             filetypes=[("BAM", "*.bam")],
+                                             initialfile=keep["cram_name"] + "_Y_MT.bam")
+        if target:
+            try:
+                cram_import.save_bam(source, target)
+                messagebox.showinfo("BAM", L("BAM and BAI saved.", "קובצי BAM ו־BAI נשמרו."), parent=root)
+            except OSError as error:
+                messagebox.showerror("BAM", str(error), parent=root)
+
+    def open_cram():
+        path = filedialog.askopenfilename(parent=root, filetypes=[("CRAM", "*.cram")])
+        if not path:
+            return
+        base = Path(__file__).resolve().parent / "cram_assets"
+        executable = base / "bin" / ("samtools.exe" if sys.platform == "win32" else "samtools")
+        if not executable.is_file():
+            messagebox.showerror("CRAM", L("Bundled CRAM tools are missing.", "רכיבי פענוח CRAM חסרים בחבילה."), parent=root)
+            return
+        temporary = tempfile.TemporaryDirectory(prefix="ymt-cram-")
+        dialog = tk.Toplevel(root)
+        dialog.title("CRAM")
+        dialog.transient(root)
+        dialog.protocol("WM_DELETE_WINDOW", lambda: None)
+        dialog.grab_set()
+        label = tk.Label(dialog, padx=24, pady=22,
+                         text=L("Checking and extracting Y-DNA and mtDNA...", "בודק ומחלץ קריאות ל־Y ול־MT…"))
+        label.pack()
+        bar = ttk.Progressbar(dialog, mode="indeterminate")
+        bar.pack(fill="x", padx=24, pady=(0, 18))
+        bar.start()
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(cram_import.extract, path, temporary.name, base / "ref", executable)
+
+        def finish():
+            if not future.done():
+                dialog.after(100, finish)
+                return
+            executor.shutdown(wait=False)
+            dialog.destroy()
+            try:
+                result = future.result()
+            except Exception as error:
+                temporary.cleanup()
+                messagebox.showerror("CRAM", str(error), parent=root)
+                return
+            messages = {
+                "missing": L("absent from header", "חסר בכותרת"),
+                "ambiguous": L("ambiguous chromosome name", "יש יותר משם אפשרי אחד"),
+                "reference": L("reference not supported", "רצף הייחוס אינו נתמך"),
+            }
+            counts = {key: item.get("count", 0) for key, item in result["status"].items()}
+            details = "\n".join(f"{key}: " + (L(f"{counts[key]:,} mapped records", f"{counts[key]:,} רשומות ממופות")
+                                 if item["state"] == "count" else messages[item["state"]])
+                                 for key, item in result["status"].items())
+            messagebox.showinfo("CRAM", details, parent=root)
+            bam = result["bam"]
+            if not bam:
+                temporary.cleanup()
+                return
+            previous = keep.get("cram_directory")
+            keep.update(cram_directory=temporary, cram_bam=bam, cram_name=Path(path).stem)
+            save_cram_button.config(state="normal")
+            if previous is not None:
+                previous.cleanup()
+            status.start(Path(path).name, [MT_STEP, Y_STEP])
+            if counts["MT"]:
+                status.step(0)
+                notebook.select(f_mt)
+                parts["mt"]["open_paths"]([bam])
+            else:
+                parts["mt"]["clear"]()
+                progress_bar.clear_result("mt", L("No MT reads", "אין קריאות MT"))
+            if "y" in parts:
+                if counts["Y"]:
+                    status.step(1)
+                    notebook.select(f_y)
+                    keep["y_path"] = bam
+                    parts["y"].load_user_dna_file(bam)
+                else:
+                    keep.pop("y_path", None)
+                    parts["y"].reset_user()
+                    progress_bar.clear_result("y", L("No Y reads", "אין קריאות Y"))
+            status.finish()
+
+        dialog.after(100, finish)
+
+    import cram_import
+    tk.Button(top, text=L("Choose MyHeritage CRAM", "בחר קובץ CRAM של מייהירטייג"),
+              command=open_cram).pack(side="left", padx=4)
+    save_cram_button = tk.Button(top, text=L("Save extracted BAM", "שמור BAM שחולץ"),
+                                 command=save_extracted_bam,
+                                 state="normal" if keep.get("cram_bam") else "disabled")
+    save_cram_button.pack(side="left", padx=4)
 
     sep = tk.Menubutton(top, text=L("Separate files...", "קבצים נפרדים..."), relief="raised", bg="gray87")
     sep.menu = tk.Menu(sep, tearoff=0)

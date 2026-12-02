@@ -8,11 +8,11 @@ android {
     namespace = "com.sgbmzm.ymtdna"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.sgbmzm.ymtdna"
+        applicationId = "com.sgbmzm.ymtdna.plus"
         minSdk = 24
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = Regex("APP_VERSION = \"([^\"]+)\"").find(file("../../app_version.py").readText())!!.groupValues[1]
+        versionName = Regex("APP_VERSION = \"([^\"]+)\"").find(file("../../app_version.py", "../../cram_import.py").readText())!!.groupValues[1]
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     signingConfigs {
@@ -31,6 +31,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    packaging { jniLibs.useLegacyPackaging = true }
     sourceSets {
         getByName("main") {
             assets.srcDirs("build/generated/app_assets")
@@ -65,7 +66,7 @@ chaquopy {
 // הקוד המשותף (yda_core.py, mtda_core.py) והקבצים הדרושים נלקחים מהתיקייה הראשית של הפרויקט - יש רק עותק אחד שלהם.
 // את Msnps_hg38.vcf.gz (גדול) תהליך הבנייה מוריד לתיקייה required_files לפני הבנייה
 val copyCore by tasks.registering(Copy::class) {
-    from("../../yda_core.py", "../../mtda_core.py", "../../app_version.py")
+    from("../../yda_core.py", "../../mtda_core.py", "../../app_version.py", "../../cram_import.py")
     into("build/generated/app_python")
 }
 val copyData by tasks.registering(Copy::class) {
@@ -77,6 +78,10 @@ val copyData by tasks.registering(Copy::class) {
     rename("(.*\\.gz)$", "$1.dat")
     into("build/generated/app_assets/required_files")
 }
-tasks.named("preBuild") { dependsOn(copyCore, copyData) }
+val copyCramReferences by tasks.registering(Copy::class) {
+    from("../../cram_assets/ref")
+    into("build/generated/app_assets/cram_ref")
+}
+tasks.named("preBuild") { dependsOn(copyCore, copyData, copyCramReferences) }
 // המשימות של Chaquopy שאוספות את קבצי הפייתון - רק אחרי ההעתקה
 tasks.matching { it.name.contains("Python") }.configureEach { if (name != "copyCore") dependsOn(copyCore) }
