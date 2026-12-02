@@ -344,6 +344,9 @@ class MainActivity : Activity() {
         private val py get() = Python.getInstance().getModule("yda_android")
         private lateinit var cladeView: TextView
         private lateinit var headlineView: TextView
+        private lateinit var evidenceView: TextView
+        private lateinit var warningView: TextView
+        private lateinit var briefView: TextView
         private lateinit var infoView: TextView
         private lateinit var bodyView: TextView
         private lateinit var bodyScroll: ScrollView
@@ -352,19 +355,25 @@ class MainActivity : Activity() {
         fun build(): LinearLayout {
             val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val links = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            links.addView(button("YFull") { openUrl(last?.optString("yfull").orEmpty()) })
-            links.addView(button("FTDNA") { openUrl(last?.optString("ftdna").orEmpty()) })
-            links.addView(button("jewishdna") { openUrl(last?.optString("ab").orEmpty().ifEmpty { "https://jewishdna.net/index.html" }) })
+            links.addView(button("YFull") { openLink("yfull") })
+            links.addView(button("FTDNA") { openLink("ftdna") })
+            links.addView(button("jewishdna") { openLink("ab") })
             panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(links) })
             cladeView = TextView(this@MainActivity).apply {
                 textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green); textDirection = View.TEXT_DIRECTION_LTR
             }
             headlineView = TextView(this@MainActivity).apply { textSize = 17f; setTypeface(null, Typeface.BOLD) }
+            // כמו במחשב: שורה ירוקה כשהווריאנטים תומכים בענף, אזהרה אדומה רק כשיש סתירה ממשית, והערות קצרות
+            evidenceView = TextView(this@MainActivity).apply { textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(green) }
+            warningView = TextView(this@MainActivity).apply { textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(Color.RED) }
+            briefView = TextView(this@MainActivity).apply { textSize = 13f; setTextColor(Color.DKGRAY) }
             infoView = TextView(this@MainActivity).apply { textSize = 13f }
-            panel.addView(cladeView); panel.addView(headlineView); panel.addView(infoView)
+            panel.addView(cladeView); panel.addView(headlineView); panel.addView(evidenceView); panel.addView(warningView)
+            panel.addView(briefView); panel.addView(infoView)
+            // כל הפרטים: טקסט רגיל (לא מונוספייס) ובכיוון של השפה - הפרטים כתובים בעברית כשהאפליקציה בעברית
             bodyView = TextView(this@MainActivity).apply {
-                textSize = 13f; typeface = Typeface.MONOSPACE; setTextIsSelectable(true)
-                setPadding(dp(4), dp(8), dp(4), dp(40)); textDirection = View.TEXT_DIRECTION_LTR
+                textSize = 14f; setTextIsSelectable(true)
+                setPadding(dp(4), dp(8), dp(4), dp(40)); textDirection = View.TEXT_DIRECTION_LOCALE
             }
             bodyScroll = ScrollView(this@MainActivity).apply { addView(bodyView) }
             panel.addView(bodyScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -378,6 +387,7 @@ class MainActivity : Activity() {
         fun clear(note: String = "") {
             last = null
             cladeView.text = ""; headlineView.text = ""; bodyView.text = ""
+            evidenceView.text = ""; warningView.text = ""; briefView.text = ""
             infoView.text = note; infoView.setTextColor(Color.RED)
             try { py.callAttr("clear_file") } catch (e: Throwable) {}
         }
@@ -492,6 +502,10 @@ class MainActivity : Activity() {
                 "old" -> Color.rgb(192, 88, 0)
                 else -> Color.rgb(31, 79, 160)
             })
+            evidenceView.text = r.optString("evidence")
+            warningView.text = r.optString("warning")
+            warningView.setTextColor(if (r.optString("warning_level") == "orange") Color.rgb(192, 88, 0) else Color.RED)
+            briefView.text = r.optString("brief")
             val count = r.optInt("count")
             infoView.text = if (count > 0) t("Result ${r.optInt("index")} of $count", "תוצאה ${r.optInt("index")} מתוך $count") +
                 (if (r.optBoolean("has_tie")) t("  -  another result has the same score!", "  -  לתוצאה נוספת יש אותו ציון!") else "")
@@ -499,8 +513,26 @@ class MainActivity : Activity() {
             infoView.setTextColor(if (r.optBoolean("has_tie")) Color.RED else Color.DKGRAY)
             status(t("Y-DNA: done.", "Y-DNA: הסתיים."), Color.rgb(0, 120, 0))
             val file = r.optString("file")
+            // כל הפרטים (כמו החלון "כל הפרטים של התוצאה" במחשב), מסודרים בפרקים
             bodyView.text = r.optString("text") + if (file.isNotEmpty()) "\n\n$file" else ""
             bodyScroll.scrollTo(0, 0)
+        }
+
+        /** קישור לענף. כשהשליליים לא מסכימים עם הענף הראשון מוצג הענף המשותף, ושואלים אם לפתוח גם את שתי האפשרויות */
+        private fun openLink(kind: String) {
+            val r = last ?: return
+            val main = r.optString(kind).ifEmpty { if (kind == "ab") "https://jewishdna.net/index.html" else "" }
+            openUrl(main)
+            val alts = r.optJSONArray("alternatives") ?: return
+            val urls = (0 until alts.length()).map { alts.getJSONObject(it) }
+                .map { it.optString("name") to it.optString(kind) }.filter { it.second.isNotEmpty() && it.second != main }
+            if (urls.isEmpty()) return
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(t("Two possibilities", "שתי אפשרויות"))
+                .setMessage(t("Opened the common branch. Open also the two possibilities?\n", "נפתח הענף המשותף. לפתוח גם את שתי האפשרויות?\n") +
+                            urls.joinToString("\n") { it.first })
+                .setPositiveButton(t("Open", "פתח")) { _, _ -> urls.forEach { openUrl(it.second) } }
+                .setNegativeButton(t("No", "לא"), null).show()
         }
 
         private fun error(r: JSONObject) {

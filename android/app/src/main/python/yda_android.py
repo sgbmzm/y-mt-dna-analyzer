@@ -49,30 +49,46 @@ def _reference(m, ref_path, lift):
     return _s["reference"]
 
 
-HEADLINE = {
-    "in": ("In Jewish group {groups}", "בתוך קבוצה יהודית {groups}"),
-    "maybe": ("Maybe in Jewish group {groups} (not verified)", "אולי בתוך קבוצה יהודית {groups} (לא מאומת)"),
-    "old": ("Not in a known Jewish group (old branch of {groups})", "לא בקבוצה יהודית ידועה (ענף עתיק של {groups})"),
-    "between": ("Above the Jewish part of {groups}", "מעל החלק היהודי של {groups}"),
-    "above": ("Above {count} Jewish groups", "מעל {count} קבוצות יהודיות"),
-    None: ("No known Jewish group", "אין קבוצה יהודית ידועה"),
-}
-
-
 def _result(lang, idx):
+    """
+    התוצאה כמו במחשב (yda_gui.run_calculate_clade): הכותרת של הקבוצה היהודית מ-clade_result (ענף ישן / תתי-ענפים,
+    בלי "מעל / מתחת"), אזהרה אדומה רק כשיש סתירה ממשית, כוכבית לפרגרופ, ובדירוג השני עם השליליים -
+    כשהוא לא מסכים עם הענף הראשון מוצג הענף המשותף, עם שתי האפשרויות. "text" הוא החלון "כל הפרטים" של המחשב
+    """
     m = _s["m"]
     m.LANG = lang  # טקסט התוצאה מהליבה בשפה של האפליקציה
     clades = _s["clades"]
+    tree = _s["tree"]
     user = _s.get("user") if _s.get("run_for_user") else None
     positives, negatives = _s.get("evidence") if user else (None, None)
-    r = m.clade_result(clades, idx, _s["ab"], _s["tree"], _s["ref_type"], bool(user), positives=positives, negatives=negatives)
-    _, _, cat, rows = m.get_ab_from_clade(r["name"], _s["ab"], _s["tree"])
-    groups = ", ".join(x["AB-Group"] for x in rows)
-    en, he = HEADLINE[cat]
+    conflict = None
+    if positives is not None and idx == 0:
+        conflict = m.negatives_check(clades, positives, negatives, tree)
+    alternatives = []
+    if conflict:
+        r = m.clade_result([m.CladeLike(conflict["split"], tree)], 0, _s["ab"], tree, _s["ref_type"], True,
+                           positives=positives, negatives=negatives)
+        r["warning"] = m.conflict_text(conflict, _s["ab"], tree)
+        r["warning_level"] = "red"
+        r["has_tie"] = False
+        for nm in (conflict["best"][0], conflict["clean"][0]):
+            if nm != conflict["split"]:
+                alternatives.append({"name": nm, "yfull": f"https://www.yfull.com/tree/{nm}/",
+                                     "ftdna": f"https://discover.familytreedna.com/y-dna/{nm}/tree/",
+                                     "ab": m.ab_verdict(nm, _s["ab"], tree)[1] or ""})
+    else:
+        r = m.clade_result(clades, idx, _s["ab"], tree, _s["ref_type"], bool(user), positives=positives, negatives=negatives)
     _s["idx"] = idx
-    text = r["text"] + (m.more_result_warning() if r["has_tie"] else "")
-    return {"ok": True, "clade": r["name"], "category": cat or "",
-            "headline": _he(lang, en, he).format(groups=groups, count=len(rows)),
+    text = r.get("full_details") or r["text"]
+    if conflict:
+        text = r["warning"] + "\n\n" + text
+    if r["has_tie"]:
+        text += m.more_result_warning()
+    return {"ok": True, "clade": r["name"] + ("*" if r.get("paragroup") else ""), "category": r.get("ab_category") or "",
+            "headline": r.get("headline") or r.get("verdict", ""),
+            "warning": r.get("warning", ""), "warning_level": r.get("warning_level", ""),
+            "evidence": r.get("evidence", ""), "brief": r.get("details", ""),
+            "alternatives": alternatives,
             "text": text, "has_tie": r["has_tie"], "index": idx + 1, "count": len(clades),
             "yfull": r["yfull_link"] or "", "ftdna": r["ftdna_link"] or "", "ab": r["ab_link"] or "",
             "file": user.summary_text() if user else ""}
