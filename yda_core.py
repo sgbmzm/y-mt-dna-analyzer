@@ -84,8 +84,8 @@ The Jewish branch of each AB is the most specific branch known for it. On jewish
 - in AB: inside the Jewish branch of an AB that was verified, or whose branch is younger than 2000 years (TMRCA).
 - maybe in AB: inside the Jewish branch of an AB that was not verified and is 2000-3500 years old.
 - NOT in AB: the branch of the AB is older than 3500 years and not verified. It is too old to be all Jewish; there are Jews somewhere below it, but the Jewish part is not known.
-- above the Jewish part of AB: below the linked branch of the AB, but above the branch in its name.
-- above ABs: there are ABs below this branch.
+- in the line of AB, not in its Jewish part: inside the linked branch of the AB, but older than the branch in its name (the Jewish part is a younger sub-branch).
+- the branch is too old: there are ABs in its sub-branches (younger branches), and the file does not reach them.
 
 Negative SNPs:
 The branch is found by yclade from the POSITIVE SNPs only. The negative SNPs of the file are checked afterwards on the path
@@ -157,7 +157,7 @@ https://github.com/sgbmzm/y-mt-dna-analyzer/tree/main
 קובץ הרפרנס HG38 מתעדכן כל יום בשמות של ווריאנטים חדשים.
 אפשר להוריד מחדש ולעדכן את כל הקבצים שהתוכנה צריכה, כולל הרפרנסים, דרך התפריט.
 
-בעמודה Yclade יש גם מידע על קבוצת "אבותינו" (AB): באיזו AB נמצא הענף, או אילו AB נמצאות מתחת לענף, כשהענף עתיק.
+בעמודה Yclade יש גם מידע על קבוצת "אבותינו" (AB): באיזו AB נמצא הענף, או אילו AB נמצאות בתתי-הענפים שלו, כשהענף עתיק.
 אם מופיע (A) ליד AB, יש בענף הזה אשכנזים (ואולי גם אחרים).
 
 איך נקבע "בתוך AB":
@@ -165,8 +165,8 @@ https://github.com/sgbmzm/y-mt-dna-analyzer/tree/main
 - in AB (בתוך AB): בתוך הענף היהודי של AB שאומתה, או שהענף שלה צעיר מ-2000 שנה (TMRCA).
 - maybe in AB (אולי בתוך AB): בתוך הענף היהודי של AB שלא אומתה, וגילה 2000-3500 שנה.
 - NOT in AB (לא בתוך AB): הענף של ה-AB עתיק מ-3500 שנה ולא אומת. הוא עתיק מדי כדי להיות כולו יהודי; יש יהודים איפשהו מתחתיו, אבל החלק היהודי לא ידוע.
-- above the Jewish part of AB (מעל החלק היהודי של AB): מתחת לענף שבקישור של ה-AB, אבל מעל הענף שבשם שלה.
-- above ABs (מעל קבוצות AB): יש קבוצות AB מתחת לענף הזה.
+- בקו של AB, אבל לא בחלק היהודי שלה: בתוך הענף שבקישור של ה-AB, אבל ישן יותר מהענף שבשם שלה (החלק היהודי הוא תת-ענף צעיר יותר).
+- הענף ישן מדי: יש קבוצות AB בתתי-הענפים (הצעירים יותר) של הענף הזה, והקובץ לא מגיע עד אליהן.
 
 ווריאנטים שליליים:
 הענף נמצא על ידי yclade לפי הווריאנטים החיוביים בלבד. אחר כך נבדקים הווריאנטים השליליים שבקובץ, לאורך המסלול
@@ -663,11 +663,13 @@ def get_ab_from_clade(clade: str, ab_data, yfull_tree_data):
         ab_string, ab_link = (T(f'NOT in AB: the branch of this AB is too old (over {AB_MAYBE_MAX_AGE} years) to be all Jewish\n'
                                 f'there are Jews somewhere below it - the Jewish part is not known: ',
                                 f'לא בקבוצת אבותינו: הענף של הקבוצה ישן מדי (מעל {AB_MAYBE_MAX_AGE} שנה) כדי שכולו יהיה יהודי\n'
-                                f'יש יהודים איפשהו מתחתיו - החלק היהודי לא ידוע: ') + f'\n[{names(found["old"], True)}]'), link_for["old"]
+                                f'יש יהודים באחד מתתי-הענפים שלו - החלק היהודי לא ידוע: ') + f'\n[{names(found["old"], True)}]'), link_for["old"]
     elif found["between"]:
-        ab_string, ab_link = T('above the Jewish part of AB: ', 'מעל החלק היהודי של קבוצת אבותינו: ') + f'\n[{names(found["between"])}]', link_for["between"]
+        ab_string, ab_link = T('in the line of AB, but not yet in its Jewish part (a younger sub-branch): ',
+                               'בקו של קבוצת אבותינו, אבל עדיין לא בחלק היהודי שלה (תת-ענף צעיר יותר): ') + f'\n[{names(found["between"])}]', link_for["between"]
     elif found["above"]:
-        ab_string = T('above ABs: ', 'מעל קבוצות אבותינו: ') + f'\n[{names(found["above"])}]'
+        ab_string = T('Jewish groups in the sub-branches (younger branches) of this branch: ',
+                      'קבוצות אבותינו שבתתי-הענפים (הצעירים יותר) של הענף הזה: ') + f'\n[{names(found["above"])}]'
     else:
         ab_string = ""
     # מחזירים את המחרוזת, את הלינק, ואת הקטגוריה והקבוצות שלה
@@ -1015,8 +1017,8 @@ AB_SUMMARY_HE = {
     "in": "בקבוצה יהודית {groups}",
     "maybe": "אולי בקבוצה יהודית {groups} (לא מאומת)",
     "old": "לא בקבוצה יהודית ידועה (ענף ישן של {groups})",
-    "between": "עדיין לא בתוך החלק היהודי של {groups} - אי אפשר לדעת אם יהודי",
-    "above": "אי אפשר לדעת אם יהודי: התוצאה לא מגיעה עד אף קבוצה יהודית (יש {count} קבוצות יהודיות מתחת לענף הזה)",
+    "between": "אי אפשר לדעת אם יהודי: בקו של {groups}, אבל עדיין לא בחלק היהודי שלה (החלק היהודי הוא תת-ענף צעיר יותר, והקובץ לא מגיע עד אליו)",
+    "above": "אי אפשר לדעת אם יהודי: הענף שנמצא ישן מדי. בתתי-הענפים שלו (הצעירים יותר) יש {count} קבוצות יהודיות, והקובץ לא מגיע עד אף אחת מהן",
     None: "אין קבוצה יהודית ידועה",
 }
 
@@ -1025,16 +1027,16 @@ AB_HEADLINE_HE = {
     "in": "בקבוצה יהודית {groups}",
     "maybe": "אולי בקבוצה יהודית {groups}\n(לא מאומת)",
     "old": "לא בקבוצה יהודית ידועה\n(ענף ישן של {groups})",
-    "between": "אי אפשר לדעת אם יהודי\n(עדיין לא בתוך החלק היהודי של {groups})",
-    "above": "אי אפשר לדעת אם יהודי\n(יש {count} קבוצות יהודיות מתחת לענף הזה, והתוצאה לא מגיעה עד אף אחת מהן)",
+    "between": "אי אפשר לדעת אם יהודי\n(בקו של {groups}, אבל החלק היהודי שלה הוא תת-ענף צעיר יותר, והקובץ לא מגיע עד אליו)",
+    "above": "אי אפשר לדעת אם יהודי\n(הענף ישן מדי: בתתי-הענפים שלו יש {count} קבוצות יהודיות, והקובץ לא מגיע עד אף אחת מהן)",
     None: "אין קבוצה יהודית ידועה",
 }
 AB_HEADLINE = {
     "in": "In Jewish group {groups}",
     "maybe": "Maybe in Jewish group {groups}\n(not verified)",
     "old": "Not in a known Jewish group\n(old branch of {groups})",
-    "between": "Cannot tell if Jewish\n(not yet inside the Jewish part of {groups})",
-    "above": "Cannot tell if Jewish\n({count} Jewish groups are below this branch, and the result does not reach any of them)",
+    "between": "Cannot tell if Jewish\n(in the line of {groups}, but its Jewish part is a younger sub-branch, and the file does not reach it)",
+    "above": "Cannot tell if Jewish\n(the branch is too old: {count} Jewish groups are in its sub-branches, and the file does not reach any of them)",
     None: "No known Jewish group",
 }
 
@@ -1042,8 +1044,8 @@ AB_SUMMARY = {
     "in": "in Jewish group {groups}",
     "maybe": "maybe in Jewish group {groups} (not verified)",
     "old": "not in a known Jewish group (old branch of {groups})",
-    "between": "not yet inside the Jewish part of {groups} - cannot tell if Jewish",
-    "above": "cannot tell if Jewish: the result does not reach any Jewish group ({count} Jewish groups are below this branch)",
+    "between": "cannot tell if Jewish: in the line of {groups}, but not yet in its Jewish part (a younger sub-branch, which the file does not reach)",
+    "above": "cannot tell if Jewish: the branch found is too old. Its sub-branches (younger) have {count} Jewish groups, and the file does not reach any of them",
     None: "no known Jewish group",
 }
 
@@ -1260,10 +1262,10 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
                             ", ".join(ev["negative_clades"]))
         below_tested = ev["below_pos"] + ev["below_neg"]
         if below_tested == 0:
-            extra.append(T("below this branch: no SNP was tested - this file cannot go deeper", "מתחת לענף הזה: אף ווריאנט לא נבדק - הקובץ הזה לא יכול להגיע עמוק יותר"))
-            brief.append(T("This file has no SNP below this branch - it cannot go deeper", "בקובץ הזה אין ווריאנטים מתחת לענף הזה - הוא לא יכול להגיע עמוק יותר"))
+            extra.append(T("in the sub-branches of this branch: no SNP was tested - this file cannot reach a younger branch", "בתתי-הענפים של הענף הזה: אף ווריאנט לא נבדק - הקובץ הזה לא יכול להגיע לענף צעיר יותר"))
+            brief.append(T("This file has no SNP of the sub-branches of this branch - it cannot reach a younger branch", "בקובץ הזה אין ווריאנטים של תתי-הענפים של הענף הזה - הוא לא יכול להגיע לענף צעיר יותר"))
         else:
-            extra.append(T(f"below this branch: {below_tested} SNPs tested ({ev['below_pos']} positive)", f"מתחת לענף הזה: {below_tested} ווריאנטים נבדקו ({ev['below_pos']} חיוביים)"))
+            extra.append(T(f"in the sub-branches of this branch: {below_tested} SNPs tested ({ev['below_pos']} positive)", f"בתתי-הענפים של הענף הזה: {below_tested} ווריאנטים נבדקו ({ev['below_pos']} חיוביים)"))
         sec_snps.append(extra[-1])
     # בדיקת הענף היהודי בעץ FTDNA, לקבוצות שיש להן ענף כזה (רק כשיש קובץ דנ"א, ורק כשהבדיקה מופעלת)
     if FTDNA_CHECK_ENABLED and positives is not None and negatives is not None and ab_category in ("in", "maybe", "old", "between"):
@@ -1337,8 +1339,6 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     parts += ab_lines + sec_ab
     if ab_category:
         parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
-    if neg_meaning:
-        parts += ["", H + T("What do the negative SNPs mean?", "מה המשמעות של הווריאנטים השליליים?")] + neg_meaning
     if sec_snps:
         parts += ["", H + T("SNPs of the file", "הווריאנטים של הקובץ")] + sec_snps
 
@@ -1346,6 +1346,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         parts.append(T(f"{name}*: all the sub-branches of {name} that were tested are negative - probably in the branch itself "
                        "(paragroup, as in YSEQ Clade Finder)",
                        f"{name}*: כל תתי-הענפים של {name} שנבדקו שליליים - כנראה בענף עצמו (פרגרופ, כמו ב-Clade Finder של YSEQ)"))
+    if neg_meaning:
+        parts += ["", H + T("What do the negative SNPs mean?", "מה המשמעות של הווריאנטים השליליים?")] + neg_meaning
     if sec_neg:
         parts += ["", H + T("Negative SNPs on the path (branch: SNPs)", "הווריאנטים השליליים במסלול (ענף: ווריאנטים)")] + sec_neg
         parts.append(T("In chip files and low-coverage files some of them may be reading errors. See Help.",
