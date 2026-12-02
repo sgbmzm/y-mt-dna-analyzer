@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- אין הרשאת אינטרנט: הכל מחושב בטלפון ושום מידע לא נשלח. הקישורים נפתחים בדפדפן -->
     <application
-        android:label="Y-mt DNA Analyzer"
+        android:label="Y-mt DNA Analyzer Plus"
         android:icon="@android:drawable/ic_menu_search"
         android:supportsRtl="true"
         android:largeHeap="true"
