@@ -1,0 +1,30 @@
+text width=656 widest line=652 last_w=None
+  1 tags=['title', 'rtl'] layout=(652,) measure=252 len=23 bytes=43 font=Arial 20 bold
+  2 tags=['hint', 'rtl'] layout=(652,) measure=181 len=29 bytes=48 font=Arial 12 bold
+  3 tags=['rtl'] layout=(652,) measure=616 len=95 bytes=159 font=Arial 12
+  4 tags=['rtl'] layout=(652,) measure=591 len=88 bytes=145 font=Arial 12
+  5 tags=['rtl'] layout=(652,) measure=97 len=17 bytes=35 font=Arial 12
+  6 tags=['hint', 'rtl'] layout=(652,) measure=583 len=90 bytes=157 font=Arial 12 bold
+  7 tags=['hint', 'rtl'] layout=(652,) measure=568 len=82 bytes=135 font=Arial 12 bold
+  8 tags=['hint', 'rtl'] layout=(652,) measure=50 len=11 bytes=23 font=Arial 12 bold
+  9 tags=['rtl'] layout=None measure=0 len=0 bytes=0 font=Arial 12
+  10 tags=['good', 'rtl'] layout=(652,) measure=97 len=18 bytes=36 font=Arial 12
+  11 tags=['rtl'] layout=None measure=0 len=0 bytes=0 font=Arial 12
+  12 tags=['head', 'rtl'] layout=(652,) measure=223 len=36 bytes=59 font=Arial 12 bold underline
+  13 tags=['hint', 'rtl'] layout=(652,) measure=509 len=74 bytes=118 font=Arial 12 bold
+  14 tags=['caution', 'rtl'] layout=(652,) measure=444 len=64 bytes=84 font=Arial 12
+  15 tags=['rtl'] layout=(652,) measure=501 len=75 bytes=98 font=Arial 12
+  16 tags=['rtl'] layout=(652,) measure=280 len=46 bytes=67 font=Arial 12
+  17 tags=['rtl'] layout=(652,) measure=565 len=85 bytes=108 font=Arial 12
+  18 tags=['rtl'] layout=(652,) measure=334 len=54 bytes=98 font=Arial 12
+  19 tags=['rtl'] layout=(652,) measure=604 len=97 bytes=168 font=Arial 12
+  20 tags=['rtl'] layout=(652,) measure=119 len=21 bytes=38 font=Arial 12
+  21 tags=['rtl'] layout=None measure=0 len=0 bytes=0 font=Arial 12
+  22 tags=['rtl'] layout=(652,) measure=509 len=78 bytes=125 font=Arial 12
+  23 tags=['rtl'] layout=None measure=0 len=0 bytes=0 font=Arial 12
+  24 tags=['rtl'] layout=(652,) measure=156 len=27 bytes=52 font=Arial 12
+  25 tags=[] layout=None measure=0 len=0 bytes=0 font=Arial 12
+text width=1 widest line=200 last_w=None
+text width=1 widest line=189 last_w=None
+text width=1 widest line=1 last_w=None
+text width=1 widest line=1 last_w=None

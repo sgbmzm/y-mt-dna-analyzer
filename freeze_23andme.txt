@@ -1,0 +1,8 @@
+mode: 23andme
+open file
+open_file returned after 0.97 s
+longest times the window did not respond (s): 0.07, 0.07, 0.07, 0.08, 0.10, 0.15, 0.17, 0.45
+total time not responding (gaps > 0.3 s): 0.45 s
+
+where the time went while not responding (seconds, functions):
+  0.05  _mainloop > go > open_file > load_user_dna_file > load_reference > load_reference_data > build_reference_index   [yda_core.py:build_reference_index]
