@@ -504,8 +504,11 @@ class MainActivity : Activity() {
             })
             evidenceView.text = r.optString("evidence")
             warningView.text = r.optString("warning")
+            // שורה ריקה לא תופסת מקום
+            for (v in listOf(evidenceView, warningView)) v.visibility = if (v.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             warningView.setTextColor(if (r.optString("warning_level") == "orange") Color.rgb(192, 88, 0) else Color.RED)
             briefView.text = r.optString("brief")
+            briefView.visibility = if (briefView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             val count = r.optInt("count")
             infoView.text = if (count > 0) t("Result ${r.optInt("index")} of $count", "תוצאה ${r.optInt("index")} מתוך $count") +
                 (if (r.optBoolean("has_tie")) t("  -  another result has the same score!", "  -  לתוצאה נוספת יש אותו ציון!") else "")
