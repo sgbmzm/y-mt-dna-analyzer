@@ -755,6 +755,46 @@ def contradiction_level(ev):
     return ""
 
 
+def negatives_meaning(ev):
+    """הסבר במילים פשוטות (לחלון כל הפרטים): מה המשמעות של השליליים במסלול, וכמה הם סותרים את התוצאה"""
+    tested = ev["path_pos"] + ev["path_neg"]
+    neg = ev["path_neg"]
+    pct = f"{100 * neg / tested:.0f}%" if tested else "0%"
+    lines = [T("A negative SNP = the file shows the ancestral (old) letter at a place where this branch has a mutation. "
+               "Every negative on the path seemingly says \"not this branch\", but a few of them are normal: "
+               "reading errors, mostly in chips and low-coverage files.",
+               "ווריאנט שלילי = בקובץ מופיעה האות הקדומה (הישנה) במקום שבו לענף הזה יש מוטציה. "
+               "כל שלילי במסלול אומר לכאורה \"לא הענף הזה\", אבל כמה שליליים הם דבר רגיל: "
+               "טעויות קריאה, בעיקר בשבב ובקבצים עם כיסוי נמוך."),
+             T(f"On the path to this branch {tested} SNPs were tested: {ev['path_pos']} positive and {neg} negative ({pct}).",
+               f"במסלול לענף הזה נבדקו {tested} ווריאנטים: {ev['path_pos']} חיוביים ו-{neg} שליליים ({pct}).")]
+    level = contradiction_level(ev)
+    if not neg:
+        lines.append(T("Do they contradict the result? No - there are no negatives on the path.",
+                       "האם הם סותרים את התוצאה? לא - אין שליליים במסלול."))
+    elif not level:
+        lines.append(T("Do they contradict the result? No - only a few, as expected from reading errors. The result is not affected.",
+                       "האם הם סותרים את התוצאה? לא - יש מעט, כמו שמצפים מטעויות קריאה. התוצאה לא מושפעת."))
+    elif level == "orange":
+        lines.append(T("Do they contradict the result? Probably not - there are quite a few, but they are scattered on different branches "
+                       "and no branch on the path is all negative. This is what reading errors look like. "
+                       "The result is probably right; a targeted test of a few of them can confirm.",
+                       "האם הם סותרים את התוצאה? כנראה שלא - יש לא מעט, אבל הם מפוזרים בענפים שונים, ואין ענף במסלול שכולו שלילי. "
+                       "כך נראות טעויות קריאה. התוצאה כנראה נכונה; בדיקה ממוקדת של כמה מהם יכולה לאשר."))
+    else:
+        strong = [n for n, c in ev.get("negative_counts", {}).items() if c >= WARN_BRANCH_NEG]
+        lines.append(T("Do they contradict the result? Yes, really - in these branches on the path everything that was tested is negative: "
+                       + ", ".join(strong[:6]) + ". The result may be wrong at this point. "
+                       "It is worth checking these SNPs (in the reads, or by a targeted test).",
+                       "האם הם סותרים את התוצאה? כן, באמת - בענפים האלה במסלול כל מה שנבדק שלילי: "
+                       + ", ".join(strong[:6]) + ". ייתכן שהתוצאה לא נכונה מהנקודה הזו. "
+                       "כדאי לבדוק את הווריאנטים האלה (בקריאות, או בבדיקה ממוקדת)."))
+    if ev.get("final_neg"):
+        lines.append(T(f"{ev['final_neg']} negatives on the branch itself are not counted (the branch may split in the future).",
+                       f"{ev['final_neg']} שליליים בענף עצמו לא נספרים (אולי הענף יתפצל בעתיד)."))
+    return lines
+
+
 def contradiction_warning(ev):
     """אזהרה (או "") כשהענף שנמצא סותר הרבה ווריאנטים שליליים במסלול שלו"""
     level = contradiction_level(ev)
@@ -1171,9 +1211,11 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     warning_level = ""
     evidence = ""
     neg_list = ""
+    neg_meaning = []
     is_para = False
     if positives is not None and negatives is not None:
         ev = path_evidence(name, positives, negatives, yfull_tree_data)
+        neg_meaning = negatives_meaning(ev)
         warning = contradiction_warning(ev)
         warning_level = contradiction_level(ev)
         evidence = T(f"On the path to this branch: {ev['path_pos']} positive SNPs, {ev['path_neg']} negative",
@@ -1295,12 +1337,11 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     parts += ab_lines + sec_ab
     if ab_category:
         parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
+    if neg_meaning:
+        parts += ["", H + T("What do the negative SNPs mean?", "מה המשמעות של הווריאנטים השליליים?")] + neg_meaning
     if sec_snps:
         parts += ["", H + T("SNPs of the file", "הווריאנטים של הקובץ")] + sec_snps
-        parts.append(T("A few negative SNPs on the path are normal (reading errors, mostly in chips and low-coverage files). "
-                       "A warning is shown only when there are many of them.",
-                       "כמה שליליים במסלול הם דבר רגיל (טעויות קריאה, בעיקר בשבב ובקבצים עם כיסוי נמוך). "
-                       "אזהרה מוצגת רק כשיש הרבה מהם."))
+
     if is_para:
         parts.append(T(f"{name}*: all the sub-branches of {name} that were tested are negative - probably in the branch itself "
                        "(paragroup, as in YSEQ Clade Finder)",
@@ -1311,10 +1352,11 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
                        "בקובצי שבב ובקבצים עם כיסוי נמוך חלק מהם יכולים להיות טעויות קריאה. ראה עזרה."))
     full_details = "\n".join(x for x in parts if x is not None)
     details = "\n".join(brief)
-    # אזהרה כתומה (שליליים מפוזרים): במסך הראשי רק שורה אחת, ההסבר בחלון הפרטים
+    # שליליים מפוזרים (כתום) - כנראה טעויות קריאה: לא במסך הראשי (מבלבל), רק ההסבר בחלון הפרטים.
+    # במסך הראשי נשארת רק סתירה ממשית (אדום)
     if warning_level == "orange":
-        warning = T("Note: the negatives are scattered on different branches - some may be reading errors (see All details)",
-                    "שים לב: השליליים מפוזרים בענפים שונים - חלקם אולי טעויות קריאה (ראה כל הפרטים)")
+        warning, warning_level = "", ""
+        evidence = T("The SNPs in the file support this branch", "הווריאנטים בקובץ תומכים בענף הזה")
 
     # בדיקה בטוחה עם wrap-around
     next_index = (final_clade_index + 1) % len(clades)

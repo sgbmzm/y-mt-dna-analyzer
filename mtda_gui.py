@@ -99,9 +99,9 @@ def run_gui(state=None, parent=None, on_lang=None):
             if color == "blue":
                 progress_bar.say(text)
             elif color == "red":
-                progress_bar.fail(text)
-            else:
-                progress_bar.note(text, "dark green" if color == "green" else "gray25")
+                progress_bar.fail(text, "mt")
+            else:  # סוף עבודה: השורה למעלה מראה את התוצאות הנוכחיות
+                progress_bar.idle()
         else:
             status_label.config(text=text, fg=color)
         root.update()
@@ -314,6 +314,7 @@ def run_gui(state=None, parent=None, on_lang=None):
         path = paths[0] if len(paths) == 1 else paths
         names = ", ".join(Path(x).name for x in paths)
         clear_display()  # קודם כל מנקים את התוצאות הקודמות, ורק אחר כך קוראים את הקובץ החדש
+        g["source_name"] = names
         set_status(L(f"Reading {names} ...", f"קורא את {names} ..."), "blue")
         if vcf_cov is None and isinstance(path, str) and re.search(r"\.vcf(\.gz)?$", path, re.I):
             vcf_cov = "full"
@@ -406,6 +407,7 @@ def run_gui(state=None, parent=None, on_lang=None):
                 return
             g["sample"] = sample
             g["file_text"] = label
+            g["source_name"] = L("pasted sequence", "רצף שהודבק") if looks_like_sequence(text) else L("typed mutations", "מוטציות שהוקלדו")
             file_label.config(text=label, fg="green")
             calculate()
 
@@ -414,6 +416,7 @@ def run_gui(state=None, parent=None, on_lang=None):
     def clear_display():
         """ניקוי כל התוצאות של הדגימה הקודמת מהמסך (לפני טעינת דגימה חדשה)"""
         g["sample"], g["results"], g["selected"], g["file_text"] = None, [], None, None
+        progress_bar.clear_result("mt")  # השורה שבראש החלון: אין יותר תוצאה של הקו האימהי
         rtl_segments.clear()
         file_label.config(text=L("No DNA file loaded", "לא נטען קובץ DNA"), fg="red")
         range_label.config(text="")
@@ -426,6 +429,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     def unload():
         clear_display()
+        progress_bar.clear_result("mt", L("none (cleared)", "אין (נוקה)"))
         set_status(L("Ready.", "מוכן."), "green")
 
     def calculate():
@@ -464,6 +468,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             extra_he = "" if not shown else f"   ({lvl_he}: {best}, {pct})"
             set_status(L(f"Haplogroup: {safe}{extra_en}", f"הפלוגרופ: {safe}{extra_he}"), "green")
             g["result_name"] = safe  # לשורת הסיכום בפס ההתקדמות
+            progress_bar.set_result("mt", safe, g.get("source_name", ""))
             # התוצאה הגדולה היא תמיד הענף הוודאי. ענף עמוק יותר שאינו ודאי מוצג קטן ובסימן שאלה
             result_var.set(safe)
             note = broad_note(mtree, sample, g["results"])
