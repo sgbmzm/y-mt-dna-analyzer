@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private val REQ_DB = 4
     private val REQ_CRAM = 21
     private val REQ_SAVE_CRAM = 22
+    private val REQ_CRAM_REFERENCE = 23
+    private var pendingCram: Uri? = null
     private var cramBam: File? = null
     private var cramName = "extracted_Y_MT.bam"
     private lateinit var saveCramButton: Button
@@ -184,7 +186,7 @@ class MainActivity : Activity() {
         root.addView(HorizontalScrollView(this).apply { addView(top) })
 
         val cramActions = LinearLayout(this)
-        cramActions.addView(button(t("Choose MyHeritage CRAM", "בחר קובץ CRAM של מייהירטייג")) {
+        cramActions.addView(button(t("Open CRAM file", "בחר קובץ CRAM")) {
             if (!busy) pick(REQ_CRAM)
         })
         saveCramButton = button(t("Save extracted BAM", "שמור BAM שחולץ")) {
@@ -245,7 +247,7 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            if (req != REQ_DB && req != REQ_OPEN_Y && req != REQ_CRAM) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            if (req != REQ_DB && req != REQ_OPEN_Y && req != REQ_CRAM && req != REQ_CRAM_REFERENCE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
         startActivityForResult(i, req)
     }
@@ -256,6 +258,12 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK || data == null) return
         if (requestCode == REQ_CRAM) {
             data.data?.let { importCram(it) }
+            return
+        }
+        if (requestCode == REQ_CRAM_REFERENCE) {
+            val source = pendingCram
+            pendingCram = null
+            if (source != null) data.data?.let { importCram(source, it) }
             return
         }
         if (requestCode == REQ_SAVE_CRAM) {
@@ -289,7 +297,8 @@ class MainActivity : Activity() {
                     when (requestCode) {
                         REQ_OPEN_Y -> { showLine(0); y.analyzeFile(paths[0], "", "") }
                         REQ_OPEN_MT -> { showLine(1); mt.open(paths) }
-                        else -> openPaths(paths)
+                        else -> if (paths.size == 1 && paths[0].endsWith(".bam", true)) inspectBam(paths[0])
+                                else openPaths(paths)
                     }
                 }
             } catch (e: Throwable) {
@@ -298,7 +307,47 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun importCram(uri: Uri) {
+    private fun inspectBam(path: String) {
+        val engine = File(applicationInfo.nativeLibraryDir, "libymt_samtools.so")
+        runPython(t("Checking mapped BAM records…", "בודק רשומות BAM ממופות…"), call = {
+            val counts = JSONObject(Python.getInstance().getModule("cram_import")
+                .callAttr("inspect_bam_android", path, engine.path).toString())
+            counts.put("ok", true).toString()
+        }) { counts ->
+            if (!counts.optBoolean("ok")) {
+                status(counts.optString("error"), Color.RED)
+                return@runPython
+            }
+            val summary = listOf("Y", "MT", "Y-alt").joinToString("\n") { "$it: ${counts.optLong(it)}" }
+            AlertDialog.Builder(this).setTitle("BAM").setMessage(summary).setPositiveButton("OK", null).show()
+            analyzeMappedBam(path, counts.optLong("Y"), counts.optLong("MT"))
+        }
+    }
+
+    private fun analyzeMappedBam(path: String, yCount: Long, mtCount: Long) {
+        if (mtCount > 0 && yCount > 0) {
+            openPaths(listOf(path))
+        } else if (mtCount > 0) {
+            y.clear(t("No Y reads.", "אין קריאות Y."))
+            showLine(1)
+            mt.open(listOf(path))
+        } else {
+            mt.clear()
+            showLine(0)
+            if (yCount > 0) y.analyzeFile(path, "", "")
+            else y.clear(t("No primary Y reads.", "אין קריאות בכרומוזום Y הראשי."))
+        }
+    }
+
+    private fun offerCramReference(uri: Uri, details: String) {
+        AlertDialog.Builder(this).setTitle("CRAM").setMessage(details)
+            .setPositiveButton(t("Choose reference FASTA", "בחר ייחוס FASTA")) { _, _ ->
+                pendingCram = uri
+                pick(REQ_CRAM_REFERENCE)
+            }.setNegativeButton(t("Close", "סגור"), null).show()
+    }
+
+    private fun importCram(uri: Uri, reference: Uri? = null) {
         if (busy) return
         val display = displayName(uri)
         val work = File(cacheDir, "ymt-cram-" + java.util.UUID.randomUUID()).apply { mkdirs() }
@@ -315,23 +364,36 @@ class MainActivity : Activity() {
                     }
                 }
                 val engine = File(applicationInfo.nativeLibraryDir, "libymt_samtools.so")
+                val localReference = reference?.let { selected ->
+                    val suffix = if (displayName(selected).endsWith(".gz", true)) ".gz" else ""
+                    File(work, "reference.fa" + suffix).also { file ->
+                        requireNotNull(contentResolver.openInputStream(selected)).use { input ->
+                            file.outputStream().use { input.copyTo(it) }
+                        }
+                    }
+                }
                 val result = JSONObject(Python.getInstance().getModule("cram_import")
-                    .callAttr("extract_android", source.path, work.path, refs.path, engine.path).toString())
+                    .callAttr("extract_android", source.path, work.path, refs.path, engine.path, localReference?.path).toString())
                 result.put("ok", true).toString()
             } finally {
                 source.delete()
                 refs.deleteRecursively()
                 File(work, "ref").deleteRecursively()
+                work.listFiles()?.filter { it.name.startsWith("reference.fa") || it.name.startsWith("verified-reference.fa") || it.name.startsWith("selected.fa") }
+                    ?.forEach { it.delete() }
             }
         }) { result ->
             if (!result.optBoolean("ok")) {
                 work.deleteRecursively()
-                status(result.optString("error"), Color.RED)
+                val error = result.optString("error")
+                status(error, Color.RED)
+                if (reference == null && error.contains("samtools view")) offerCramReference(uri, error)
                 return@runPython
             }
             val states = result.getJSONObject("status")
             fun count(key: String) = states.getJSONObject(key).optLong("count")
-            val summary = listOf("Y", "MT").joinToString("\n") { key ->
+            val keys = listOf("Y", "MT", "Y-alt")
+            val summary = result.optString("build").takeUnless { it == "null" || it.isBlank() }.orEmpty() + "\n" + keys.joinToString("\n") { key ->
                 val state = states.getJSONObject(key)
                 val value = when (state.optString("state")) {
                     "count" -> t("${count(key)} mapped records", "${count(key)} רשומות ממופות")
@@ -339,9 +401,13 @@ class MainActivity : Activity() {
                     "ambiguous" -> t("ambiguous chromosome name", "יש יותר משם אפשרי אחד")
                     else -> t("reference not supported", "רצף הייחוס אינו נתמך")
                 }
-                "$key: $value"
+                "$key: $value " + state.optString("verification")
             }
-            AlertDialog.Builder(this).setTitle("CRAM").setMessage(summary).setPositiveButton("OK", null).show()
+            if (reference == null && keys.any { states.getJSONObject(it).optString("state") == "reference" }) {
+                offerCramReference(uri, summary)
+            } else {
+                AlertDialog.Builder(this).setTitle("CRAM").setMessage(summary).setPositiveButton("OK", null).show()
+            }
             if (result.isNull("bam")) {
                 work.deleteRecursively()
                 return@runPython
@@ -352,17 +418,7 @@ class MainActivity : Activity() {
             cramName = display.substringBeforeLast('.') + "_Y_MT.bam"
             saveCramButton.isEnabled = true
             previous?.parentFile?.deleteRecursively()
-            if (count("MT") > 0 && count("Y") > 0) {
-                openPaths(listOf(bam.path))
-            } else if (count("MT") > 0) {
-                y.clear(t("No Y reads.", "אין קריאות Y."))
-                showLine(1)
-                mt.open(listOf(bam.path))
-            } else {
-                mt.clear()
-                showLine(0)
-                y.analyzeFile(bam.path, "", "")
-            }
+            analyzeMappedBam(bam.path, count("Y"), count("MT"))
         }
     }
 

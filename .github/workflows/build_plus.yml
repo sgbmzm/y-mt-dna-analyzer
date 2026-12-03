@@ -113,4 +113,4 @@ jobs:
           tag="cram-plus-${GITHUB_RUN_NUMBER}"
           gh release create "$tag" release/* --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "Y-mt DNA Analyzer Plus $GITHUB_RUN_NUMBER" \
-            --notes "Separate Plus builds with dedicated MyHeritage CRAM import and BAM/BAI export."
+            --notes "Separate Plus builds with local GRCh37 and GRCh38 CRAM import and BAM/BAI export."

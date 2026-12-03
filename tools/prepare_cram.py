@@ -29,24 +29,40 @@ ref = root / "ref"
 ref.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory() as directory:
     temp = Path(directory)
-    for name, (_, length, md5) in REFERENCES.items():
-        out = ref / (md5 + ".gz")
-        if out.exists():
-            continue
-        path = temp / name
-        if name == "Y":
-            download("https://hgdownload.soe.ucsc.edu/goldenPath/hg19/chromosomes/chrY.fa.gz", path)
-            with gzip.open(path, "rb") as fasta:
-                next(fasta)
-                seq = bytearray(b"".join(fasta.read().split()).upper())
-            for start, end in ((10000, 2649520), (59034049, 59363566)):
-                seq[start:end] = b"N" * (end - start)
-        else:
-            download(f"https://www.ebi.ac.uk/ena/cram/md5/{md5}", path)
-            seq = b"".join(path.read_bytes().split()).upper()
-        if len(seq) != length or hashlib.md5(seq).hexdigest() != md5:
-            raise ValueError(f"Reference checksum mismatch: {name}")
-        out.write_bytes(gzip.compress(seq, mtime=0))
+    from mtda_core import load_rcrs
+
+    def fasta(build, chromosome):
+        path = temp / f"{build}-{chromosome}.gz"
+        if not path.exists():
+            download(f"https://hgdownload.soe.ucsc.edu/goldenPath/{build}/chromosomes/{chromosome}.fa.gz", path)
+        with gzip.open(path, "rb") as stream:
+            next(stream)
+            return bytearray(b"".join(stream.read().split()).upper())
+
+    masks = {
+        "1fa3474750af0948bdf97d5a0ee52e51": ((10000, 2649520), (59034049, 59363566)),
+        "ce3e31103314a704255f3cd90369ecce": ((10000, 2781479), (56887902, 57217415)),
+    }
+    for name, (_, variants) in REFERENCES.items():
+        for build, length, md5 in variants:
+            out = ref / (md5 + ".gz")
+            if out.exists():
+                seq = gzip.decompress(out.read_bytes())
+            elif name == "Y":
+                seq = fasta("hg19" if build == "GRCh37" else "hg38", "chrY")
+                for start, end in masks.get(md5, ()):
+                    seq[start:end] = b"N" * (end - start)
+            elif build == "rCRS":
+                seq = load_rcrs().upper().encode("ascii")
+            elif name == "MT":
+                seq = fasta("hg19", "chrM")
+            else:
+                seq = fasta("hg38", "chrY_KI270740v1_random")
+            if len(seq) != length or hashlib.md5(seq).hexdigest() != md5:
+                raise ValueError(f"Reference checksum mismatch: {name} ({build}, {md5})")
+            if not out.exists():
+                out.write_bytes(gzip.compress(seq, mtime=0))
+            print(f"{name} {build}: {length} {md5}", flush=True)
     if sys.platform == "win32":
         version = "1.23.1"
         name = f"samtools-{version}-windows-ucrt64"
