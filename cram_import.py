@@ -8,13 +8,66 @@ import shutil
 import subprocess
 import sys
 
+# Per target: recognized header names, then named builds and exact sequence digests.
 REFERENCES = {
-    "Y": (("Y", "chrY"), 59373566, "1fa3474750af0948bdf97d5a0ee52e51"),
-    "MT": (("MT", "chrM", "M", "chrMT"), 16569, "c68f52674c9fb33aef52dcf399755519"),
+    "Y": (("Y", "chrY", "24", "chr24", "NC_000024.9", "NC_000024.10"),
+          (("GRCh37", 59373566, "1fa3474750af0948bdf97d5a0ee52e51"),
+           ("GRCh37", 59373566, "1e86411d73e6f00a10590f976be01623"),
+           ("GRCh38", 57227415, "ce3e31103314a704255f3cd90369ecce"),
+           ("GRCh38", 57227415, "b2b7e6369564d89059e763cd6e736837"))),
+    "MT": (("MT", "chrM", "M", "chrMT", "NC_012920.1", "NC_012920", "chrM_rCRS"),
+           (("rCRS", 16569, "c68f52674c9fb33aef52dcf399755519"),
+            ("UCSC hg19 Yoruba", 16571, "d2ed829b8a1628d16cbeee88e88e39eb"))),
+    "Y-alt": (("chrY_KI270740v1_random", "KI270740.1", "KI270740", "HSCHRYPAR_Y_1"),
+              (("GRCh38", 37240, "69e42252aead509bf56f1ea6fda91405"),)),
 }
 
 
-def extract(source, work, assets, executable, progress=lambda message: None):
+def sequence_dictionary(header):
+    return [dict(field.split(":", 1) for field in line.split("\t")[1:] if ":" in field)
+            for line in header.splitlines() if line.startswith("@SQ\t")]
+
+
+def genome_build(sequences):
+    signatures = {
+        "1": {"249250621": "GRCh37", "248956422": "GRCh38"},
+        "2": {"243199373": "GRCh37", "242193529": "GRCh38"},
+        "Y": {"59373566": "GRCh37", "57227415": "GRCh38"},
+    }
+    builds = {build for tags in sequences
+              if (build := signatures.get(tags.get("SN", "").removeprefix("chr"), {}).get(tags.get("LN")))}
+    return next(iter(builds)) if len(builds) == 1 else None
+
+
+def run_samtools(executable, *args, cwd=None, env=None):
+    env = dict(os.environ if env is None else env)
+    if "LD_LIBRARY_PATH_ORIG" in env:
+        env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+    elif getattr(sys, "frozen", False):
+        env.pop("LD_LIBRARY_PATH", None)
+    result = subprocess.run([str(executable), *map(str, args)], cwd=cwd, env=env,
+                            capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if result.returncode:
+        raise RuntimeError(f"samtools {args[0]}: {result.stderr.strip()}")
+    return result.stdout
+
+
+def idxstats(text):
+    return {row[0]: int(row[2]) for line in text.splitlines()
+            if len(row := line.split("\t")) == 4}
+
+
+def inspect_bam(path, executable):
+    counts = idxstats(run_samtools(executable, "idxstats", Path(path).resolve()))
+    return {key: sum(counts.get(name, 0) for name in aliases)
+            for key, (aliases, _) in REFERENCES.items()}
+
+
+def inspect_bam_android(path, executable):
+    return json.dumps(inspect_bam(path, executable))
+
+def extract(source, work, assets, executable, progress=lambda message: None, local_reference=None):
     source, work, assets = map(lambda p: Path(p).resolve(), (source, work, assets))
     executable = Path(executable).resolve()
     with source.open("rb") as stream:
@@ -24,28 +77,42 @@ def extract(source, work, assets, executable, progress=lambda message: None):
     ref_dir.mkdir()
     env = dict(os.environ, REF_PATH=str(ref_dir / "%s"),
                REF_CACHE=str(work / "ref-cache" / "%s"))
-    if "LD_LIBRARY_PATH_ORIG" in env:
-        env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
-    elif getattr(sys, "frozen", False):
-        env.pop("LD_LIBRARY_PATH", None)
-
     def run(*args):
-        result = subprocess.run([str(executable), *map(str, args)], cwd=work, env=env,
-                                capture_output=True, text=True, encoding="utf-8",
-                                errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if result.returncode:
-            raise RuntimeError(f"samtools {args[0]}: {result.stderr.strip()}")
-        return result.stdout
+        return run_samtools(executable, *args, cwd=work, env=env)
 
     progress("header")
     header = run("view", "-H", source)
-    sequences = []
-    for line in header.splitlines():
-        if line.startswith("@SQ\t"):
-            sequences.append(dict(field.split(":", 1) for field in line.split("\t")[1:] if ":" in field))
+    sequences = sequence_dictionary(header)
     names, status = {}, {}
-    for label, (aliases, length, md5) in REFERENCES.items():
-        matches = [tags for tags in sequences if tags.get("SN") in aliases]
+    build = genome_build(sequences)
+    fallback = None
+    if local_reference:
+        original = Path(local_reference).resolve()
+        fallback = work / "reference.fa"
+        if original == fallback:
+            fallback = work / "verified-reference.fa"
+        with original.open("rb") as source_ref:
+            compressed = source_ref.read(2) == b"\x1f\x8b"
+        if compressed:
+            with gzip.open(original, "rb") as inp, fallback.open("wb") as out:
+                shutil.copyfileobj(inp, out)
+        else:
+            try:
+                os.link(original, fallback)
+            except OSError:
+                shutil.copyfile(original, fallback)
+        reference_sequences = {tags["SN"]: tags for tags in sequence_dictionary(run("dict", fallback))}
+        for tags in sequences:
+            local = reference_sequences.get(tags["SN"])
+            if local and (local["LN"] != tags["LN"] or
+                          (tags.get("M5") and local["M5"].lower() != tags["M5"].lower())):
+                raise ValueError(f"Local FASTA sequence does not match the CRAM header: {tags['SN']}")
+        run("faidx", fallback)
+    generated = work / "selected.fa"
+    for label, (aliases, variants) in REFERENCES.items():
+        known_digests = {variant[2] for variant in variants}
+        matches = [tags for tags in sequences if tags.get("SN") in aliases
+                   or tags.get("M5", "").lower() in known_digests]
         if not matches:
             status[label] = {"state": "missing"}
             continue
@@ -53,38 +120,73 @@ def extract(source, work, assets, executable, progress=lambda message: None):
             status[label] = {"state": "ambiguous"}
             continue
         tags = matches[0]
-        if tags.get("LN") != str(length) or tags.get("M5", "").lower() != md5:
-            status[label] = {"state": "reference", "md5": tags.get("M5", "—")}
+        md5 = tags.get("M5", "").lower()
+        candidates = [variant for variant in variants if str(variant[1]) == tags.get("LN")
+                      and (not md5 or variant[2] == md5)]
+        if fallback and tags["SN"] not in reference_sequences and len(candidates) != 1:
+            status[label] = {"state": "reference", "md5": md5 or "—"}
             continue
-        with gzip.open(assets / (md5 + ".gz"), "rb") as compressed:
-            reference = compressed.read(length + 1)
-        if len(reference) != length or hashlib.md5(reference).hexdigest() != md5:
-            raise ValueError("The bundled reference is damaged: " + label)
-        (ref_dir / md5).write_bytes(reference)
+        if len(candidates) != 1 and fallback is None:
+            status[label] = {"state": "reference", "md5": md5 or "—"}
+            continue
+        verification = "local reference (HTSlib)"
+        if len(candidates) == 1 and (md5 or fallback is None):
+            reference_build, length, expected = candidates[0]
+            with gzip.open(assets / (expected + ".gz"), "rb") as compressed:
+                reference = compressed.read(length + 1)
+            if len(reference) != length or hashlib.md5(reference).hexdigest() != expected:
+                raise ValueError("The bundled reference is damaged: " + label)
+            if md5:
+                (ref_dir / expected).write_bytes(reference)
+                verification = reference_build + " · MD5 " + expected
+            else:
+                with generated.open("ab") as fasta:
+                    fasta.write(b">" + tags["SN"].encode("utf-8") + b"\n" + reference + b"\n")
+                verification = reference_build + " · HTSlib slice check"
         names[label] = tags["SN"]
+        status[label] = {"verification": verification}
 
     if not names:
-        return {"status": status, "bam": None}
+        return {"status": status, "bam": None, "build": build}
 
     index = next((p for p in (Path(str(source) + ".crai"), source.with_suffix(".crai"))
                   if p.is_file()), None)
-    if index is None:
+    temporary_index = work / "source.crai"
+    def make_index():
         progress("index")
-        index = work / "source.crai"
-        run("index", "-o", index, source)
+        run("index", "-o", temporary_index, source)
+        return temporary_index
+
+    if index is None:
+        index = make_index()
+    reference_path = fallback or (generated if generated.exists() else None)
+    if reference_path == generated:
+        run("faidx", generated)
+    reference_args = ("-T", reference_path) if reference_path else ()
     progress("extract")
     bam = work / "Y_MT.bam"
-    run("view", "-M", "-b", "-F", "4", "-o", bam, "-X", source, index, *names.values())
+
+    def decode(cram_index):
+        run("view", "-M", "-b", "-F", "4", *reference_args, "-o", bam, "-X",
+            source, cram_index, *names.values())
+
+    try:
+        decode(index)
+    except RuntimeError as error:
+        if index != temporary_index and "index" in str(error).lower():
+            decode(make_index())
+        else:
+            raise RuntimeError(f"{error}\nAn exact local reference FASTA may be required, "
+                               "including for CRAM slices containing other chromosomes.") from error
     run("index", bam)
-    counts = {row[0]: int(row[2]) for line in run("idxstats", bam).splitlines()
-              if len(row := line.split("\t")) == 4}
+    counts = idxstats(run("idxstats", bam))
     for label, name in names.items():
-        status[label] = {"state": "count", "count": counts[name]}
-    return {"status": status, "bam": str(bam) if any(counts[name] for name in names.values()) else None}
+        status[label].update(state="count", count=counts[name])
+    return {"status": status, "bam": str(bam) if any(counts[name] for name in names.values()) else None, "build": build}
 
 
-def extract_android(source, work, assets, executable):
-    return json.dumps(extract(source, work, assets, executable))
+def extract_android(source, work, assets, executable, local_reference=None):
+    return json.dumps(extract(source, work, assets, executable, local_reference=local_reference))
 
 
 def save_bam(source, destination):

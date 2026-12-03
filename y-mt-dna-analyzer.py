@@ -104,11 +104,56 @@ def main(keep=None):
             progress_bar.clear_result("y", L("none (this kind of file has no Y-DNA)", "אין (בסוג הקובץ הזה אין Y-DNA)"))
             status.finish()
             return
+        executable = cram_executable()
+        if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".bam" and executable.is_file():
+            check_bam(paths[0], executable)
+            return
+        analyze_paths(paths, names)
+
+    def cram_executable():
+        return Path(__file__).resolve().parent / "cram_assets" / "bin" / (
+            "samtools.exe" if sys.platform == "win32" else "samtools")
+
+    def check_bam(path, executable):
+        dialog = tk.Toplevel(root)
+        dialog.title("BAM")
+        dialog.transient(root)
+        dialog.protocol("WM_DELETE_WINDOW", lambda: None)
+        dialog.grab_set()
+        tk.Label(dialog, text=L("Checking mapped records…", "בודק רשומות ממופות…"),
+                 padx=20, pady=20).pack()
+        bar = ttk.Progressbar(dialog, mode="indeterminate")
+        bar.pack(fill="x", padx=20, pady=(0, 15))
+        bar.start()
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(cram_import.inspect_bam, path, executable)
+
+        def finish():
+            if not future.done():
+                dialog.after(100, finish)
+                return
+            executor.shutdown(wait=False)
+            dialog.destroy()
+            try:
+                counts = future.result()
+            except Exception as error:
+                messagebox.showerror("BAM", str(error), parent=root)
+                return
+            messagebox.showinfo("BAM", "\n".join(f"{key}: {count:,}" for key, count in counts.items()), parent=root)
+            analyze_paths([path], Path(path).name, counts)
+
+        dialog.after(100, finish)
+
+    def analyze_paths(paths, names, counts=None):
         status.start(L("File: ", "קובץ: ") + names, [MT_STEP, Y_STEP])
         status.step(0, L("Reading the file for mtDNA ...", "קורא את הקובץ ל-mtDNA ..."))
         notebook.select(f_mt)
         root.update()
-        parts["mt"]["open_paths"](paths)
+        if counts is None or counts["MT"]:
+            parts["mt"]["open_paths"](paths)
+        else:
+            parts["mt"]["clear"]()
+            progress_bar.clear_result("mt", L("No MT reads", "אין קריאות MT"))
         if "y" not in parts:
             status.step(1)
             progress_bar.clear_result("y", L("not available (a library is missing - see the Y-DNA tab)",
@@ -118,8 +163,13 @@ def main(keep=None):
         status.step(1, L("Reading the file for Y-DNA ...", "קורא את הקובץ ל-Y-DNA ..."))
         notebook.select(f_y)
         root.update()
-        keep["y_path"] = paths[0]
-        parts["y"].load_user_dna_file(paths[0])
+        if counts is None or counts["Y"]:
+            keep["y_path"] = paths[0]
+            parts["y"].load_user_dna_file(paths[0])
+        else:
+            keep.pop("y_path", None)
+            parts["y"].reset_user()
+            progress_bar.clear_result("y", L("No Y reads", "אין קריאות Y"))
         status.finish()
 
     tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
@@ -159,12 +209,13 @@ def main(keep=None):
             except OSError as error:
                 messagebox.showerror("BAM", str(error), parent=root)
 
-    def open_cram():
-        path = filedialog.askopenfilename(parent=root, filetypes=[("CRAM", "*.cram")])
+    def open_cram(path=None, reference=None):
+        if path is None:
+            path = filedialog.askopenfilename(parent=root, filetypes=[("CRAM", "*.cram")])
         if not path:
             return
         base = Path(__file__).resolve().parent / "cram_assets"
-        executable = base / "bin" / ("samtools.exe" if sys.platform == "win32" else "samtools")
+        executable = cram_executable()
         if not executable.is_file():
             messagebox.showerror("CRAM", L("Bundled CRAM tools are missing.", "רכיבי פענוח CRAM חסרים בחבילה."), parent=root)
             return
@@ -181,7 +232,7 @@ def main(keep=None):
         bar.pack(fill="x", padx=24, pady=(0, 18))
         bar.start()
         executor = ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(cram_import.extract, path, temporary.name, base / "ref", executable)
+        future = executor.submit(cram_import.extract, path, temporary.name, base / "ref", executable, local_reference=reference)
 
         def finish():
             if not future.done():
@@ -193,6 +244,8 @@ def main(keep=None):
                 result = future.result()
             except Exception as error:
                 temporary.cleanup()
+                if reference is None and isinstance(error, RuntimeError) and offer_reference(path, str(error)):
+                    return
                 messagebox.showerror("CRAM", str(error), parent=root)
                 return
             messages = {
@@ -204,6 +257,13 @@ def main(keep=None):
             details = "\n".join(f"{key}: " + (L(f"{counts[key]:,} mapped records", f"{counts[key]:,} רשומות ממופות")
                                  if item["state"] == "count" else messages[item["state"]])
                                  for key, item in result["status"].items())
+            details = (result["build"] or L("Genome build unknown", "הרכבת הגנום לא זוהתה")) + "\n" + details
+            details += "".join(f"\n{key}: {item['verification']}" for key, item in result["status"].items()
+                               if item.get("verification"))
+            if reference is None and any(item["state"] == "reference" for item in result["status"].values()):
+                if offer_reference(path, details):
+                    temporary.cleanup()
+                    return
             messagebox.showinfo("CRAM", details, parent=root)
             bam = result["bam"]
             if not bam:
@@ -236,8 +296,19 @@ def main(keep=None):
 
         dialog.after(100, finish)
 
+    def offer_reference(path, details):
+        if not messagebox.askyesno("CRAM", details + "\n\n" +
+                                   L("Choose an exact local reference FASTA and retry?",
+                                     "לבחור קובץ FASTA מקומי של הייחוס המדויק ולנסות שוב?"), parent=root):
+            return False
+        reference = filedialog.askopenfilename(parent=root, filetypes=[("FASTA", "*.fa *.fasta *.fna *.fa.gz *.fasta.gz"), ("All files", "*")])
+        if not reference:
+            return False
+        open_cram(path, reference)
+        return True
+
     import cram_import
-    tk.Button(top, text=L("Choose MyHeritage CRAM", "בחר קובץ CRAM של מייהירטייג"),
+    tk.Button(top, text=L("Open CRAM file", "בחר קובץ CRAM"),
               command=open_cram).pack(side="left", padx=4)
     save_cram_button = tk.Button(top, text=L("Save extracted BAM", "שמור BAM שחולץ"),
                                  command=save_extracted_bam,

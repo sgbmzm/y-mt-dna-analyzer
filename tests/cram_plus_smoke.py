@@ -1,4 +1,4 @@
-"""Exercise the actual packaged decoder against synthetic alignments."""
+"""Run the distributed decoder on synthetic alignments with checked references."""
 import gzip
 from pathlib import Path
 import subprocess
@@ -7,7 +7,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cram_import import REFERENCES, extract, save_bam
+from cram_import import REFERENCES, extract, inspect_bam, save_bam
+from mtda_core import bam_detect_info as mt_info, bam_pileup
+from yda_core import bam_detect_info as y_info, bam_count_alleles
 
 ASSETS = ROOT / "cram_assets"
 ENGINE = ASSETS / "bin" / ("samtools.exe" if sys.platform == "win32" else "samtools")
@@ -17,54 +19,127 @@ def samtools(*args):
     return subprocess.check_output([str(ENGINE), *map(str, args)], text=True)
 
 
-with tempfile.TemporaryDirectory() as temporary:
-    root = Path(temporary)
-    fasta = root / "source.fa"
-    seqs = {k: gzip.decompress((ASSETS / "ref" / (v[2] + ".gz")).read_bytes())
-            for k, v in REFERENCES.items()}
+def run_case(root, profile, scenario, expected, padded=0, multi=False):
+    root.mkdir()
+    fasta, sam = root / "source.fa", root / "source.sam"
+    sequences, digests = {}, {}
+    for target, (name, variant) in profile.items():
+        if scenario == "missing-y" and target == "Y":
+            continue
+        digest = REFERENCES[target][1][variant][2]
+        sequences[name] = gzip.decompress((ASSETS / "ref" / (digest + ".gz")).read_bytes())
+        digests[name] = digest
+    if multi:
+        sequences["chrOther"] = b"A" * 500
+    for i in range(max(0, padded - len(sequences))):
+        sequences[f"decoy{i}"] = b"A" * 30
     with fasta.open("wb") as stream:
-        for name, sequence in seqs.items():
+        for name, sequence in sequences.items():
             stream.write(b">" + name.encode() + b"\n")
             for i in range(0, len(sequence), 80):
                 stream.write(sequence[i:i + 80] + b"\n")
     samtools("faidx", fasta)
-    for label, expected in (("paired", (1, 1)), ("mt-only", (0, 1)), ("empty", (0, 0)), ("missing-y", (0, 1))):
-        sam = root / f"{label}.sam"
-        with sam.open("w", encoding="ascii") as stream:
-            stream.write("@HD\tVN:1.6\tSO:coordinate\n")
-            for key, (_, length, md5) in REFERENCES.items():
-                if label != "missing-y" or key != "Y":
-                    stream.write(f"@SQ\tSN:{key}\tLN:{length}\tM5:{md5}\n")
-            for key, n in zip(REFERENCES, expected):
-                if n:
-                    start = 3000000 if key == "Y" else 100
-                    seq = seqs[key][start:start + 30].decode()
-                    stream.write(f"{key}read\t0\t{key}\t{start + 1}\t60\t30M\t*\t0\t0\t{seq}\t" + "I"*30 + "\n")
-        cram = root / f"{label}.cram"
-        samtools("view", "-C", "-T", fasta, "-o", cram, sam)
-        if label == "paired":
-            samtools("index", cram)
-        work = root / label
-        work.mkdir()
-        # Hide the complete fixture reference while decoding.
-        hidden = fasta.with_suffix(".hidden")
-        fasta.rename(hidden)
-        try:
-            result = extract(cram, work, ASSETS / "ref", ENGINE)
-        finally:
-            hidden.rename(fasta)
-        assert tuple(result["status"][k].get("count", 0) for k in REFERENCES) == expected, result
-        assert (result["status"]["Y"]["state"] == "missing") == (label == "missing-y"), result
-        assert bool(result["bam"]) == bool(sum(expected)), result
-        if result["bam"]:
-            output = root / f"{label}.bam"
-            save_bam(result["bam"], output)
-            assert samtools("view", "-c", output).strip() == str(sum(expected))
-            assert output.with_suffix(".bam.bai").is_file()
+    wanted = []
+    with sam.open("w", encoding="ascii") as stream:
+        stream.write("@HD\tVN:1.6\tSO:coordinate\n")
+        for name, sequence in sequences.items():
+            stream.write(f"@SQ\tSN:{name}\tLN:{len(sequence)}\n")
+        for target, (name, _) in profile.items():
+            if expected[target]:
+                start = 3000000 if target == "Y" else 100
+                seq = sequences[name][start:start + 30].decode()
+                record = f"{target}read\t0\t{name}\t{start + 1}\t60\t30M\t*\t0\t0\t{seq}\t" + "I" * 30
+                wanted.append(record)
+                stream.write(record + "\n")
+        if multi:
+            stream.write("other\t0\tchrOther\t1\t60\t30M\t*\t0\t0\t" + "A" * 30 + "\t" + "I" * 30 + "\n")
+    original = root / "original.bam"
+    samtools("view", "-b", "-o", original, sam)
+    assert inspect_bam(original, ENGINE) == expected
+    samtools("index", original)
+    assert inspect_bam(original, ENGINE) == expected
+    cram = root / "source.cram"
+    options = ("--output-fmt-option", "multi_seq_per_slice=1") if multi else ()
+    samtools("view", "-C", "-T", fasta, *options, "-o", cram, sam)
+    if scenario in ("paired", "hg38-195"):
+        samtools("index", cram)
+    if scenario == "bad-index":
+        Path(str(cram) + ".crai").write_bytes(b"not an index")
+    work = root / "work"
+    work.mkdir()
+    hidden = fasta.with_suffix(".hidden")
+    fasta.rename(hidden)
+    try:
+        if multi:
             try:
-                save_bam(result["bam"], output)
-            except FileExistsError:
+                extract(cram, work, ASSETS / "ref", ENGINE)
+            except RuntimeError:
                 pass
             else:
-                raise AssertionError("Existing BAM was overwritten")
-        print(label, "passed", flush=True)
+                raise AssertionError("Fixture should require its additional reference")
+            wrong = root / "wrong.fa"
+            original_ref = hidden.read_bytes()
+            i = original_ref.index(b"\n") + 1
+            wrong.write_bytes(original_ref[:i] + b"X" + original_ref[i + 1:])
+            wrong_work = root / "wrong-work"
+            wrong_work.mkdir()
+            try:
+                extract(cram, wrong_work, ASSETS / "ref", ENGINE, local_reference=wrong)
+            except ValueError as error:
+                assert "does not match" in str(error), error
+            else:
+                raise AssertionError("Wrong local FASTA was accepted")
+            work = root / "fallback"
+            work.mkdir()
+            hidden.rename(fasta)
+            result = extract(cram, work, ASSETS / "ref", ENGINE, local_reference=fasta)
+        else:
+            result = extract(cram, work, ASSETS / "ref", ENGINE)
+    finally:
+        if hidden.exists():
+            hidden.rename(fasta)
+    assert {k: result["status"][k].get("count", 0) for k in REFERENCES} == expected, result
+    assert bool(result["bam"]) == bool(sum(expected.values())), result
+    if scenario == "missing-y":
+        assert result["status"]["Y"]["state"] == "missing"
+    if result["bam"]:
+        output = root / "saved.bam"
+        save_bam(result["bam"], output)
+        assert inspect_bam(output, ENGINE) == expected
+        assert [line.split("\t")[:11] for line in samtools("view", output).splitlines()] == [
+            line.split("\t") for line in wanted]
+        assert output.with_suffix(".bam.bai").is_file()
+        if expected["Y"]:
+            def y_alleles(path):
+                return bam_count_alleles(str(path), y_info(path)["y_index"], [3000001])
+            assert y_alleles(original) == y_alleles(output)
+        if expected["MT"]:
+            def mt_counts(path):
+                info = mt_info(path)
+                return bam_pileup(str(path), info["mt_index"], info["mt_length"])
+            assert mt_counts(original) == mt_counts(output)
+        try:
+            save_bam(result["bam"], output)
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError("Existing BAM was overwritten")
+    print(scenario, "passed", flush=True)
+
+
+hg19 = {"Y": ("Y", 0), "MT": ("MT", 0)}
+hg38 = {"Y": ("chrY", 2), "MT": ("chrM", 0), "Y-alt": ("chrY_KI270740v1_random", 0)}
+with tempfile.TemporaryDirectory() as temporary:
+    root = Path(temporary)
+    for case, profile, counts, padded, multi in (
+        ("paired", hg19, (1, 1, 0), 0, False),
+        ("mt-only", hg19, (0, 1, 0), 0, False),
+        ("empty", hg19, (0, 0, 0), 0, False),
+        ("missing-y", hg19, (0, 1, 0), 0, False),
+        ("bad-index", hg19, (1, 1, 0), 0, False),
+        ("hg38-195", hg38, (1, 1, 1), 195, False),
+        ("hg38-455", hg38, (1, 0, 0), 455, False),
+        ("בדיקה", {"Y": ("Y", 3), "MT": ("chrM", 1)}, (1, 1, 0), 0, False),
+        ("multi-reference", hg38, (1, 1, 1), 0, True),
+    ):
+        run_case(root / case, profile, case, dict(zip(REFERENCES, counts)), padded, multi)

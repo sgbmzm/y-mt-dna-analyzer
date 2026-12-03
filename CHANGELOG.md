@@ -1,3 +1,9 @@
+## 1.1.0 · Plus
+
+- פתיחת CRAM מקומית לפי ייחוס GRCh37 או GRCh38, עם Y ראשי, MT ורצף Y המשני KI270740.1.
+- זיהוי נפרד של קריאות יעד ב־BAM, שימוש חוזר במנועי הניתוח וייצוא BAM ו־BAI.
+- תמיכה בייחוס MT מסוג Yoruba ובבחירת FASTA מקומי כשנדרש לפענוח.
+
 # Changelog
 
 Version numbers: MAJOR.MINOR.PATCH (the number is kept only in `app_version.py`).
