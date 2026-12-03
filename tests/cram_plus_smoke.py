@@ -132,7 +132,7 @@ def run_case(root, profile, scenario, expected, padded=0, multi=False):
             pass
         else:
             raise AssertionError("Existing BAM was overwritten")
-    print(scenario, "passed", flush=True)
+    print("hebrew-path" if scenario == "בדיקה" else scenario, "passed", flush=True)
 
 
 hg19 = {"Y": ("Y", 0), "MT": ("MT", 0)}
