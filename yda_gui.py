@@ -549,8 +549,9 @@ def _run_calculate_clade(Final_clade_index = 0):
         last_alternatives = []
         if conflict:
             result = clade_result([_core.CladeLike(conflict["split"], yfull_tree_data)], 0, last_ab_data, yfull_tree_data,
-                                  last_ref_file_info['ref'], user_loaded, positives=positives, negatives=negatives)
-            result["warning"] = _core.conflict_text(conflict, last_ab_data, yfull_tree_data)
+                                  last_ref_file_info['ref'], user_loaded, positives=positives, negatives=negatives,
+                                  include_group_details=False)
+            result["warning"] = _core.conflict_text(conflict, last_ab_data, yfull_tree_data, include_groups=False)
             result["has_tie"] = False
             for nm in (conflict["best"][0], conflict["clean"][0]):
                 if nm == conflict["split"]:  # הענף שמוצג (כשהשליליים רק לא מאפשרים לרדת עמוק) - כבר בקישור הראשי
@@ -560,32 +561,35 @@ def _run_calculate_clade(Final_clade_index = 0):
                                           _core.ab_verdict(nm, last_ab_data, yfull_tree_data)[1]))
         else:
             result = clade_result(clades, Final_clade_index, last_ab_data, yfull_tree_data, last_ref_file_info['ref'], user_loaded,
-                                  positives=positives, negatives=negatives)
+                                  positives=positives, negatives=negatives,
+                                  include_group_details=False)
         last_ab_link = result["ab_link"]
         last_yfull_link = result["yfull_link"]
         last_ftdna_link = result["ftdna_link"]
 
         # הצגת התוצאה במסך
-        # השם גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
+        # פרטי קבוצות אבותינו נפתחים בחלון ייעודי.
         # פרגרופ (כל תתי-הענפים שנבדקו שליליים): כוכבית אחרי השם, כמו ב-Clade Finder. הקישורים - לענף עצמו
-        global last_full_details
+        global last_full_details, last_group_details
+        last_group_details = result["group_details"]
+        if conflict:
+            for name, _y, _f, _ab in last_alternatives:
+                verdict, _ = _core.ab_verdict(name, last_ab_data, yfull_tree_data)
+                last_group_details += f"\n\n{name}: {verdict}"
         last_full_details = result.get("full_details", "")
         if conflict:
             last_full_details = result["warning"] + "\n\n" + last_full_details
-        show_result(result["name"] + ("*" if result.get("paragroup") else ""), result.get("headline", result["verdict"]), result["ab_category"], result.get("warning", ""),
-                    "red" if conflict else result.get("warning_level", "red"), result.get("evidence", ""))
+        show_result(result["name"] + ("*" if result.get("paragroup") else ""), warning=result.get("warning", ""),
+                    level="red" if conflict else result.get("warning_level", "red"), evidence=result.get("evidence", ""))
         result_var.set(result["details"])
 
         #######################################################################################
         # הצבת כפתורים שרלוונטיים לתוצאות
         # לאחר שיש תוצאות הנחת כפתורי הלינקים לאילנות וייפול ופטדנא וכפתור שמירת התוצאות
-        btn_details.grid(row=3, column=2, padx=5, pady=(0, 8))  # מיד מתחת לתוצאה
-        btn_yfull.grid(row=4, column=2, padx=5, pady=5)
-        btn_ftdna.grid(row=5, column=2, padx=5, pady=5)
-        if last_ab_link or any(a[3] for a in last_alternatives): # יש קבוצת אבותינו לענף, או לאחת האפשרויות
-            btn_ab.grid(row=6, column=2, padx=5, pady=5)
-        else:
-            btn_ab.grid_forget()
+        btn_ab.grid(row=3, column=2, padx=5, pady=(0, 8))
+        btn_details.grid(row=4, column=2, padx=5, pady=5)
+        btn_yfull.grid(row=5, column=2, padx=5, pady=5)
+        btn_ftdna.grid(row=6, column=2, padx=5, pady=5)
         btn_save_results.grid(row=7, column=2, padx=5, pady=5)
         #####################################################################################
 
@@ -665,6 +669,20 @@ def save_clades_to_file():
 
 # ------------------------
 # פונקצייה לבדיקת שם סניפ או מיקום גנומי בנתוני המשתמש וברפרנס ומה הענף המתאים בוויפול ובאבותינו לווריאנט המבוקש
+last_group_details = ""
+
+
+def show_avotaynu():
+    title = L("Avotaynu groups", "קבוצות אבותינו")
+    window = help_window.show_help(root.winfo_toplevel(), _core.LANG == "he",
+                                   [("", last_group_details)], title=title)
+    window.transient(root.winfo_toplevel())
+    window.grab_set()
+    if last_ab_link or any(a[3] for a in last_alternatives):
+        tk.Button(window, text=L("open AB in JewishDNA website"),
+                  command=lambda: open_result_links(3)).pack(side="bottom", pady=4)
+
+
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
 last_alternatives = []  # כשהשליליים משנים את התוצאה: [(שם, קישור YFull, קישור FTDNA, קישור קבוצה)] של שתי האפשרויות
 
@@ -882,7 +900,7 @@ def build(parent=None):
     # כפתורי לינקיף לעצים של y-dna. ולאתר גואיש דנא, וכפתור לשמירת תוצאות מלאות של yclade. # הגריד שלהם נמצא בפונקציית חישוב הקלייד
     btn_yfull = tk.Button(root, text=L("open clade in Yfull Tree"), command= lambda: open_result_links(1))
     btn_ftdna = tk.Button(root, text=L("open clade in FTDNA-Discover Tree"), command= lambda: open_result_links(2))
-    btn_ab = tk.Button(root, text=L("open AB in JewishDNA website"), command= lambda: open_result_links(3))
+    btn_ab = tk.Button(root, text=L("Avotaynu groups", "קבוצות אבותינו"), command=show_avotaynu)
     btn_save_results = tk.Button(root, text=L("Save Clades to TXT"), command=save_clades_to_file)
     # כל הפרטים של התוצאה בחלון נפרד (במסך הראשי רק התמצית)
     btn_details = tk.Button(root, text=L("All details of the result", "כל הפרטים של התוצאה"), font=("Arial", 10, "bold"),
