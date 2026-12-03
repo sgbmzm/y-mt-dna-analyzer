@@ -425,6 +425,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             set_box(box, "")
         result_var.set("")
         maybe_var.set("")
+        groups_button.pack_forget()
         root.update()
 
     def unload():
@@ -444,7 +445,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             best = g["results"][0]["name"]
             safe = g["results"].safe["name"] if g["results"].safe else best
             sf = g["results"].safe or {}
-            set_box(summary_box, plain_summary_segments(mtree, sample, g["results"]))
+            set_box(summary_box, plain_summary_segments(mtree, sample, g["results"], include_groups=False))
             root.update()  # לצייר את החלון בין השלבים (בלי זה בווינדוס החלון נהיה שחור עד סוף החישוב)
             set_box(muts_box, mutations_text(sample))
             if g["pop"]:
@@ -471,6 +472,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             progress_bar.set_result("mt", safe, g.get("source_name", ""))
             # התוצאה הגדולה היא תמיד הענף הוודאי. ענף עמוק יותר שאינו ודאי מוצג קטן ובסימן שאלה
             result_var.set(safe)
+            groups_button.pack(after=result_row, anchor="e" if he else "w", padx=12, pady=3)
             note = broad_note(mtree, sample, g["results"])
             maybe_var.set(L(note, note) if note else "" if not shown else
                           L(f"{'very likely' if lvl_en == 'very likely' else 'possibly'} {best} ({pct})",
@@ -490,7 +492,6 @@ def run_gui(state=None, parent=None, on_lang=None):
         header = [HEAD + L("The file", "הקובץ"), L("Sample: ", "דגימה: ") + f"{g['sample'].name}  ({src})"] + \
             notes_lines(g["sample"]) + ["", HEAD + L("Result", "התוצאה"), safe_text(g["results"]), ""]
         text = "\n".join(header) + "\n" + node_details(g["mtree"], g["sample"], r["idx"])
-        text += "\n\n" + HEAD + mb_groups_text(g["mtree"], g["sample"], g["results"], full=True)
         set_box(details, text)
         if int(sel[0]) != 0:  # בחירה של ענף אחר מהרשימה - מעבר ללשונית הפירוט
             notebook.select(1)
@@ -652,7 +653,6 @@ def run_gui(state=None, parent=None, on_lang=None):
     mb.pack(side="right", padx=4)
     if standalone:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
         help_window.help_button(top, he, ("mt",)).pack(side="right", padx=4)
-    tk.Button(top, text=L("Open\njewishdna.net", "פתח\njewishdna.net"), command=lambda: webbrowser.open_new(MB_GROUPS_URL)).pack(side="right", padx=4)
     tk.Button(top, text=L("Open in\nFTDNA Discover", "פתח ב-\nFTDNA Discover"), command=open_ftdna).pack(side="right", padx=4)
     tk.Button(top, text=L("Open in\nYFull MTree", "פתח ב-\nYFull MTree"), command=open_yfull).pack(side="right", padx=4)
 
@@ -662,6 +662,17 @@ def run_gui(state=None, parent=None, on_lang=None):
     tk.Label(result_row, textvariable=result_var, fg="green", font=("Arial", 20, "bold")).pack(side="left", padx=(4, 10))
     maybe_var = hebrew_ui.DisplayVar(root)
     tk.Label(result_row, textvariable=maybe_var, fg="#1f4fa0", font=("Arial", 12, "bold"), justify="left").pack(side="left")
+
+    def show_maternal_groups():
+        title = L("Maternal groups", "קבוצות אמותינו")
+        segments = maternal_group_result_segments(g["mtree"], g["sample"], g["results"])
+        window = help_window.show_help(root.winfo_toplevel(), he,
+                                       [("", "".join(text for text, _ in segments))], title=title)
+        tk.Button(window, text=L("Open maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
+                  command=lambda: webbrowser.open_new(MB_GROUPS_URL)).pack(side="bottom", pady=4)
+
+    groups_button = tk.Button(root, text=L("Maternal groups", "קבוצות אמותינו"),
+                              command=show_maternal_groups)
 
     info = tk.Frame(root)
     info.pack(fill="x", padx=8)

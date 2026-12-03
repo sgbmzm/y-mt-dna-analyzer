@@ -10,10 +10,11 @@
 
 import os
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from time import monotonic
+from threading import Event
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -36,14 +37,19 @@ def main(keep=None):
         return he_txt if he else en
 
     root = tk.Tk()
-    if not keep and not app_lang.accept_terms(root):  # תנאי השימוש (לא בפתיחה מחדש אחרי החלפת שפה)
-        return
     root.title(f"{APP_NAME} {APP_VERSION} | by Dr. simcha-gershon Bohrer (PhD.)")
     w = min(1250, root.winfo_screenwidth() - 40)
     h = min(800, root.winfo_screenheight() - 90)
     root.geometry(f"{w}x{h}+10+10")
     import freeze_log
     freeze_log.start(root, DATA_DIR, APP_VERSION)  # רושם לקובץ כשהחלון נתקע יותר משתי שניות, ובאיזה חלק
+
+    import hebrew_ui
+    notice = hebrew_ui.DisplayVar(root)
+    notice.set(L("Use this software at your own risk. The developer is not responsible for the results.",
+                 "השימוש בתוכנה הוא באחריות המשתמש בלבד. מפתח התוכנה אינו אחראי לתוצאות הניתוח."))
+    tk.Label(root, textvariable=notice, bg="#fff3cd", anchor="e" if he else "w",
+             padx=8, pady=4).pack(fill="x", padx=8, pady=(6, 0))
 
     top = tk.Frame(root)
     top.pack(fill="x", padx=8, pady=(6, 0))
@@ -54,9 +60,9 @@ def main(keep=None):
     MT_STEP = ("mt", L("Maternal line (mtDNA)", "הקו האימהי (mtDNA)"))
     Y_STEP = ("y", L("Paternal line (Y-DNA)", "הקו האבהי (Y-DNA)"))
 
-    SUPPORTED = L("Supported files: BAM, VCF, raw DNA files of 23andMe / Ancestry / MyHeritage / FTDNA (also zip),\n"
+    SUPPORTED = L("Supported files: BAM, CRAM, VCF, raw DNA files of 23andMe / Ancestry / MyHeritage / FTDNA (also zip),\n"
                   "FASTA, Sanger AB1, or a list of mutations (in the mtDNA tab)",
-                  "קבצים נתמכים: BAM, VCF, קובצי DNA גולמיים של 23andMe / Ancestry / MyHeritage / FTDNA (גם zip),\n"
+                  "קבצים נתמכים: BAM, CRAM, VCF, קובצי DNA גולמיים של 23andMe / Ancestry / MyHeritage / FTDNA (גם zip),\n"
                   "FASTA, סנגר AB1, או רשימת מוטציות (בלשונית mtDNA)")
 
 
@@ -70,16 +76,28 @@ def main(keep=None):
 
     parts = {}
 
+    def clear_previous_sample():
+        keep.pop("y_path", None)
+        if "y" in parts:
+            parts["y"].reset_user()
+        parts["mt"]["clear"]()
+        previous = keep.pop("cram_directory", None)
+        if previous is not None:
+            previous.cleanup()
+
     def open_file():
+        if "mt" not in parts or status.flow:
+            return
         paths = filedialog.askopenfilenames(
             title=L("Choose a DNA file (several AB1 files of the same Sanger test can be chosen together)",
                     "בחר קובץ דנ\"א (אפשר לבחור יחד כמה קבצי AB1 של אותה בדיקת סנגר)"),
-            filetypes=[("DNA files (BAM, VCF, raw files of 23andMe / FTDNA / MyHeritage / Ancestry, AB1, FASTA)",
-                        "*.bam *.vcf *.gz *.txt *.csv *.zip *.fasta *.fa *.fas *.ab1 *.abi *.seq")])
+            filetypes=[("DNA files (BAM, CRAM, VCF, raw files of 23andMe / FTDNA / MyHeritage / Ancestry, AB1, FASTA)",
+                        "*.bam *.cram *.vcf *.gz *.txt *.csv *.zip *.fasta *.fa *.fas *.ab1 *.abi *.seq")])
         if not paths:
             return
-        import zip_open
-        paths = zip_open.resolve(list(paths), root, he)  # zip עם סנגר / FASTA / BAM: הקבצים שבתוכו
+        if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".zip":
+            import zip_open
+            paths = zip_open.resolve(list(paths), root, he)
         if not paths:
             return
         mt_only = all(Path(p).suffix.lower() in MT_ONLY for p in paths)
@@ -91,11 +109,14 @@ def main(keep=None):
                                    "בחר קובץ דנ\"א אחד (או כמה קבצי AB1 של אותה בדיקת סנגר).\n\n"
                                    "אם ה-Y וה-mtDNA של אותו אדם נמצאים בשני קבצים נפרדים, השתמש ב'קבצים נפרדים' שליד הכפתור."))
             return
+        clear_previous_sample()
+        if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".cram":
+            open_cram(paths[0])
+            return
         names = ", ".join(Path(p).name for p in paths)
         if mt_only:
             # קובץ של mtDNA בלבד: תוצאה קודמת של Y (של אדם אחר) נמחקת, כדי לא לערבב בין אנשים
             if "y" in parts:
-                parts["y"].reset_user()
                 parts["y"].dna_loading_label.config(text=L(f"{names}: this kind of file has no Y-DNA", f"{names}: בסוג הקובץ הזה אין Y-DNA"), fg="red")
             status.start(L("File: ", "קובץ: ") + names + L("   (this kind of file has only mtDNA - no Y-DNA)",
                                                               "   (בסוג הקובץ הזה יש רק mtDNA - אין בו Y-DNA)"), [MT_STEP])
@@ -120,7 +141,7 @@ def main(keep=None):
         hours, minutes = divmod(minutes, 60)
         return L("Elapsed time", "זמן שחלף") + f"  {hours:02d}:{minutes:02d}:{seconds:02d}"
 
-    def file_operation(title, path, task, done):
+    def file_operation(title, path, task, done, cancelled=None):
         started = monotonic()
         updates = SimpleQueue()
         stages = {
@@ -152,6 +173,15 @@ def main(keep=None):
         bar = ttk.Progressbar(dialog, mode="indeterminate")
         bar.pack(fill="x", padx=24, pady=(0, 15))
         bar.start()
+        if cancelled is not None:
+            def cancel():
+                cancelled.set()
+                cancel_button.config(state="disabled")
+
+            cancel_button = tk.Button(dialog, text=L("Cancel", "ביטול"), command=cancel)
+            cancel_button.pack(pady=(0, 10))
+            dialog.protocol("WM_DELETE_WINDOW", cancel)
+
         executor = ThreadPoolExecutor(max_workers=1)
         future = executor.submit(task, updates.put)
 
@@ -235,6 +265,8 @@ def main(keep=None):
 
     # קבצים נפרדים לכל קו (אותו אדם): פתיחה לחלק אחד בלבד. מוסתר בתפריט קטן כדי שיהיה כפתור פתיחה אחד בולט
     def separate(part):
+        if "mt" not in parts or status.flow:
+            return
         if part == "y":
             status.start(L("Separate file for Y-DNA only", "קובץ נפרד ל-Y-DNA בלבד"), [Y_STEP])
             status.step(0, L("Choose the file ...", "בחר את הקובץ ..."))
@@ -253,19 +285,28 @@ def main(keep=None):
             parts["mt"]["choose_file"]()
         status.finish()
 
-    def save_extracted_bam():
-        source = keep.get("cram_bam")
-        if not source:
-            return
-        target = filedialog.asksaveasfilename(parent=root, defaultextension=".bam",
+    def save_extracted_bam(source, name, parent):
+        target = filedialog.asksaveasfilename(parent=parent, defaultextension=".bam",
                                              filetypes=[("BAM", "*.bam")],
-                                             initialfile=keep["cram_name"] + "_Y_MT.bam")
+                                             initialfile=name + "_Y_MT.bam")
         if target:
             try:
                 cram_import.save_bam(source, target)
-                messagebox.showinfo("BAM", L("BAM and BAI saved.", "קובצי BAM ו־BAI נשמרו."), parent=root)
+                messagebox.showinfo("BAM", L("BAM and BAI saved.", "קובצי BAM ו־BAI נשמרו."), parent=parent)
             except OSError as error:
-                messagebox.showerror("BAM", str(error), parent=root)
+                messagebox.showerror("BAM", str(error), parent=parent)
+
+    def show_cram_result(details, bam, name):
+        dialog = tk.Toplevel(root)
+        dialog.title(L("CRAM extraction finished", "חילוץ CRAM הסתיים"))
+        dialog.transient(root)
+        tk.Label(dialog, text=details, padx=24, pady=12, wraplength=560).pack()
+        tk.Button(dialog, text=L("Save Y and MT as BAM + BAI", "שמור Y ו־MT כ־BAM ואינדקס BAI"),
+                  command=lambda: save_extracted_bam(bam, name, dialog)).pack(pady=4)
+        tk.Button(dialog, text=L("Continue to branch analysis", "המשך לניתוח הענפים"),
+                  command=dialog.destroy).pack(pady=(4, 12))
+        dialog.grab_set()
+        root.wait_window(dialog)
 
     def import_error(error):
         import errno
@@ -277,20 +318,25 @@ def main(keep=None):
                      "אין מקום בכונן הקבצים הזמניים. פנה מקום ל־BAM המחולץ ולקובצי הייחוס.")
         return str(error)
 
-    def open_cram(path=None, reference=None):
-        if path is None:
-            path = filedialog.askopenfilename(parent=root, filetypes=[("CRAM", "*.cram")])
-        if not path:
-            return
+    def open_cram(path, reference=None):
         base = Path(__file__).resolve().parent / "cram_assets"
         executable = cram_executable()
         if not executable.is_file():
             messagebox.showerror("CRAM", L("Bundled CRAM tools are missing.", "רכיבי פענוח CRAM חסרים בחבילה."), parent=root)
             return
         temporary = cram_import.import_workspace(path, prefix="ymt-cram-")
+        cancelled = Event()
+
         def finish(future, started):
             try:
                 result = future.result()
+                if cancelled.is_set():
+                    raise CancelledError()
+            except CancelledError:
+                temporary.cleanup()
+                status.file_label.config(text=Path(path).name)
+                status.note(L("CRAM import cancelled.", "טעינת ה־CRAM בוטלה."))
+                return
             except Exception as error:
                 temporary.cleanup()
                 if reference is None and isinstance(error, RuntimeError) and offer_reference(path, str(error)):
@@ -313,22 +359,20 @@ def main(keep=None):
                 if offer_reference(path, details):
                     temporary.cleanup()
                     return
-            prompt = monotonic()
-            messagebox.showinfo("CRAM", details + "\n" + elapsed_label(started), parent=root)
-            started += monotonic() - prompt
             bam = result["bam"]
             if not bam:
                 temporary.cleanup()
+                messagebox.showinfo("CRAM", details + "\n" + elapsed_label(started), parent=root)
                 return
-            previous = keep.get("cram_directory")
-            keep.update(cram_directory=temporary, cram_bam=bam, cram_name=Path(path).stem)
-            save_cram_button.config(state="normal")
-            if previous is not None:
-                previous.cleanup()
+            prompt = monotonic()
+            show_cram_result(details + "\n" + elapsed_label(started), bam, Path(path).stem)
+            started += monotonic() - prompt
+            keep["cram_directory"] = temporary
             analyze_paths([bam], Path(path).name, counts, started)
 
         file_operation("CRAM", path, lambda progress: cram_import.extract(
-            path, temporary.name, base / "ref", executable, progress, local_reference=reference), finish)
+            path, temporary.name, base / "ref", executable, progress, local_reference=reference,
+            cancelled=cancelled), finish, cancelled=cancelled)
 
     def offer_reference(path, details):
         if not messagebox.askyesno("CRAM", details + "\n\n" +
@@ -342,13 +386,6 @@ def main(keep=None):
         return True
 
     import cram_import
-    tk.Button(top, text=L("Open CRAM file", "בחר קובץ CRAM"),
-              command=open_cram).pack(side="left", padx=4)
-    save_cram_button = tk.Button(top, text=L("Save extracted BAM", "שמור BAM שחולץ"),
-                                 command=save_extracted_bam,
-                                 state="normal" if keep.get("cram_bam") else "disabled")
-    save_cram_button.pack(side="left", padx=4)
-
     sep = tk.Menubutton(top, text=L("Separate files...", "קבצים נפרדים..."), relief="raised", bg="gray87")
     sep.menu = tk.Menu(sep, tearoff=0)
     sep["menu"] = sep.menu
@@ -367,6 +404,8 @@ def main(keep=None):
         main(keep)
 
     def switch_language():
+        if "mt" not in parts or status.flow:
+            return
         app_lang.set_lang(DATA_DIR, "en" if he else "he")
         relaunch()
 
@@ -377,7 +416,15 @@ def main(keep=None):
         import help_window
         sections = help_window.help_texts(he, ("y", "mt"))
         on_mt = notebook.select() == str(f_mt)
-        help_window.show_help(root, he, sections, select=len(sections) - 1 if on_mt else 0)
+        selected = len(sections) - 1 if on_mt else 0
+        sections.append(("CRAM / BAM", L(
+            "Use Open DNA file for CRAM and BAM. For CRAM, keep the matching CRAI beside it. The program can build a temporary index when needed. "
+            "If prompted, choose the exact reference FASTA. At the end of extraction you can save the Y and MT alignments and their BAI, then continue to branch analysis. "
+            "For a large BAM, keep its BAI beside it.",
+            "פתח CRAM או BAM בכפתור פתיחת קובץ דנ״א. ל־CRAM מומלץ לצרף את אינדקס ה־CRAI המתאים. כשנדרש, התוכנה בונה אינדקס זמני. "
+            "אם מופיעה בקשה לרפרנס, בחר את קובץ ה־FASTA המדויק. בסיום החילוץ אפשר לשמור את קריאות Y ו־MT ואת אינדקס ה־BAI ולהמשיך לניתוח הענפים. "
+            "לקובץ BAM גדול מומלץ לצרף את אינדקס ה־BAI שלו.")))
+        help_window.show_help(root, he, sections, select=selected)
 
     import help_window as _hw
     tk.Button(top, text=L("Help", "עזרה"), command=show_help, **_hw.BUTTON_STYLE).pack(side="right", padx=4)
@@ -420,7 +467,9 @@ def main(keep=None):
                 status.note(SUPPORTED)  # לפני שנטען קובץ: אילו קבצים אפשר לפתוח
         ready()
         if keep.get("y_path") and os.path.exists(keep["y_path"]):  # אחרי החלפת שפה: אותו קובץ שוב
-            root.after(300, lambda: yda_gui.load_user_dna_file(keep["y_path"]))
+            restored_path = keep["y_path"]
+            root.after(300, lambda: yda_gui.load_user_dna_file(restored_path)
+                       if keep.get("y_path") == restored_path and not status.flow else None)
 
     root.after(50, start)
     root.mainloop()

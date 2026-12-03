@@ -987,29 +987,29 @@ def ab_verdict(name, ab_data, yfull_tree_data):
     return T(AB_SUMMARY, AB_SUMMARY_HE)[category].format(groups=groups, count=len(rows)), ab_link
 
 
-def conflict_text(conflict, ab_data, yfull_tree_data):
+def conflict_text(conflict, ab_data, yfull_tree_data, include_groups=True):
     """האזהרה כשהשליליים משנים את הענף הראשון: הענף המשותף ושתי האפשרויות"""
     (b, bp, bn), (c, cp, cn) = conflict["best"], conflict["clean"]
-    bv, _ = ab_verdict(b, ab_data, yfull_tree_data)
-    cv, _ = ab_verdict(c, ab_data, yfull_tree_data)
+    bv = " - " + ab_verdict(b, ab_data, yfull_tree_data)[0] if include_groups else ""
+    cv = " - " + ab_verdict(c, ab_data, yfull_tree_data)[0] if include_groups else ""
     if conflict["split"] == c:  # הענף הנקי נמצא מעל הענף הראשון: השליליים לא מאפשרים לרדת עמוק כל כך
         return T(
             f"!!! The negative SNPs do not support going as deep as {b}. Shown: {c}, the deepest branch they support.\n"
-            f"{b}: {bp} positive, {bn} negative on its path - {bv}\n"
-            f"{c}: {cp} positive, {cn} negative on its path - {cv}\n"
+            f"{b}: {bp} positive, {bn} negative on its path{bv}\n"
+            f"{c}: {cp} positive, {cn} negative on its path{cv}\n"
             f"Check the negative SNPs (reads / a targeted test). See Help.",
             f"!!! הווריאנטים השליליים לא מאפשרים לרדת עד {b}. מוצג {c}, הענף העמוק ביותר שהם מאפשרים.\n"
-            f"{b}: {bp} חיוביים, {bn} שליליים במסלול שלו - {bv}\n"
-            f"{c}: {cp} חיוביים, {cn} שליליים במסלול שלו - {cv}\n"
+            f"{b}: {bp} חיוביים, {bn} שליליים במסלול שלו{bv}\n"
+            f"{c}: {cp} חיוביים, {cn} שליליים במסלול שלו{cv}\n"
             f"כדאי לבדוק את הווריאנטים השליליים (בקריאות / בבדיקה ממוקדת). ראה עזרה.")
     return T(
         f"!!! The negative SNPs change the result. Shown: the branch common to both possibilities ({conflict['split']}).\n"
-        f"Possibility 1: {b} - the most positive SNPs ({bp}), but {bn} negative on its path - {bv}\n"
-        f"Possibility 2: {c} - {cp} positive, {cn} negative on its path - {cv}\n"
+        f"Possibility 1: {b} - the most positive SNPs ({bp}), but {bn} negative on its path{bv}\n"
+        f"Possibility 2: {c} - {cp} positive, {cn} negative on its path{cv}\n"
         f"Which one is right: check the negative SNPs (reads / a targeted test). See Help.",
         f"!!! הווריאנטים השליליים משנים את התוצאה. מוצג הענף המשותף לשתי האפשרויות ({conflict['split']}).\n"
-        f"אפשרות 1: {b} - הכי הרבה חיוביים ({bp}), אבל {bn} שליליים במסלול שלו - {bv}\n"
-        f"אפשרות 2: {c} - {cp} חיוביים, {cn} שליליים במסלול שלו - {cv}\n"
+        f"אפשרות 1: {b} - הכי הרבה חיוביים ({bp}), אבל {bn} שליליים במסלול שלו{bv}\n"
+        f"אפשרות 2: {c} - {cp} חיוביים, {cn} שליליים במסלול שלו{cv}\n"
         f"מי מהן נכונה: כדאי לבדוק את הווריאנטים השליליים (בקריאות / בבדיקה ממוקדת). ראה עזרה.")
 
 
@@ -1170,7 +1170,7 @@ def ftdna_check_group(row, positives, negatives, yfull_tree_data, online=True, m
     return state, lines
 
 
-def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, run_for_user, positives=None, negatives=None, ftdna_online=True):
+def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, run_for_user, positives=None, negatives=None, ftdna_online=True, include_group_details=True):
     """
     מחשב את כל מה שמוצג על ענף אחד מתוך תוצאות yclade.
     מחזיר מילון: name, tmrca, formed, ab_string, yfull_link, ftdna_link, ab_link, text, next_index, has_tie
@@ -1334,11 +1334,13 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
                f"עץ YFull {yfull_tree_data.version}, רפרנס {ref_type}, הורץ עבור: {run_txt}")]
     if safe_line:
         parts.append(safe_line)
-    parts += ["", H + T("Avotaynu (Jewish) groups", "קבוצות אבותינו (יהודיות)"), verdict]
+    group_parts = [H + T("Avotaynu (Jewish) groups", "קבוצות אבותינו (יהודיות)"), verdict]
     ab_lines = [x.strip().strip("[]").strip() for x in ab_string_multiline.strip("\n").split("\n") if x.strip().strip("[]").strip()]
-    parts += ab_lines + sec_ab
+    group_parts += ab_lines + sec_ab
     if ab_category:
-        parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
+        group_parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
+    if include_group_details:
+        parts += [""] + group_parts
     if sec_snps:
         parts += ["", H + T("SNPs of the file", "הווריאנטים של הקובץ")] + sec_snps
 
@@ -1369,7 +1371,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
             "text": text, "next_index": next_index, "has_tie": has_tie,
             "verdict": verdict, "ab_category": ab_category, "details": details, "warning": warning,
             "warning_level": warning_level, "evidence": evidence, "paragroup": is_para,
-            "headline": headline, "full_details": full_details}
+            "headline": headline, "full_details": full_details,
+            "group_details": "\n".join(group_parts)}
 
 
 MORE_RESULT_WARNING = "\n\nwarning!: There is more result with the same 'score'\nOne of them may be wrong \nsave results and check it"
@@ -2268,6 +2271,14 @@ class UserDnaData:
 
     def summary_text(self):
         """הטקסט שמוצג על הקובץ אחרי הטעינה"""
+        marker_summary = ""
+        if self.is_bam and "marker_positions" in self.file_info:
+            total = self.file_info["marker_positions"]
+            covered = len(self.user_snps_dict)
+            called = sum(snp["allele"] != "?" for snp in self.user_snps_dict.values())
+            marker_summary = T(
+                f"\nY target positions: {total:,} total, {covered:,} with filtered reads, {called:,} with an allele call",
+                f"\nעמדות סמנים ב־Y: {total:,} בסך הכול, {covered:,} עם קריאות לאחר סינון, {called:,} עם אלל שנקבע")
         if LANG == "he":
             lines = [
                 f"קובץ דנ\"א נטען: \nשם: {os.path.basename(self.file_path)}",
@@ -2277,7 +2288,7 @@ class UserDnaData:
                 f"\n{len(self.positive_snps)} ווריאנטים חיוביים של Y בקובץ",
                 f"\nרפרנס: {self.ref_type}"
             ]
-            return "".join(lines)
+            return "".join(lines) + marker_summary
         lines = [
             f"DNA file loaded: \nname: {os.path.basename(self.file_path)}",
             f"\nvcf sample name: {self.sample_name}" if self.is_vcf_file else "",
@@ -2286,7 +2297,7 @@ class UserDnaData:
             f"\n{len(self.positive_snps)} Positive Y-SNPs in DNA_file",
             f"\nref type: {self.ref_type}"
         ]
-        return "".join(lines)
+        return "".join(lines) + marker_summary
 
 
 # מספר מינימלי של ווריאנטים חיוביים כדי לחשב ענף. פחות מזה אומר שזו אישה או שהרפרנס לא נכון
@@ -2327,6 +2338,7 @@ def read_user_dna_file(file_path, file_info, is_bam, ref_type, reference, choose
     if is_bam:
         # קובץ BAM: סופרים את הבסיסים בקריאות בכל מיקום שיש ברפרנס
         positive_snps, user_snps_dict, negative_snps = process_bam_file(file_path, file_info, reference.info["ref"], reference_positions_dict, progress=progress)
+        file_info = {**file_info, "marker_positions": len(reference_positions_dict)}
         return UserDnaData(file_path, file_info, is_bam, is_vcf_file, sample_name, ref_type, user_snps_dict, positive_snps, negative_snps)
 
     # פתיחת הקובץ וקריאת כל השורות לקבוע איזה ווריאנטים יש בכרומוזום Y

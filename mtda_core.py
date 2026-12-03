@@ -1065,10 +1065,19 @@ def process_bam_file(file_path, rcrs, progress=None):
             sample.insertions.append((p, seq))
     sample.insertions.sort()
 
-    covered = len(sample.calls)
-    mean_depth = sum(sample.depth) / 16569
-    sample.notes.append(T(f"Covered positions: {covered:,} / 16569 ({100 * covered / 16569:.1f}%), mean depth {mean_depth:.1f}",
-                          f"מיקומים מכוסים: {covered:,} מתוך 16569 ({100 * covered / 16569:.1f}%), עומק ממוצע {mean_depth:.1f}"))
+    length = 16569
+    mean_depth = sum(sample.depth) / length
+    aligned = sum(depth > 0 for depth in sample.depth)
+    calls = len(sample.calls)
+    distribution = ", ".join(
+        f"≥{threshold}×: {sum(depth >= threshold for depth in sample.depth) / length:.2%}"
+        for threshold in (1, 5, 10, 30)
+    )
+    sample.notes.append(T(
+        f"Filtered mtDNA (rCRS, capped pileup): {aligned:,}/{length:,} positions with reads, "
+        f"{calls:,} with an allele call, mean depth {mean_depth:.2f}×. Depth coverage: {distribution}",
+        f"מיטוכונדרי לאחר סינון (rCRS, עומק מוגבל): {aligned:,} מתוך {length:,} עמדות עם קריאות, "
+        f"{calls:,} עם אלל שנקבע, עומק ממוצע {mean_depth:.2f}×. כיסוי לפי עומק: {distribution}"))
     return sample
 
 
@@ -2543,10 +2552,18 @@ def mb_groups_segments(mtree, sample, results, full=False):
             add(T(f"  Not: {len(ev['excluded'])} other groups under your branch (reasons in 'Details').",
                   f"  לא: {len(ev['excluded'])} קבוצות אחרות מתחת לענף שלך (הסיבות ב'פירוט')."))
     add(T("  Mainly Ashkenazi groups. Only a branch where almost all are Jewish indicates Jewish maternal ancestry. "
-          "Source: jewishdna.net (button above).",
+          "Source: jewishdna.net.",
           "  בעיקר קבוצות אשכנזיות. רק ענף שכמעט כולו יהודים מעיד על מוצא אימהי יהודי. "
-          "מקור: jewishdna.net (הכפתור למעלה)."))
+          "מקור: jewishdna.net."))
     return seg
+
+
+def maternal_group_result_segments(mtree, sample, results, full=True):
+    safebranch = results.safe or results[0]
+    if too_broad(mtree, safebranch["idx"]) and not (sample.full or sample.source == "bam"):
+        return [(T("Jewish maternal groups (jewishdna.net): cannot be checked with this test.\n",
+                   "קבוצות אמותינו (jewishdna.net): אי אפשר לבדוק בבדיקה הזו.\n"), "head")]
+    return mb_groups_segments(mtree, sample, results, full=full)
 
 
 def mb_groups_text(mtree, sample, results, full=True):
@@ -3305,7 +3322,7 @@ def deeper_shown(results):
     return sf.get("level") == "very likely" or sf.get("p_best", 0) >= MIN_POSSIBLE_SHOWN
 
 
-def plain_summary_segments(mtree, sample, results):
+def plain_summary_segments(mtree, sample, results, include_groups=True):
     """
     תקציר קצר וברור למשתמש רגיל. מחזיר רשימה של (טקסט, סגנון):
     title / maybe / hint / warn / caution / head / good / good_b / ""
@@ -3407,13 +3424,9 @@ def plain_summary_segments(mtree, sample, results):
     if problems or cautions or not broad:
         add()
 
-    # קבוצות אמותינו
-    if broad:
-        add(T("Jewish maternal groups (jewishdna.net): cannot be checked with this test.",
-              "קבוצות אמותינו (jewishdna.net): אי אפשר לבדוק בבדיקה הזו."), "head")
-    else:
-        seg += mb_groups_segments(mtree, sample, results)
-    add()
+    if include_groups:
+        seg += maternal_group_result_segments(mtree, sample, results, full=False)
+        add()
 
     # מה נבדק
     if LANG == "he":  # בעברית - שורה אחת (חלקים בסגנונות שונים באותה שורה מוצגים בסדר הפוך ב-Windows)

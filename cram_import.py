@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from concurrent.futures import CancelledError
 import sys
 import tempfile
 
@@ -40,18 +41,30 @@ def genome_build(sequences):
     return next(iter(builds)) if len(builds) == 1 else None
 
 
-def run_samtools(executable, *args, cwd=None, env=None):
+def run_samtools(executable, *args, cwd=None, env=None, cancelled=None):
     env = dict(os.environ if env is None else env)
     if "LD_LIBRARY_PATH_ORIG" in env:
         env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
     elif getattr(sys, "frozen", False):
         env.pop("LD_LIBRARY_PATH", None)
-    result = subprocess.run([str(executable), *map(str, args)], cwd=cwd, env=env,
-                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    if result.returncode:
-        raise RuntimeError(f"samtools {args[0]}: {result.stderr.strip()}")
-    return result.stdout
+    command = [str(executable), *map(str, args)]
+    with subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                          errors="replace",
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as process:
+        while True:
+            if cancelled is not None and cancelled.is_set():
+                process.kill()
+                process.communicate()
+                raise CancelledError()
+            try:
+                stdout, stderr = process.communicate(timeout=0.2 if cancelled is not None else None)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+    if process.returncode:
+        raise RuntimeError(f"samtools {args[0]}: {stderr.strip()}")
+    return stdout
 
 
 def idxstats(text):
@@ -166,7 +179,7 @@ def android_stage():
 def inspect_bam_android(path, executable):
     return json.dumps(inspect_bam(path, executable, set_android_stage))
 
-def extract(source, work, assets, executable, progress=lambda message: None, local_reference=None):
+def extract(source, work, assets, executable, progress=lambda message: None, local_reference=None, cancelled=None):
     source, work, assets = map(lambda p: Path(p).resolve(), (source, work, assets))
     executable = Path(executable).resolve()
     with source.open("rb") as stream:
@@ -180,7 +193,7 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
     def run(*args):
         relative = [arg.relative_to(work) if isinstance(arg, Path) and arg.is_relative_to(work) else arg
                     for arg in args]
-        return run_samtools(executable, *relative, cwd=work, env=env)
+        return run_samtools(executable, *relative, cwd=work, env=env, cancelled=cancelled)
 
     progress("header")
     header = run("view", "-H", source)
