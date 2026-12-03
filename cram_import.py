@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 # Per target: recognized header names, then named builds and exact sequence digests.
 REFERENCES = {
@@ -58,8 +59,34 @@ def idxstats(text):
             if len(row := line.split("\t")) == 4}
 
 
+def link_or_copy(source, destination):
+    try:
+        os.link(source, destination)
+    except OSError:
+        shutil.copyfile(source, destination)
+
+
+def stage_windows_input(source, work, suffix, index_extension):
+    if sys.platform != "win32" or str(source).isascii():
+        return source
+    destination = work / ("input" + suffix)
+    link_or_copy(source, destination)
+    for path in (Path(str(source) + index_extension), source.with_suffix(index_extension)):
+        if path.is_file():
+            link_or_copy(path, Path(str(destination) + index_extension))
+            break
+    return destination
+
+
 def inspect_bam(path, executable):
-    counts = idxstats(run_samtools(executable, "idxstats", Path(path).resolve()))
+    path = Path(path).resolve()
+    if sys.platform == "win32" and not str(path).isascii():
+        with tempfile.TemporaryDirectory(prefix="ymt-bam-") as directory:
+            work = Path(directory)
+            staged = stage_windows_input(path, work, ".bam", ".bai")
+            counts = idxstats(run_samtools(executable, "idxstats", staged.name, cwd=work))
+    else:
+        counts = idxstats(run_samtools(executable, "idxstats", path))
     return {key: sum(counts.get(name, 0) for name in aliases)
             for key, (aliases, _) in REFERENCES.items()}
 
@@ -73,12 +100,15 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
     with source.open("rb") as stream:
         if stream.read(4) != b"CRAM":
             raise ValueError("The selected file is not a CRAM file.")
+    source = stage_windows_input(source, work, ".cram", ".crai")
     ref_dir = work / "ref"
     ref_dir.mkdir()
-    env = dict(os.environ, REF_PATH=str(ref_dir / "%s"),
-               REF_CACHE=str(work / "ref-cache" / "%s"))
+    env = dict(os.environ, REF_PATH=str(Path("ref") / "%s"),
+               REF_CACHE=str(Path("ref-cache") / "%s"))
     def run(*args):
-        return run_samtools(executable, *args, cwd=work, env=env)
+        relative = [arg.relative_to(work) if isinstance(arg, Path) and arg.is_relative_to(work) else arg
+                    for arg in args]
+        return run_samtools(executable, *relative, cwd=work, env=env)
 
     progress("header")
     header = run("view", "-H", source)
@@ -97,10 +127,7 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
             with gzip.open(original, "rb") as inp, fallback.open("wb") as out:
                 shutil.copyfileobj(inp, out)
         else:
-            try:
-                os.link(original, fallback)
-            except OSError:
-                shutil.copyfile(original, fallback)
+            link_or_copy(original, fallback)
         reference_sequences = {tags["SN"]: tags for tags in sequence_dictionary(run("dict", fallback))}
         for tags in sequences:
             local = reference_sequences.get(tags["SN"])

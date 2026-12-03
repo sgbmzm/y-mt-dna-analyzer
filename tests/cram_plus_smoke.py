@@ -65,7 +65,15 @@ def run_case(root, profile, scenario, expected, padded=0, multi=False):
         samtools("index", cram)
     if scenario == "bad-index":
         Path(str(cram) + ".crai").write_bytes(b"not an index")
-    work = root / "work"
+    if scenario == "בדיקה":
+        named_cram = root / "דגימה.cram"
+        named_bam = root / "דגימה.bam"
+        cram.rename(named_cram)
+        original.rename(named_bam)
+        Path(str(original) + ".bai").rename(Path(str(named_bam) + ".bai"))
+        cram, original = named_cram, named_bam
+        assert inspect_bam(original, ENGINE) == expected
+    work = root / ("עבודה" if scenario == "בדיקה" else "work")
     work.mkdir()
     hidden = fasta.with_suffix(".hidden")
     fasta.rename(hidden)
@@ -142,4 +150,4 @@ with tempfile.TemporaryDirectory() as temporary:
         ("בדיקה", {"Y": ("Y", 3), "MT": ("chrM", 1)}, (1, 1, 0), 0, False),
         ("multi-reference", hg38, (1, 1, 1), 0, True),
     ):
-        run_case(root / case, profile, case, dict(zip(REFERENCES, counts)), padded, multi)
+        run_case(root / ("hebrew" if case == "בדיקה" else case), profile, case, dict(zip(REFERENCES, counts)), padded, multi)
