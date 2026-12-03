@@ -136,32 +136,54 @@ class MainActivity : Activity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
-    /** הרצת פייתון ברקע. progress: פונקציה שמחזירה טקסט התקדמות (או null) */
+    private fun elapsedText(start: Long): String {
+        val seconds = (android.os.SystemClock.elapsedRealtime() - start) / 1000L
+        val clock = String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        return t("Elapsed time", "זמן שחלף") + "  " + clock
+    }
+
+    private fun alignmentStage(): String {
+        return when (Python.getInstance().getModule("cram_import").callAttr("android_stage").toString()) {
+            "copy" -> t("Copying the file to local temporary storage…", "מעתיק את הקובץ לאחסון זמני מקומי…")
+            "header" -> t("Checking the CRAM header and reference…", "בודק את כותרת ה־CRAM ואת הייחוס…")
+            "index" -> t("Scanning CRAM to build a temporary CRAI…", "סורק CRAM כדי ליצור אינדקס זמני…")
+            "extract" -> t("Extracting Y and MT using the CRAM index…", "מחלץ Y ו־MT בעזרת האינדקס…")
+            "output-index" -> t("Indexing the extracted BAM…", "יוצר אינדקס ל־BAM שחולץ…")
+            "bam-index" -> t("Checking mapped records using the BAM index…", "בודק רשומות ממופות בעזרת אינדקס ה־BAM…")
+            "bam-scan" -> t("Scanning mapped records without a BAM index…", "סורק רשומות ממופות ללא אינדקס BAM…")
+            else -> ""
+        }
+    }
+
     private fun runPython(waitText: String, call: () -> String, progress: (() -> String)? = null, done: (JSONObject) -> Unit) {
         if (busy) {
             toast(t("Still working ...", "עדיין עובד ..."))
             return
         }
         busy = true
-        status(waitText, Color.BLUE)
-        if (progress != null) {
-            val poll = object : Runnable {
-                override fun run() {
-                    if (!busy) return
-                    thread {
-                        val p = try { progress() } catch (e: Throwable) { "" }
-                        main.post { if (busy && p.isNotEmpty()) status("$waitText\n$p", Color.BLUE) }
-                    }
-                    main.postDelayed(this, 1000)
+        val started = android.os.SystemClock.elapsedRealtime()
+        var finished = false
+        var phase = ""
+        status("$waitText\n" + elapsedText(started), Color.BLUE)
+        val poll = object : Runnable {
+            override fun run() {
+                if (finished) return
+                status(listOf(waitText, phase, elapsedText(started)).filter { it.isNotEmpty() }.joinToString("\n"), Color.BLUE)
+                if (progress != null) thread {
+                    val next = try { progress() } catch (e: Throwable) { "" }
+                    main.post { if (!finished) phase = next }
                 }
+                main.postDelayed(this, 1000)
             }
-            main.postDelayed(poll, 1000)
         }
+        main.postDelayed(poll, 1000)
         thread {
             val json = try { call() } catch (e: Throwable) { JSONObject().put("ok", false).put("error", e.toString()).toString() }
             main.post {
+                finished = true
+                main.removeCallbacks(poll)
                 busy = false
-                done(JSONObject(json))
+                done(JSONObject(json).put("elapsedText", elapsedText(started)))
             }
         }
     }
@@ -283,43 +305,50 @@ class MainActivity : Activity() {
         data.clipData?.let { c -> for (k in 0 until c.itemCount) uris.add(c.getItemAt(k).uri) }
         if (uris.isEmpty()) data.data?.let { uris.add(it) }
         if (uris.isEmpty()) return
-        status(t("Copying the file ...", "מעתיק את הקובץ ..."), Color.BLUE)
-        thread {
+        runPython(t("Copying the file to local storage. Large files can take several minutes or longer.",
+                    "מעתיק את הקובץ לאחסון מקומי. קבצים גדולים עשויים להצריך כמה דקות או יותר."), call = {
             val dir = File(cacheDir, "input")
-            dir.deleteRecursively(); dir.mkdirs()
-            try {
-                val paths = uris.map { u ->
-                    val f = File(dir, displayName(u))
-                    contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
-                    f.absolutePath
+            dir.deleteRecursively()
+            dir.mkdirs()
+            val paths = org.json.JSONArray()
+            for (uri in uris) {
+                val file = File(dir, displayName(uri))
+                requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
                 }
-                main.post {
-                    when (requestCode) {
-                        REQ_OPEN_Y -> { showLine(0); y.analyzeFile(paths[0], "", "") }
-                        REQ_OPEN_MT -> { showLine(1); mt.open(paths) }
-                        else -> if (paths.size == 1 && paths[0].endsWith(".bam", true)) inspectBam(paths[0])
-                                else openPaths(paths)
-                    }
-                }
-            } catch (e: Throwable) {
-                main.post { status(t("Could not read the file: ", "לא הצלחתי לקרוא את הקובץ: ") + e, Color.RED) }
+                paths.put(file.absolutePath)
+            }
+            JSONObject().put("ok", true).put("paths", paths).toString()
+        }) { result ->
+            if (!result.optBoolean("ok")) {
+                status(result.optString("error") + "\n" + result.optString("elapsedText"), Color.RED)
+                return@runPython
+            }
+            val array = result.getJSONArray("paths")
+            val paths = (0 until array.length()).map { array.getString(it) }
+            when (requestCode) {
+                REQ_OPEN_Y -> { showLine(0); y.analyzeFile(paths[0], "", "") }
+                REQ_OPEN_MT -> { showLine(1); mt.open(paths) }
+                else -> if (paths.size == 1 && paths[0].endsWith(".bam", true)) inspectBam(paths[0])
+                        else openPaths(paths)
             }
         }
     }
 
     private fun inspectBam(path: String) {
         val engine = File(applicationInfo.nativeLibraryDir, "libymt_samtools.so")
-        runPython(t("Checking mapped BAM records…", "בודק רשומות BAM ממופות…"), call = {
+        runPython(t("Checking BAM. Large whole-genome files can take several minutes or longer.",
+                    "בודק BAM. קובץ גנום מלא גדול עשוי להצריך כמה דקות או יותר."), call = {
             val counts = JSONObject(Python.getInstance().getModule("cram_import")
                 .callAttr("inspect_bam_android", path, engine.path).toString())
             counts.put("ok", true).toString()
-        }) { counts ->
+        }, progress = ::alignmentStage) { counts ->
             if (!counts.optBoolean("ok")) {
-                status(counts.optString("error"), Color.RED)
+                status(counts.optString("error") + "\n" + counts.optString("elapsedText"), Color.RED)
                 return@runPython
             }
             val summary = listOf("Y", "MT", "Y-alt").joinToString("\n") { "$it: ${counts.optLong(it)}" }
-            AlertDialog.Builder(this).setTitle("BAM").setMessage(summary).setPositiveButton("OK", null).show()
+            AlertDialog.Builder(this).setTitle("BAM").setMessage(summary + "\n" + counts.optString("elapsedText")).setPositiveButton("OK", null).show()
             analyzeMappedBam(path, counts.optLong("Y"), counts.optLong("MT"))
         }
     }
@@ -351,7 +380,10 @@ class MainActivity : Activity() {
         if (busy) return
         val display = displayName(uri)
         val work = File(cacheDir, "ymt-cram-" + java.util.UUID.randomUUID()).apply { mkdirs() }
-        runPython(t("Checking and extracting CRAM…", "בודק ומחלץ קריאות מה־CRAM…"), call = {
+        runPython(t("Opening CRAM. Large whole-genome files can take several minutes or longer.",
+                    "פותח CRAM. קובץ גנום מלא גדול עשוי להצריך כמה דקות או יותר."), call = {
+            val decoder = Python.getInstance().getModule("cram_import")
+            decoder.callAttr("set_android_stage", "copy")
             val source = File(work, "input.cram")
             val refs = File(work, "bundled").apply { mkdirs() }
             try {
@@ -372,8 +404,7 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                val result = JSONObject(Python.getInstance().getModule("cram_import")
-                    .callAttr("extract_android", source.path, work.path, refs.path, engine.path, localReference?.path).toString())
+                val result = JSONObject(decoder.callAttr("extract_android", source.path, work.path, refs.path, engine.path, localReference?.path).toString())
                 result.put("ok", true).toString()
             } finally {
                 source.delete()
@@ -382,11 +413,11 @@ class MainActivity : Activity() {
                 work.listFiles()?.filter { it.name.startsWith("reference.fa") || it.name.startsWith("verified-reference.fa") || it.name.startsWith("selected.fa") }
                     ?.forEach { it.delete() }
             }
-        }) { result ->
+        }, progress = ::alignmentStage) { result ->
             if (!result.optBoolean("ok")) {
                 work.deleteRecursively()
                 val error = result.optString("error")
-                status(error, Color.RED)
+                status(error + "\n" + result.optString("elapsedText"), Color.RED)
                 if (reference == null && error.contains("samtools view")) offerCramReference(uri, error)
                 return@runPython
             }
@@ -406,7 +437,7 @@ class MainActivity : Activity() {
             if (reference == null && keys.any { states.getJSONObject(it).optString("state") == "reference" }) {
                 offerCramReference(uri, summary)
             } else {
-                AlertDialog.Builder(this).setTitle("CRAM").setMessage(summary).setPositiveButton("OK", null).show()
+                AlertDialog.Builder(this).setTitle("CRAM").setMessage(summary + "\n" + result.optString("elapsedText")).setPositiveButton("OK", null).show()
             }
             if (result.isNull("bam")) {
                 work.deleteRecursively()

@@ -12,6 +12,8 @@ import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from queue import Empty, SimpleQueue
+from time import monotonic
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -113,38 +115,95 @@ def main(keep=None):
         return Path(__file__).resolve().parent / "cram_assets" / "bin" / (
             "samtools.exe" if sys.platform == "win32" else "samtools")
 
-    def check_bam(path, executable):
+    def elapsed_label(started):
+        minutes, seconds = divmod(int(monotonic() - started), 60)
+        hours, minutes = divmod(minutes, 60)
+        return L("Elapsed time", "זמן שחלף") + f"  {hours:02d}:{minutes:02d}:{seconds:02d}"
+
+    def file_operation(title, path, task, done):
+        started = monotonic()
+        updates = SimpleQueue()
+        stages = {
+            "header": L("Reading the CRAM header and checking its reference…", "קורא את כותרת ה־CRAM ובודק את הייחוס…"),
+            "index": L("No usable CRAI. Scanning the CRAM to build a temporary index…",
+                       "אין CRAI תקין. סורק את ה־CRAM כדי ליצור אינדקס זמני…"),
+            "extract": L("Extracting Y and MT using the CRAM index…", "מחלץ קריאות Y ו־MT בעזרת אינדקס ה־CRAM…"),
+            "output-index": L("Indexing the extracted BAM…", "יוצר אינדקס ל־BAM שחולץ…"),
+            "bam-index": L("Checking mapped BAM records using the index…", "בודק קריאות BAM ממופות בעזרת האינדקס…"),
+            "bam-scan": L("No BAM index found. Scanning mapped records…", "לא נמצא אינדקס BAM. סורק רשומות ממופות…"),
+        }
         dialog = tk.Toplevel(root)
-        dialog.title("BAM")
+        dialog.title(title)
         dialog.transient(root)
         dialog.protocol("WM_DELETE_WINDOW", lambda: None)
         dialog.grab_set()
-        tk.Label(dialog, text=L("Checking mapped records…", "בודק רשומות ממופות…"),
-                 padx=20, pady=20).pack()
+        try:
+            size = Path(path).stat().st_size / (1024 ** 3)
+        except OSError:
+            size = None
+        tk.Label(dialog, text=Path(path).name + (f"  ({size:.2f} GiB)" if size is not None else ""), padx=24, pady=8).pack()
+        tk.Label(dialog, text=L("Large whole-genome files can take several minutes or longer.",
+                                "קובץ גנום מלא גדול עשוי להצריך כמה דקות או יותר."),
+                 padx=24).pack()
+        phase = tk.Label(dialog, text=L("Opening file…", "פותח את הקובץ…"), pady=8)
+        phase.pack()
+        timer = tk.Label(dialog)
+        timer.pack(pady=(0, 8))
         bar = ttk.Progressbar(dialog, mode="indeterminate")
-        bar.pack(fill="x", padx=20, pady=(0, 15))
+        bar.pack(fill="x", padx=24, pady=(0, 15))
         bar.start()
         executor = ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(cram_import.inspect_bam, path, executable)
+        future = executor.submit(task, updates.put)
 
-        def finish():
+        def poll():
+            try:
+                while True:
+                    phase.config(text=stages[updates.get_nowait()])
+            except Empty:
+                pass
+            timer.config(text=elapsed_label(started))
             if not future.done():
-                dialog.after(100, finish)
+                dialog.after(200, poll)
                 return
             executor.shutdown(wait=False)
             dialog.destroy()
+            done(future, started)
+
+        poll()
+
+    def check_bam(path, executable):
+        def finish(future, started):
             try:
                 counts = future.result()
             except Exception as error:
-                messagebox.showerror("BAM", import_error(error), parent=root)
+                messagebox.showerror("BAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
-            messagebox.showinfo("BAM", "\n".join(f"{key}: {count:,}" for key, count in counts.items()), parent=root)
-            analyze_paths([path], Path(path).name, counts)
+            details = "\n".join(f"{key}: {count:,}" for key, count in counts.items())
+            prompt = monotonic()
+            messagebox.showinfo("BAM", details + "\n" + elapsed_label(started), parent=root)
+            analyze_paths([path], Path(path).name, counts, started + (monotonic() - prompt))
 
-        dialog.after(100, finish)
+        file_operation("BAM", path, lambda progress: cram_import.inspect_bam(path, executable, progress), finish)
 
-    def analyze_paths(paths, names, counts=None):
-        status.start(L("File: ", "קובץ: ") + names, [MT_STEP, Y_STEP])
+    def analyze_paths(paths, names, counts=None, started=None):
+        file_text = L("File: ", "קובץ: ") + names
+        status.start(file_text, [MT_STEP, Y_STEP])
+
+        def tick():
+            status.file_label.config(text=file_text + "   ·   " + elapsed_label(started))
+            if status.flow:
+                timer[0] = root.after(250, tick)
+
+        timer = [None]
+        if started is not None:
+            tick()
+
+        def finish_analysis():
+            if timer[0] is not None:
+                root.after_cancel(timer[0])
+            status.finish()
+            if started is not None:
+                tick()
         status.step(0, L("Reading the file for mtDNA ...", "קורא את הקובץ ל-mtDNA ..."))
         notebook.select(f_mt)
         root.update()
@@ -157,7 +216,7 @@ def main(keep=None):
             status.step(1)
             progress_bar.clear_result("y", L("not available (a library is missing - see the Y-DNA tab)",
                                              "לא זמין (חסרה ספרייה - ראה בלשונית Y-DNA)"))
-            status.finish()
+            finish_analysis()
             return
         status.step(1, L("Reading the file for Y-DNA ...", "קורא את הקובץ ל-Y-DNA ..."))
         notebook.select(f_y)
@@ -169,7 +228,7 @@ def main(keep=None):
             keep.pop("y_path", None)
             parts["y"].reset_user()
             progress_bar.clear_result("y", L("No Y reads", "אין קריאות Y"))
-        status.finish()
+        finish_analysis()
 
     tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
               command=open_file).pack(side="left", padx=4)
@@ -229,33 +288,14 @@ def main(keep=None):
             messagebox.showerror("CRAM", L("Bundled CRAM tools are missing.", "רכיבי פענוח CRAM חסרים בחבילה."), parent=root)
             return
         temporary = cram_import.import_workspace(path, prefix="ymt-cram-")
-        dialog = tk.Toplevel(root)
-        dialog.title("CRAM")
-        dialog.transient(root)
-        dialog.protocol("WM_DELETE_WINDOW", lambda: None)
-        dialog.grab_set()
-        label = tk.Label(dialog, padx=24, pady=22,
-                         text=L("Checking and extracting Y-DNA and mtDNA...", "בודק ומחלץ קריאות ל־Y ול־MT…"))
-        label.pack()
-        bar = ttk.Progressbar(dialog, mode="indeterminate")
-        bar.pack(fill="x", padx=24, pady=(0, 18))
-        bar.start()
-        executor = ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(cram_import.extract, path, temporary.name, base / "ref", executable, local_reference=reference)
-
-        def finish():
-            if not future.done():
-                dialog.after(100, finish)
-                return
-            executor.shutdown(wait=False)
-            dialog.destroy()
+        def finish(future, started):
             try:
                 result = future.result()
             except Exception as error:
                 temporary.cleanup()
                 if reference is None and isinstance(error, RuntimeError) and offer_reference(path, str(error)):
                     return
-                messagebox.showerror("CRAM", import_error(error), parent=root)
+                messagebox.showerror("CRAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
             messages = {
                 "missing": L("absent from header", "חסר בכותרת"),
@@ -273,7 +313,9 @@ def main(keep=None):
                 if offer_reference(path, details):
                     temporary.cleanup()
                     return
-            messagebox.showinfo("CRAM", details, parent=root)
+            prompt = monotonic()
+            messagebox.showinfo("CRAM", details + "\n" + elapsed_label(started), parent=root)
+            started += monotonic() - prompt
             bam = result["bam"]
             if not bam:
                 temporary.cleanup()
@@ -283,27 +325,10 @@ def main(keep=None):
             save_cram_button.config(state="normal")
             if previous is not None:
                 previous.cleanup()
-            status.start(Path(path).name, [MT_STEP, Y_STEP])
-            if counts["MT"]:
-                status.step(0)
-                notebook.select(f_mt)
-                parts["mt"]["open_paths"]([bam])
-            else:
-                parts["mt"]["clear"]()
-                progress_bar.clear_result("mt", L("No MT reads", "אין קריאות MT"))
-            if "y" in parts:
-                if counts["Y"]:
-                    status.step(1)
-                    notebook.select(f_y)
-                    keep["y_path"] = bam
-                    parts["y"].load_user_dna_file(bam)
-                else:
-                    keep.pop("y_path", None)
-                    parts["y"].reset_user()
-                    progress_bar.clear_result("y", L("No Y reads", "אין קריאות Y"))
-            status.finish()
+            analyze_paths([bam], Path(path).name, counts, started)
 
-        dialog.after(100, finish)
+        file_operation("CRAM", path, lambda progress: cram_import.extract(
+            path, temporary.name, base / "ref", executable, progress, local_reference=reference), finish)
 
     def offer_reference(path, details):
         if not messagebox.askyesno("CRAM", details + "\n\n" +

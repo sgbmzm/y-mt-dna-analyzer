@@ -127,8 +127,12 @@ def stage_windows_input(source, work, suffix, index_extension):
     return destination, index
 
 
-def inspect_bam(path, executable):
+def inspect_bam(path, executable, progress=lambda message: None):
     path = Path(path).resolve()
+    indexed = any(candidate.is_file() for candidate in
+                  (Path(str(path) + ".bai"), path.with_suffix(".bai"),
+                   Path(str(path) + ".csi"), path.with_suffix(".csi")))
+    progress("bam-index" if indexed else "bam-scan")
     if sys.platform == "win32" and not str(path).isascii():
         with import_workspace(path, prefix="ymt-bam-") as directory:
             work = Path(directory)
@@ -147,8 +151,20 @@ def inspect_bam(path, executable):
             for key, (aliases, _) in REFERENCES.items()}
 
 
+_android_stage = ""
+
+
+def set_android_stage(stage):
+    global _android_stage
+    _android_stage = stage
+
+
+def android_stage():
+    return _android_stage
+
+
 def inspect_bam_android(path, executable):
-    return json.dumps(inspect_bam(path, executable))
+    return json.dumps(inspect_bam(path, executable, set_android_stage))
 
 def extract(source, work, assets, executable, progress=lambda message: None, local_reference=None):
     source, work, assets = map(lambda p: Path(p).resolve(), (source, work, assets))
@@ -259,6 +275,7 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
         else:
             raise RuntimeError(f"{error}\nAn exact local reference FASTA may be required, "
                                "including for CRAM slices containing other chromosomes.") from error
+    progress("output-index")
     run("index", bam)
     counts = idxstats(run("idxstats", bam))
     for label, name in names.items():
@@ -267,7 +284,7 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
 
 
 def extract_android(source, work, assets, executable, local_reference=None):
-    return json.dumps(extract(source, work, assets, executable, local_reference=local_reference))
+    return json.dumps(extract(source, work, assets, executable, set_android_stage, local_reference))
 
 
 def save_bam(source, destination):
