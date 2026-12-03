@@ -10,7 +10,6 @@
 
 import os
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -137,7 +136,7 @@ def main(keep=None):
             try:
                 counts = future.result()
             except Exception as error:
-                messagebox.showerror("BAM", str(error), parent=root)
+                messagebox.showerror("BAM", import_error(error), parent=root)
                 return
             messagebox.showinfo("BAM", "\n".join(f"{key}: {count:,}" for key, count in counts.items()), parent=root)
             analyze_paths([path], Path(path).name, counts)
@@ -209,6 +208,16 @@ def main(keep=None):
             except OSError as error:
                 messagebox.showerror("BAM", str(error), parent=root)
 
+    def import_error(error):
+        import errno
+        if isinstance(error, cram_import.WindowsInputPathError):
+            return L(str(error), "Windows לא הצליחה לפתוח את הנתיב דרך SAMtools. "
+                     "בחר נתיב שבו שם הקובץ וכל שמות התיקיות באותיות אנגליות.")
+        if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+            return L("The drive used for temporary files is full. Free space for the extracted BAM and reference.",
+                     "אין מקום בכונן הקבצים הזמניים. פנה מקום ל־BAM המחולץ ולקובצי הייחוס.")
+        return str(error)
+
     def open_cram(path=None, reference=None):
         if path is None:
             path = filedialog.askopenfilename(parent=root, filetypes=[("CRAM", "*.cram")])
@@ -219,7 +228,7 @@ def main(keep=None):
         if not executable.is_file():
             messagebox.showerror("CRAM", L("Bundled CRAM tools are missing.", "רכיבי פענוח CRAM חסרים בחבילה."), parent=root)
             return
-        temporary = tempfile.TemporaryDirectory(prefix="ymt-cram-")
+        temporary = cram_import.import_workspace(path, prefix="ymt-cram-")
         dialog = tk.Toplevel(root)
         dialog.title("CRAM")
         dialog.transient(root)
@@ -246,7 +255,7 @@ def main(keep=None):
                 temporary.cleanup()
                 if reference is None and isinstance(error, RuntimeError) and offer_reference(path, str(error)):
                     return
-                messagebox.showerror("CRAM", str(error), parent=root)
+                messagebox.showerror("CRAM", import_error(error), parent=root)
                 return
             messages = {
                 "missing": L("absent from header", "חסר בכותרת"),

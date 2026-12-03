@@ -4,10 +4,11 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cram_import import REFERENCES, extract, inspect_bam, save_bam
+from cram_import import REFERENCES, WindowsInputPathError, extract, inspect_bam, save_bam, stage_windows_input
 from mtda_core import bam_detect_info as mt_info, bam_pileup
 from yda_core import bam_detect_info as y_info, bam_count_alleles
 
@@ -151,3 +152,30 @@ with tempfile.TemporaryDirectory() as temporary:
         ("multi-reference", hg38, (1, 1, 1), 0, True),
     ):
         run_case(root / ("hebrew" if case == "בדיקה" else case), profile, case, dict(zip(REFERENCES, counts)), padded, multi)
+
+
+with tempfile.TemporaryDirectory() as temporary:
+    root = Path(temporary)
+    source = root / "דגימה.cram"
+    source.write_bytes(b"CRAM")
+    index = Path(str(source) + ".crai")
+    index.write_bytes(b"test index")
+    work = root / "work"
+    work.mkdir()
+    with patch("cram_import.sys.platform", "win32"):
+        staged, staged_index = stage_windows_input(source, work, ".cram", ".crai")
+        assert staged.samefile(source)
+        assert staged_index.read_bytes() == b"test index"
+        staged.unlink()
+        staged_index.unlink()
+        with patch("cram_import.os.link", side_effect=OSError("cross-device link")), \
+             patch("cram_import.windows_short_path", return_value=None), \
+             patch("cram_import.shutil.copyfile", side_effect=AssertionError("genome was copied")):
+            try:
+                stage_windows_input(source, work, ".cram", ".crai")
+            except WindowsInputPathError:
+                pass
+            else:
+                raise AssertionError("Expected immediate error without a hard link or short path")
+    assert not list(work.iterdir())
+    print("windows-input-no-copy passed", flush=True)

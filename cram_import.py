@@ -66,25 +66,81 @@ def link_or_copy(source, destination):
         shutil.copyfile(source, destination)
 
 
+class WindowsInputPathError(OSError):
+    """A native decoder path cannot be staged without copying the input."""
+
+
+def import_workspace(source, prefix):
+    """Keep Windows hard links on the input volume."""
+    source = Path(source).absolute()
+    if sys.platform == "win32" and not str(source).isascii():
+        system_temp = Path(tempfile.gettempdir()).absolute()
+        if source.drive.casefold() != system_temp.drive.casefold():
+            try:
+                return tempfile.TemporaryDirectory(prefix=prefix, dir=source.parent)
+            except OSError:
+                # Short paths may still let the native decoder read the original.
+                pass
+    return tempfile.TemporaryDirectory(prefix=prefix)
+
+
+def windows_short_path(source):
+    import ctypes
+    from ctypes import wintypes
+
+    short_path = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+    short_path.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+    short_path.restype = wintypes.DWORD
+    length = short_path(str(source), None, 0)
+    if length:
+        buffer = ctypes.create_unicode_buffer(length)
+        written = short_path(str(source), buffer, length)
+        if 0 < written < length and buffer.value.isascii():
+            return Path(buffer.value)
+    return None
+
+
 def stage_windows_input(source, work, suffix, index_extension):
+    index = next((p for p in (Path(str(source) + index_extension), source.with_suffix(index_extension))
+                  if p.is_file()), None)
     if sys.platform != "win32" or str(source).isascii():
-        return source
+        return source, index
     destination = work / ("input" + suffix)
-    link_or_copy(source, destination)
-    for path in (Path(str(source) + index_extension), source.with_suffix(index_extension)):
-        if path.is_file():
-            link_or_copy(path, Path(str(destination) + index_extension))
-            break
-    return destination
+    try:
+        os.link(source, destination)
+    except OSError as error:
+        destination = windows_short_path(source)
+        if destination is None:
+            raise WindowsInputPathError(
+                "Use a path with only English characters for the file and its parent folders. "
+                "Windows could not create a hard link or supply an ASCII short path."
+            ) from error
+        if index:
+            staged_index = work / ("input" + suffix + index_extension)
+            link_or_copy(index, staged_index)
+            index = staged_index
+    else:
+        if index:
+            staged_index = Path(str(destination) + index_extension)
+            link_or_copy(index, staged_index)
+            index = staged_index
+    return destination, index
 
 
 def inspect_bam(path, executable):
     path = Path(path).resolve()
     if sys.platform == "win32" and not str(path).isascii():
-        with tempfile.TemporaryDirectory(prefix="ymt-bam-") as directory:
+        with import_workspace(path, prefix="ymt-bam-") as directory:
             work = Path(directory)
-            staged = stage_windows_input(path, work, ".bam", ".bai")
-            counts = idxstats(run_samtools(executable, "idxstats", staged.name, cwd=work))
+            staged, index = stage_windows_input(path, work, ".bam", ".bai")
+            args = ["idxstats"]
+            if staged.parent == work:
+                args.append(staged.name)
+            elif index:
+                args.extend(("-X", staged, index.name))
+            else:
+                args.append(staged)
+            counts = idxstats(run_samtools(executable, *args, cwd=work))
     else:
         counts = idxstats(run_samtools(executable, "idxstats", path))
     return {key: sum(counts.get(name, 0) for name in aliases)
@@ -100,7 +156,7 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
     with source.open("rb") as stream:
         if stream.read(4) != b"CRAM":
             raise ValueError("The selected file is not a CRAM file.")
-    source = stage_windows_input(source, work, ".cram", ".crai")
+    source, index = stage_windows_input(source, work, ".cram", ".crai")
     ref_dir = work / "ref"
     ref_dir.mkdir()
     env = dict(os.environ, REF_PATH=str(Path("ref") / "%s"),
@@ -176,8 +232,6 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
     if not names:
         return {"status": status, "bam": None, "build": build}
 
-    index = next((p for p in (Path(str(source) + ".crai"), source.with_suffix(".crai"))
-                  if p.is_file()), None)
     temporary_index = work / "source.crai"
     def make_index():
         progress("index")
