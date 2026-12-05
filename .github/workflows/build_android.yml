@@ -45,6 +45,18 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: bash tools/get_release_data.sh
+    - name: Prepare CRAM references and build samtools for Android
+      shell: bash
+      run: |
+        python3 tools/prepare_cram.py
+        sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+        ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d -name '28.*' | sort -V | tail -1)"
+        if [[ -z "$ndk" ]]; then
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.0.13004108'
+          ndk="$sdk/ndk/28.0.13004108"
+        fi
+        export ANDROID_NDK_HOME="$ndk"
+        for abi in arm64-v8a armeabi-v7a x86_64; do bash tools/build_cram_samtools.sh android "$abi"; done
     - uses: actions/setup-java@v4
       with:
         distribution: temurin

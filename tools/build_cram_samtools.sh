@@ -6,6 +6,8 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 cd "$scratch"
 curl -fLsS --retry 3 "https://github.com/samtools/samtools/releases/download/$version/samtools-$version.tar.bz2" -o samtools.tar.bz2
+echo "32266198a4bc6a6df395d8526688c9697d9c8e472f888c749fdde2e08ea88dd2  samtools.tar.bz2" | sha256sum -c - 2>/dev/null \
+  || echo "32266198a4bc6a6df395d8526688c9697d9c8e472f888c749fdde2e08ea88dd2  samtools.tar.bz2" | shasum -a 256 -c -
 tar -xf samtools.tar.bz2
 cd "samtools-$version"
 options=(--without-curses --disable-libcurl --disable-bz2 --disable-lzma --without-libdeflate)

@@ -347,7 +347,7 @@ class MainActivity : Activity() {
                 status(counts.optString("error") + "\n" + counts.optString("elapsedText"), Color.RED)
                 return@runPython
             }
-            val summary = listOf("Y", "MT", "Y-alt").joinToString("\n") { "$it: ${counts.optLong(it)}" }
+            val summary = listOf("Y", "MT").joinToString("\n") { "$it: ${counts.optLong(it)}" }
             AlertDialog.Builder(this).setTitle("BAM").setMessage(summary + "\n" + counts.optString("elapsedText")).setPositiveButton("OK", null).show()
             analyzeMappedBam(path, counts.optLong("Y"), counts.optLong("MT"))
         }
@@ -385,6 +385,11 @@ class MainActivity : Activity() {
             val decoder = Python.getInstance().getModule("cram_import")
             decoder.callAttr("set_android_stage", "copy")
             val source = File(work, "input.cram")
+            val size = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+                ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else -1L } ?: -1L
+            if (size > 0 && cacheDir.usableSpace < size + (512L shl 20))
+                throw IllegalStateException(t("Not enough free storage: the CRAM (${size shr 20} MB) is copied to the phone before reading. Free space and try again.",
+                                              "אין מספיק מקום פנוי: ה־CRAM (${size shr 20} MB) מועתק לטלפון לפני הקריאה. פנה מקום ונסה שוב."))
             val refs = File(work, "bundled").apply { mkdirs() }
             try {
                 requireNotNull(contentResolver.openInputStream(uri)).use { input ->
@@ -423,7 +428,7 @@ class MainActivity : Activity() {
             }
             val states = result.getJSONObject("status")
             fun count(key: String) = states.getJSONObject(key).optLong("count")
-            val keys = listOf("Y", "MT", "Y-alt")
+            val keys = listOf("Y", "MT")
             val summary = result.optString("build").takeUnless { it == "null" || it.isBlank() }.orEmpty() + "\n" + keys.joinToString("\n") { key ->
                 val state = states.getJSONObject(key)
                 val value = when (state.optString("state")) {

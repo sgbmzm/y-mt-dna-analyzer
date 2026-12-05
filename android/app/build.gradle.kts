@@ -8,7 +8,7 @@ android {
     namespace = "com.sgbmzm.ymtdna"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.sgbmzm.ymtdna.plus"
+        applicationId = "com.sgbmzm.ymtdna"
         minSdk = 24
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()

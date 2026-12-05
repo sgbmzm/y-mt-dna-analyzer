@@ -1,17 +1,3 @@
-## 1.1.2 · Plus
-
-- פתיחת BAM ו־CRAM מציגה משוב על שלב העיבוד, אזהרה על זמן הקריאה של קבצים גדולים וזמן שחלף.
-
-## 1.1.1 · Plus
-
-- פתיחת CRAM או BAM בנתיב בעברית ב־Windows אינה מעתיקה את קובץ המקור לתיקייה הזמנית. נשמר השימוש באינדקס הקיים.
-
-## 1.1.0 · Plus
-
-- פתיחת CRAM מקומית לפי ייחוס GRCh37 או GRCh38, עם Y ראשי, MT ורצף Y המשני KI270740.1.
-- זיהוי נפרד של קריאות יעד ב־BAM, שימוש חוזר במנועי הניתוח וייצוא BAM ו־BAI.
-- תמיכה בייחוס MT מסוג Yoruba ובבחירת FASTA מקומי כשנדרש לפענוח.
-
 # Changelog
 
 Version numbers: MAJOR.MINOR.PATCH (the number is kept only in `app_version.py`).
@@ -26,6 +12,16 @@ A result can be reproduced with: program version + YTree version + MTree version
 The current state of the project and the open items: `docs/STATUS.md`.
 
 ## Unreleased
+- Version 1.1.0 (new feature): CRAM files open with the main "Open DNA file" button (desktop) and with "Open CRAM file"
+  (Android). Only Y and MT are extracted (GRCh37 / GRCh38, rCRS or Yoruba MT, reference checked by MD5), then the
+  existing BAM engines run. The extracted Y+MT can be saved as BAM + BAI. If the bundled reference is not enough,
+  an exact local FASTA can be chosen. samtools is bundled (Windows: checked SHA256 bundle; Linux / Mac / Android: built
+  from the checked source). Cancel, elapsed time and the current stage are shown; Hebrew paths on Windows are not copied.
+- A BAM with an index is checked first for Y / MT reads (fast); a BAM without an index is not scanned twice.
+- mtDNA: coverage line with depth at 1x / 5x / 10x / 30x. Y-DNA (BAM): number of target positions with reads / calls.
+- Jewish groups (Avotaynu / maternal) moved to their own window, opened by a button under the result.
+- The terms-of-use window at startup was replaced by a short notice at the top of the main window.
+- Android: no copy of a CRAM that does not fit in the free storage (clear message instead).
 - Android, Y-DNA result like the desktop: the Jewish-group headline with the new wording (branch too old / younger
   sub-branches, no more "Above N Jewish groups"), a green line when the SNPs support the branch, a red warning only for
   a real contradiction, the two possibilities when the negatives disagree (the links open the common branch and ask
