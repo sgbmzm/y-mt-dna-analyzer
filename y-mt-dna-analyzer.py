@@ -27,6 +27,21 @@ import app_lang  # noqa: E402
 from mtda_core import mtda_dir_path as DATA_DIR  # noqa: E402 - התיקייה של שני החלקים
 
 
+def build_kind(L):
+    """איזו גרסה רצה: מותקנת / תיקייה / קובץ יחיד / אפליקציית Mac / פייתון"""
+    if not getattr(sys, "frozen", False):
+        return L("Python", "פייתון")
+    exe = Path(sys.executable).resolve()
+    if sys.platform == "darwin":
+        return L("Mac app", "אפליקציית Mac")
+    meipass = Path(getattr(sys, "_MEIPASS", exe.parent)).resolve()
+    if meipass != exe.parent and meipass.parent != exe.parent:  # נפרס לתיקייה זמנית
+        return L("single file", "קובץ יחיד")
+    if "program files" in str(exe).lower():
+        return L("installed", "מותקנת")
+    return L("folder", "תיקייה")
+
+
 def main(keep=None):
     """keep: מה שנשמר בהחלפת שפה - {"mt": המצב של חלק ה-mtDNA, "y_path": הקובץ האחרון של Y}"""
     keep = keep or {}
@@ -37,7 +52,30 @@ def main(keep=None):
         return he_txt if he else en
 
     root = tk.Tk()
-    root.title(f"{APP_NAME} {APP_VERSION} | by Dr. simcha-gershon Bohrer (PhD.)")
+    root.title(f"{APP_NAME} {APP_VERSION} · {build_kind(L)} | by Dr. simcha-gershon Bohrer (PhD.)")
+
+    def report_error(exc, value, tb):
+        """שגיאה לא צפויה בחלון: הודעה למשתמש ורישום ביומן (בלי זה בחבילה של קובץ אחד היא נעלמת בשקט)"""
+        import traceback
+        traceback.print_exception(exc, value, tb)
+        if isinstance(value, tk.TclError) and "application has been destroyed" in str(value):
+            return  # עבודה שנשארה מהחלון הקודם (אחרי החלפת שפה) - לא שגיאה של המשתמש
+        try:
+            root.winfo_exists()
+        except tk.TclError:
+            return
+        text = "".join(traceback.format_exception(exc, value, tb))
+        try:
+            with open(os.path.join(DATA_DIR, "error_log.txt"), "a", encoding="utf-8") as f:
+                f.write(f"--- {APP_VERSION} {build_kind(lambda en, he_: en)}\n{text}\n")
+        except OSError:
+            pass
+        messagebox.showerror(L("Unexpected error", "שגיאה לא צפויה"),
+                             L("Something went wrong. Details were saved in error_log.txt in the program's data folder.\n\n",
+                               "משהו השתבש. הפרטים נשמרו בקובץ error_log.txt בתיקיית הנתונים של התוכנה.\n\n") + f"{exc.__name__}: {value}",
+                             parent=root)
+
+    root.report_callback_exception = report_error
     w = min(1250, root.winfo_screenwidth() - 40)
     h = min(800, root.winfo_screenheight() - 90)
     root.geometry(f"{w}x{h}+10+10")
@@ -69,8 +107,50 @@ def main(keep=None):
 
     notebook = ttk.Notebook(root)
     notebook.pack(fill="both", expand=True, padx=4, pady=4)
-    f_y = tk.Frame(notebook)
-    f_mt = tk.Frame(notebook)
+    def scroll_tab():
+        """לשונית שנגללת כשהחלון קטן מהתוכן (מסך קטן / הגדלה בווינדוס). כשיש מקום - התוכן ממלא את הלשונית"""
+        outer = tk.Frame(notebook)
+        outer.grid_rowconfigure(0, weight=1)
+        outer.grid_columnconfigure(0, weight=1)
+        canvas = tk.Canvas(outer, highlightthickness=0, borderwidth=0)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        bar = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=bar.set)
+        inner = tk.Frame(canvas)
+        window = canvas.create_window(0, 0, window=inner, anchor="nw")
+
+        def fit(_event=None):
+            width, height, need = canvas.winfo_width(), canvas.winfo_height(), inner.winfo_reqheight()
+            canvas.itemconfigure(window, width=width, height=max(height, need))
+            canvas.configure(scrollregion=(0, 0, width, max(height, need)))
+            if need > height + 2:
+                bar.grid(row=0, column=1, sticky="ns")
+            else:
+                bar.grid_remove()
+                canvas.yview_moveto(0)
+
+        canvas.bind("<Configure>", fit)
+        inner.bind("<Configure>", fit)
+        outer.canvas = canvas
+        return outer, inner
+
+    def wheel(event):
+        if event.widget.winfo_class() in ("Text", "Treeview", "Listbox", "Entry", "TCombobox"):
+            return
+        try:
+            canvas = root.nametowidget(notebook.select()).canvas
+        except Exception:
+            return
+        if canvas.yview() == (0.0, 1.0):
+            return
+        step = -1 if getattr(event, "num", 0) == 4 or getattr(event, "delta", 0) > 0 else 1
+        canvas.yview_scroll(step * 3, "units")
+
+    for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+        root.bind_all(sequence, wheel, add="+")
+
+    f_y, f_y_in = scroll_tab()
+    f_mt, f_mt_in = scroll_tab()
     notebook.add(f_y, text=L("  Y-DNA (paternal line)  ", "  Y-DNA (הקו האבהי)  "))
     notebook.add(f_mt, text=L("  mtDNA (maternal line)  ", "  mtDNA (הקו האימהי)  "))
 
@@ -81,6 +161,8 @@ def main(keep=None):
         if "y" in parts:
             parts["y"].reset_user()
         parts["mt"]["clear"]()
+        keep.pop("cram_bam", None)
+        save_button.pack_forget()
         previous = keep.pop("cram_directory", None)
         if previous is not None:
             previous.cleanup()
@@ -215,15 +297,32 @@ def main(keep=None):
             except Exception as error:
                 messagebox.showerror("BAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
-            details = "\n".join(f"{key}: {count:,}" for key, count in counts.items() if key in ("Y", "MT"))
-            prompt = monotonic()
-            messagebox.showinfo("BAM", details + "\n" + elapsed_label(started), parent=root)
-            analyze_paths([path], Path(path).name, counts, started + (monotonic() - prompt))
+            analyze_paths([path], Path(path).name, counts, started)
 
         file_operation("BAM", path, lambda progress: cram_import.inspect_bam(path, executable, progress), finish)
 
+    def no_data(part):
+        """אין בקובץ נתונים לקו הזה: הסבר ברור בלשונית ובשורה העליונה"""
+        if part == "mt":
+            parts["mt"]["no_data"](L("This file has no reads of the mitochondrial DNA (MT), so the maternal branch cannot be found.\n"
+                  "This happens when the test or the file does not include MT.",
+                  "בקובץ הזה אין קריאות של הדנ״א המיטוכונדריאלי (MT), ולכן אי אפשר לקבוע את הענף האימהי.\n"
+                  "זה קורה כשהבדיקה או הקובץ אינם כוללים את ה־MT."))
+            progress_bar.clear_result("mt", L("no MT in this file", "אין MT בקובץ"))
+        elif "y" in parts:
+            keep.pop("y_path", None)
+            parts["y"].reset_user()
+            parts["y"].show_no_data(L("This file has no reads of the Y chromosome, so the paternal branch cannot be found.\n"
+                 "This happens with a woman's file, or when the test does not include Y.",
+                 "בקובץ הזה אין קריאות של כרומוזום Y, ולכן אי אפשר לקבוע את הענף האבהי.\n"
+                 "זה קורה בקובץ של אישה, או כשהבדיקה אינה כוללת את Y."))
+            progress_bar.clear_result("y", L("no Y in this file", "אין Y בקובץ"))
+
     def analyze_paths(paths, names, counts=None, started=None):
         file_text = L("File: ", "קובץ: ") + names
+        if counts:
+            file_text += "".join(L(f"   ·   {key} reads: {counts.get(key, 0):,}", f"   ·   קריאות {key}: {counts.get(key, 0):,}")
+                                 for key in ("Y", "MT"))
         status.start(file_text, [MT_STEP, Y_STEP])
 
         def tick():
@@ -245,10 +344,9 @@ def main(keep=None):
         notebook.select(f_mt)
         root.update()
         if counts is None or counts["MT"]:
-            parts["mt"]["open_paths"](paths)
+            parts["mt"]["open_paths"](paths, display=names)
         else:
-            parts["mt"]["clear"]()
-            progress_bar.clear_result("mt", L("No MT reads", "אין קריאות MT"))
+            no_data("mt")
         if "y" not in parts:
             status.step(1)
             progress_bar.clear_result("y", L("not available (a library is missing - see the Y-DNA tab)",
@@ -260,11 +358,13 @@ def main(keep=None):
         root.update()
         if counts is None or counts["Y"]:
             keep["y_path"] = paths[0]
-            parts["y"].load_user_dna_file(paths[0])
+            parts["y"].display_name = names
+            try:
+                parts["y"].load_user_dna_file(paths[0])
+            finally:
+                parts["y"].display_name = None
         else:
-            keep.pop("y_path", None)
-            parts["y"].reset_user()
-            progress_bar.clear_result("y", L("No Y reads", "אין קריאות Y"))
+            no_data("y")
         finish_analysis()
 
     tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
@@ -303,17 +403,15 @@ def main(keep=None):
             except OSError as error:
                 messagebox.showerror("BAM", str(error), parent=parent)
 
-    def show_cram_result(details, bam, name):
-        dialog = tk.Toplevel(root)
-        dialog.title(L("CRAM extraction finished", "חילוץ CRAM הסתיים"))
-        dialog.transient(root)
-        tk.Label(dialog, text=details, padx=24, pady=12, wraplength=560).pack()
-        tk.Button(dialog, text=L("Save Y and MT as BAM + BAI", "שמור Y ו־MT כ־BAM ואינדקס BAI"),
-                  command=lambda: save_extracted_bam(bam, name, dialog)).pack(pady=4)
-        tk.Button(dialog, text=L("Continue to branch analysis", "המשך לניתוח הענפים"),
-                  command=dialog.destroy).pack(pady=(4, 12))
-        dialog.grab_set()
-        root.wait_window(dialog)
+    # שמירת Y ו-MT שחולצו מ-CRAM: כפתור בשורה העליונה, כל עוד הדגימה פתוחה (בלי חלון שעוצר את הניתוח)
+    save_button = tk.Button(top, text=L("Save Y + MT\nas BAM", "שמור Y ו־MT\nכ־BAM"),
+                            command=lambda: save_extracted_bam(*keep["cram_bam"], root) if keep.get("cram_bam") else None)
+
+    def show_save_button():
+        save_button.pack(side="left", padx=4)
+
+    if keep.get("cram_bam"):  # אחרי החלפת שפה
+        show_save_button()
 
     def import_error(error):
         import errno
@@ -418,12 +516,16 @@ def main(keep=None):
             bam = result["bam"]
             if not bam:
                 temporary.cleanup()
-                messagebox.showinfo("CRAM", details + "\n" + elapsed_label(started), parent=root)
+                if any(result["status"][key].get("state") == "count" for key in ("Y", "MT")):
+                    status.file_label.config(text=L("File: ", "קובץ: ") + Path(path).name + L("   ·   Y reads: 0   ·   MT reads: 0", "   ·   קריאות Y: 0   ·   קריאות MT: 0"))
+                    no_data("mt")
+                    no_data("y")
+                else:  # לא נקרא כלום (כותרת לא מוכרת): הפרטים הטכניים
+                    messagebox.showinfo("CRAM", details + "\n" + elapsed_label(started), parent=root)
                 return
-            prompt = monotonic()
-            show_cram_result(details + "\n" + elapsed_label(started), bam, Path(path).stem)
-            started += monotonic() - prompt
             keep["cram_directory"] = temporary
+            keep["cram_bam"] = (bam, Path(path).stem)
+            show_save_button()
             analyze_paths([bam], Path(path).name, counts, started)
 
         file_operation("CRAM", path, lambda progress: cram_import.extract(
@@ -475,10 +577,10 @@ def main(keep=None):
         selected = len(sections) - 1 if on_mt else 0
         sections.append(("CRAM / BAM", L(
             "Use Open DNA file for CRAM and BAM. For CRAM, keep the matching CRAI beside it. The program can build a temporary index when needed. "
-            "If prompted, choose the exact reference FASTA. At the end of extraction you can save the Y and MT alignments and their BAI, then continue to branch analysis. "
+            "If prompted, choose the exact reference FASTA. The analysis continues by itself; the button 'Save Y + MT as BAM' (top row) saves the extracted reads with their BAI. "
             "For a large BAM, keep its BAI beside it.",
             "פתח CRAM או BAM בכפתור פתיחת קובץ דנ״א. ל־CRAM מומלץ לצרף את אינדקס ה־CRAI המתאים. כשנדרש, התוכנה בונה אינדקס זמני. "
-            "אם מופיעה בקשה לרפרנס, בחר את קובץ ה־FASTA המדויק. בסיום החילוץ אפשר לשמור את קריאות Y ו־MT ואת אינדקס ה־BAI ולהמשיך לניתוח הענפים. "
+            "אם מופיעה בקשה לרפרנס, בחר את קובץ ה־FASTA המדויק. הניתוח ממשיך מעצמו; הכפתור 'שמור Y ו־MT כ־BAM' (בשורה העליונה) שומר את הקריאות שחולצו עם אינדקס BAI. "
             "לקובץ BAM גדול מומלץ לצרף את אינדקס ה־BAI שלו.")))
         help_window.show_help(root, he, sections, select=selected)
 
@@ -489,7 +591,7 @@ def main(keep=None):
 
     def start():
         import mtda_gui
-        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt, on_lang=relaunch)
+        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt_in, on_lang=relaunch)
         try:
             import yda_gui
         except ModuleNotFoundError as e:
@@ -502,13 +604,13 @@ def main(keep=None):
                     "ב-Thonny: Tools -> Manage packages -> להתקין:  yclade,  networkx,  platformdirs\n"
                     "(או בטרמינל:  pip install yclade networkx platformdirs)\n\n"
                     "אחר כך לסגור ולפתוח מחדש את התוכנה. לשונית mtDNA עובדת גם בלעדיהן.")
-            tk.Label(f_y, text=msg, fg="red", justify="right" if he else "left", font=("Arial", 12)).pack(padx=20, pady=30, anchor="e" if he else "w")
+            tk.Label(f_y_in, text=msg, fg="red", justify="right" if he else "left", font=("Arial", 12)).pack(padx=20, pady=30, anchor="e" if he else "w")
             status.note(L("Ready for mtDNA only (the Y-DNA part needs a library - see the Y-DNA tab). ",
                           "מוכן ל-mtDNA בלבד (החלק של Y-DNA צריך ספרייה - ראה בלשונית Y-DNA). ") + SUPPORTED, "red")
             return
         yda_gui.on_switch_language = relaunch
         status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
-        yda_gui.build(parent=f_y)
+        yda_gui.build(parent=f_y_in)
         parts["y"] = yda_gui
 
         def ready(n=0):
@@ -518,9 +620,13 @@ def main(keep=None):
             if not parts["mt"]["is_ready"]() and n < 600:
                 root.after(100, lambda: ready(n + 1))
                 return
-            if parts["mt"]["is_ready"]():
+            if status.results:  # אחרי החלפת שפה: התוצאות שכבר מוצגות
+                status.render()
+            elif parts["mt"]["is_ready"]():
                 status.file_label.config(text=L("Ready. Open a DNA file.", "מוכן. פתח קובץ דנ\"א."), fg="dark green")
                 status.note(SUPPORTED)  # לפני שנטען קובץ: אילו קבצים אפשר לפתוח
+            else:  # העץ של mtDNA לא נטען: לא להשאיר "טוען את העץ" לתמיד
+                status.note("")
         ready()
         if keep.get("y_path") and os.path.exists(keep["y_path"]):  # אחרי החלפת שפה: אותו קובץ שוב
             restored_path = keep["y_path"]

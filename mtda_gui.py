@@ -302,7 +302,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             if paths:
                 open_paths(paths)
 
-    def open_paths(paths, vcf_cov=None):
+    def open_paths(paths, vcf_cov=None, display=None):
         """פתיחת קובץ (או כמה קבצי AB1). vcf_cov: full / listed - אם כבר ידוע, בלי לשאול"""
         g["result_name"] = None
         if not g["mtree"]:
@@ -312,7 +312,7 @@ def run_gui(state=None, parent=None, on_lang=None):
                                                     "אפשר לבחור כמה קבצים יחד רק אם כולם קבצי AB1 (סנגר) של אותה בדיקה"))
             return
         path = paths[0] if len(paths) == 1 else paths
-        names = ", ".join(Path(x).name for x in paths)
+        names = display or ", ".join(Path(x).name for x in paths)
         clear_display()  # קודם כל מנקים את התוצאות הקודמות, ורק אחר כך קוראים את הקובץ החדש
         g["source_name"] = names
         set_status(L(f"Reading {names} ...", f"קורא את {names} ..."), "blue")
@@ -425,7 +425,8 @@ def run_gui(state=None, parent=None, on_lang=None):
             set_box(box, "")
         result_var.set("")
         maybe_var.set("")
-        groups_button.pack_forget()
+        for b in result_buttons:
+            b.pack_forget()
         root.update()
 
     def unload():
@@ -445,21 +446,8 @@ def run_gui(state=None, parent=None, on_lang=None):
             best = g["results"][0]["name"]
             safe = g["results"].safe["name"] if g["results"].safe else best
             sf = g["results"].safe or {}
-            set_box(summary_box, plain_summary_segments(mtree, sample, g["results"], include_groups=False))
+            set_box(summary_box, plain_summary_segments(mtree, sample, g["results"], include_groups=False, include_title=False))
             root.update()  # לצייר את החלון בין השלבים (בלי זה בווינדוס החלון נהיה שחור עד סוף החישוב)
-            set_box(muts_box, mutations_text(sample))
-            if g["pop"]:
-                set_box(pop_box, population_segments(mtree, sample, g["results"], g["pop"]))
-            else:
-                set_box(pop_box, L("The population summary is not available.\n\n", "סיכום האוכלוסיות לא זמין.\n\n") + _core.POPULATION_LOAD_ERROR)
-            root.update()
-            try:
-                import ui_wait  # ההשוואה למאגר ארוכה (בעיקר בפעם הראשונה): בתהליך צדדי, והחלון ממשיך להתעדכן
-                set_box(own_box, ui_wait.run(root, private_segments, sample, g.get("files_dir")))
-            except Exception as e:
-                set_box(own_box, str(e))
-            g["selected"] = None  # רק לחיצה של המשתמש על שורה ברשימה קובעת ענף לקישורים
-            result_tree.selection_set("0")
             notebook.select(0)
             lvl_en = sf.get("level", "possible")
             lvl_he = "סביר מאוד" if lvl_en == "very likely" else "אפשרי"
@@ -472,11 +460,27 @@ def run_gui(state=None, parent=None, on_lang=None):
             progress_bar.set_result("mt", safe, g.get("source_name", ""))
             # התוצאה הגדולה היא תמיד הענף הוודאי. ענף עמוק יותר שאינו ודאי מוצג קטן ובסימן שאלה
             result_var.set(safe)
-            groups_button.pack(after=result_row, anchor="e" if he else "w", padx=12, pady=3)
+            show_result_buttons()
             note = broad_note(mtree, sample, g["results"])
             maybe_var.set(L(note, note) if note else "" if not shown else
                           L(f"{'very likely' if lvl_en == 'very likely' else 'possibly'} {best} ({pct})",
                             f"{'סביר מאוד' if lvl_en == 'very likely' else 'אולי'} {best} ({pct})"))
+            set_box(muts_box, mutations_text(sample))
+            if g["pop"]:
+                set_box(pop_box, population_segments(mtree, sample, g["results"], g["pop"]))
+            else:
+                set_box(pop_box, L("The population summary is not available.\n\n", "סיכום האוכלוסיות לא זמין.\n\n") + _core.POPULATION_LOAD_ERROR)
+            root.update()
+            set_status(L("Comparing your sequence with the database (tab 'Your sequence') ...",
+                         "משווה את הרצף שלך למאגר (לשונית 'הרצף שלך') ..."), "blue")
+            try:
+                import ui_wait  # ההשוואה למאגר ארוכה (בעיקר בפעם הראשונה): בתהליך צדדי, והחלון ממשיך להתעדכן
+                set_box(own_box, ui_wait.run(root, private_segments, sample, g.get("files_dir")))
+            except Exception as e:
+                set_box(own_box, str(e))
+            set_status(L(f"Haplogroup: {safe}", f"הפלוגרופ: {safe}"), "green")
+            g["selected"] = None  # רק לחיצה של המשתמש על שורה ברשימה קובעת ענף לקישורים
+            result_tree.selection_set("0")
         else:
             g["result_name"] = None
             set_status(L("No result", "אין תוצאה"), "red")
@@ -653,15 +657,17 @@ def run_gui(state=None, parent=None, on_lang=None):
     mb.pack(side="right", padx=4)
     if standalone:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
         help_window.help_button(top, he, ("mt",)).pack(side="right", padx=4)
-    tk.Button(top, text=L("Open in\nFTDNA Discover", "פתח ב-\nFTDNA Discover"), command=open_ftdna).pack(side="right", padx=4)
-    tk.Button(top, text=L("Open in\nYFull MTree", "פתח ב-\nYFull MTree"), command=open_yfull).pack(side="right", padx=4)
+    expert_button = tk.Button(top, text=L("Show candidate branches (experts)", "הצג ענפים מועמדים (למומחים)"))
+    expert_button.pack(side="right", padx=4)
 
     result_row = tk.Frame(root)
     result_row.pack(fill="x", padx=8)
     result_var = hebrew_ui.DisplayVar(root)
-    tk.Label(result_row, textvariable=result_var, fg="green", font=("Arial", 20, "bold")).pack(side="left", padx=(4, 10))
+    rside = "right" if he else "left"
+    tk.Label(result_row, textvariable=result_var, fg="green", font=("Arial", 22, "bold")).pack(side=rside, padx=(4, 10))
     maybe_var = hebrew_ui.DisplayVar(root)
-    tk.Label(result_row, textvariable=maybe_var, fg="#1f4fa0", font=("Arial", 12, "bold"), justify="left").pack(side="left")
+    tk.Label(result_row, textvariable=maybe_var, fg="#1f4fa0", font=("Arial", 12, "bold"),
+             justify="right" if he else "left").pack(side=rside)
 
     def show_maternal_groups():
         title = L("Maternal groups", "קבוצות אמותינו")
@@ -671,8 +677,19 @@ def run_gui(state=None, parent=None, on_lang=None):
         tk.Button(window, text=L("Open maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
                   command=lambda: webbrowser.open_new(MB_GROUPS_URL)).pack(side="bottom", pady=4)
 
-    groups_button = tk.Button(root, text=L("Maternal groups", "קבוצות אמותינו"),
-                              command=show_maternal_groups)
+    # שורת הכפתורים מתחת לתוצאה - באותו סדר כמו בלשונית Y: הקבוצות צמוד לתוצאה
+    buttons_row = tk.Frame(root)
+    buttons_row.pack(fill="x", padx=8, pady=(0, 4))
+    result_buttons = [
+        tk.Button(buttons_row, text=L("Maternal groups", "קבוצות אמותינו"), command=show_maternal_groups),
+        tk.Button(buttons_row, text=L("Details (for experts)", "פירוט (למומחים)"), command=lambda: notebook.select(1)),
+        tk.Button(buttons_row, text=L("Open in YFull MTree", "פתח ב־YFull MTree"), command=open_yfull),
+        tk.Button(buttons_row, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=open_ftdna),
+    ]
+
+    def show_result_buttons():
+        for b in result_buttons:
+            b.pack(side="right" if he else "left", padx=4)
 
     info = tk.Frame(root)
     info.pack(fill="x", padx=8)
@@ -692,7 +709,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     left = tk.Frame(mid)
     tk.Label(left, text=L("Candidate branches, by score (for experts)", "ענפים מועמדים לפי ציון (למומחים)"), anchor="e" if he else "w").pack(fill="x")
-    result_tree = ttk.Treeview(left, columns=("n", "hg", "score", "found"), show="headings", height=15)
+    result_tree = ttk.Treeview(left, columns=("n", "hg", "score", "found"), show="headings", height=10)
     for col, title, width in (("n", "#", 35), ("hg", L("Haplogroup", "הפלוגרופ"), 140), ("score", L("Score", "ציון"), 70), ("found", L("Found", "נמצאו"), 70)):
         result_tree.heading(col, text=title)
         result_tree.column(col, width=width, anchor="w")
@@ -724,7 +741,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     def make_text(parent, font):
         frame = tk.Frame(parent)
-        t = tk.Text(frame, wrap="word", font=font)
+        t = tk.Text(frame, wrap="word", font=font, height=8)  # הגובה נקבע לפי החלון (fill / expand)
         bar = ttk.Scrollbar(frame, orient="vertical", command=t.yview)
         t.config(yscrollcommand=bar.set, state="disabled")
         hebrew_ui.text_box(t, he)  # בעברית: בחירה והעתקה של שורות שלמות, בלי "קפיצה"
@@ -755,6 +772,17 @@ def run_gui(state=None, parent=None, on_lang=None):
     own_box.tag_configure("title_s", font=("Arial", 13, "bold"), foreground="dark green")
     notebook.add(f_own, text=L("  Your sequence  ", "  הרצף שלך  "))
     mid.add(right)
+    mid.forget(left)  # טבלת הענפים המועמדים (למומחים) - רק בלחיצה
+
+    def toggle_experts():
+        if str(left) in mid.panes():
+            mid.forget(left)
+            expert_button.config(text=L("Show candidate branches (experts)", "הצג ענפים מועמדים (למומחים)"))
+        else:
+            mid.add(left, before=right, minsize=330)
+            expert_button.config(text=L("Hide candidate branches", "הסתר ענפים מועמדים"))
+
+    expert_button.config(command=toggle_experts)
     if he:
         for _b in (summary_box, details, muts_box, pop_box, own_box):
             _b.config(wrap="none")  # השבירה לשורות נעשית בקוד (insert_rtl)
@@ -772,7 +800,15 @@ def run_gui(state=None, parent=None, on_lang=None):
             load_required()
 
     root.after(100, start)
+    def no_data(text):
+        """אין בקובץ נתונים לקו הזה: הסבר ברור במקום התוצאה"""
+        clear_display()
+        g["sample"], g["result_name"] = None, None
+        maybe_var.set(text)
+        file_label.config(text="")
+
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
+           "no_data": no_data,
            "result": lambda: g.get("result_name")}
     if standalone:
         root.mainloop()

@@ -99,7 +99,7 @@ The Avotaynu groups list (required_files/ab_groups_snp.csv) is updated by hand.
 
 **Open DNA file** opens BAM and CRAM. Keep the CRAI index next to the CRAM (without it a temporary index is built,
 which takes longer). Only the Y and MT reads are extracted, checked against the reference named in the CRAM header
-(by MD5), and analyzed by the same engines as BAM. At the end you can save the extracted Y + MT as BAM + BAI.
+(by MD5), and analyzed by the same engines as BAM. The analysis continues by itself; the button **Save Y + MT as BAM** saves the extracted reads with their BAI.
 If the bundled reference is not enough, choose an exact local reference FASTA (plain or gzip).
 On Android the CRAM is first copied to the phone, so enough free storage is needed.
 

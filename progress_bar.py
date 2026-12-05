@@ -114,6 +114,7 @@ class Panel(tk.Frame):
             return
         self.hide_bar()
         if not self.results:
+            self.msg.config(text="")  # לא להשאיר הודעה של עבודה שכבר נגמרה (למשל "טוען את העץ")
             return
         L = self.L
         names = {"mt": L("maternal line", "הקו האימהי"), "y": L("paternal line", "הקו האבהי")}

@@ -12,6 +12,18 @@ A result can be reproduced with: program version + YTree version + MTree version
 The current state of the project and the open items: `docs/STATUS.md`.
 
 ## Unreleased
+- First start: the program opens in the language of the operating system (Hebrew Windows -> Hebrew).
+- Fixed: after switching the language the Y-DNA tab was not built ("Loading the Y-DNA tree ..." stayed).
+- mtDNA: the result is shown as soon as it is known; the comparison with the sequence database runs afterwards.
+- A file without Y and/or MT: a clear explanation in the tab and in the top line (a woman's file / the test has no Y or MT).
+- CRAM: no window to click after the extraction - the analysis continues by itself; "Save Y + MT as BAM" is a button
+  in the top row. The read counts and the original file name are shown (not the temporary Y_MT.bam).
+- Unexpected errors are shown and written to error_log.txt (in the single-file build they disappeared silently).
+- The window title shows the build: installed / folder / single file / Mac app.
+- Layout: Y-DNA - the result in the main area, one row of buttons under it (groups first), file / reference / SNP check
+  in a narrow side column. mtDNA - the same button row; the result is shown once; the candidate-branch table (experts)
+  opens with a button. Both tabs scroll when the window is too small.
+- Y-DNA: loading the tree and the reference no longer freezes the window.
 - Version 1.1.0 (new feature): CRAM files open with the main "Open DNA file" button (desktop) and with "Open CRAM file"
   (Android). Only Y and MT are extracted (GRCh37 / GRCh38, rCRS or Yoruba MT, reference checked by MD5), then the
   existing BAM engines run. The extracted Y+MT can be saved as BAM + BAI. If the bundled reference is not enough,

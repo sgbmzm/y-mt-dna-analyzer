@@ -128,7 +128,7 @@ def update_required_files():
 
     # ממשג גרפי להצגת התקדמות ההורדה
     dl_bar = ttk.Progressbar(root, length=200, maximum=len(REQUIRED_FILES_DOWNLOAD))
-    dl_bar.grid(row=4, column=2, padx=5, pady=5)
+    dl_bar.grid(in_=main_col, row=3, column=0, padx=5, pady=5)
     root.update()
 
     def progress(i, total):
@@ -178,11 +178,12 @@ def get_required_files():
 
     # הודעה למשתמש אם הקבצים הדרושים חסרים
     if not is_required_files_exist:
-        tk.Label(root, text=L("!!!!!!! Required files are missing !!!!!!!!\nThe software is useless without these files\nconnect to the internet and download them from the menu"), fg="blue", bg="yellow").grid(row=4, column=2, padx=5, pady=5)
+        tk.Label(root, text=L("!!!!!!! Required files are missing !!!!!!!!\nThe software is useless without these files\nconnect to the internet and download them from the menu"), fg="blue", bg="yellow").grid(in_=main_col, row=3, column=0, padx=5, pady=5)
 
     # אם יש את כל הקבצים הדרושים טוענים את עץ וייפול לשימוש בתוכנה כולל מידע על הגרסה
     if is_required_files_exist:
-        yfull_tree_data = load_yfull_tree(paths)
+        import ui_wait  # בניית העץ (כשתי שניות): ברקע, והחלון ממשיך להגיב
+        yfull_tree_data = ui_wait.run(root, load_yfull_tree, paths)
     else:
         yfull_tree_data = None
 
@@ -247,15 +248,11 @@ def reset_user():
     user_loaded = False
     result_var.set("")
     show_result()
-    btn_yfull.grid_forget()
-    btn_ftdna.grid_forget()
-    btn_ab.grid_forget()
+    hide_result_buttons()
     dna_loading_label.config(text=L("No DNA_file loaded"), fg="red")
     yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
     user_result_var.set("")
     user_result_label.config(text="", bg=user_result_label.master.cget("bg"))
-    btn_save_results.grid_forget()
-    btn_details.grid_forget()
     btn_unload_dna.grid_forget()
     progress_bar.clear_result("y", L("none (cleared)", "אין (נוקה)"))
     last_dna_file_info = ""
@@ -334,17 +331,18 @@ def load_reference(ref_path, lift_hg38_to_hg19=False):
         root.update()
 
     try:
-        current_reference = load_reference_data(ref_path, lift_hg38_to_hg19, progress=progress)
+        import ui_wait  # בניית האינדקס / קריאת הרפרנס (כמה שניות): ברקע, והחלון ממשיך להגיב
+        current_reference = ui_wait.run(root, load_reference_data, ref_path, lift_hg38_to_hg19, progress=lambda n: None)
         reference_positions_dict, reference_names_dict = current_reference.positions, current_reference.names
         ref_file_info = current_reference.info
         ref_type = ref_file_info["ref"]
         reference_loaded = True
-        reference_loading_label.config(fg="blue", text=L(f"Reference loaded: \nname: {os.path.basename(ref_path)}  \n Y-SNPs: {len(reference_positions_dict)}  \ntype: {ref_type} \ndate: {ref_file_info['creation_date']}",
-                                                       f"הרפרנס נטען: \nשם: {os.path.basename(ref_path)}\nווריאנטים של Y: {len(reference_positions_dict)}\nסוג: {ref_type}\nתאריך: {ref_file_info['creation_date']}"))
+        reference_loading_label.config(fg="blue", text=L(f"Reference loaded: \nname: {os.path.basename(ref_path)}  \n Y-SNPs: {len(reference_positions_dict):,}  \ntype: {ref_type} \ndate: {ref_file_info['creation_date']}",
+                                                       f"הרפרנס נטען: \nשם: {os.path.basename(ref_path)}\nמספר ווריאנטים: {len(reference_positions_dict):,}\nסוג: {ref_type}\nתאריך: {ref_file_info['creation_date']}"))
         last_reference_file = ref_path
         last_reference_lifted = lift_hg38_to_hg19
         last_ref_file_info = ref_file_info
-        btn_unload_ref.grid(row=1, column=0, padx=5, pady=5)
+        btn_unload_ref.grid(in_=side_col, row=5, column=0, pady=(2, 8))
 
     except Exception as e:
         reference_positions_dict = {}
@@ -462,6 +460,7 @@ def _load_user_dna_file(file_path=None):
         user_evidence = ui_wait.run(root, lambda: (canonical_snps(user.positive_snps, yfull_tree_data),
                                                    canonical_snps(user.negative_snps, yfull_tree_data)))
 
+        user.display_name = display_name
         dna_loading_label.config(fg="blue", text=L(user.summary_text(), user.summary_text()))
         user_loaded = True
         root.update()  # לצייר את החלון לפני חישוב הענף
@@ -474,7 +473,7 @@ def _load_user_dna_file(file_path=None):
             progress_bar.clear_result("y", L("too few Y variants (a woman, or a wrong reference)", "מעט מדי ווריאנטים של Y (אישה, או רפרנס לא נכון)"))
 
         # הצבת כפתור ביטול הטעינה
-        btn_unload_dna.grid(row=1, column=4, padx=5, pady=5)
+        btn_unload_dna.grid(in_=side_col, row=2, column=0, pady=(2, 8))
 
     except NotDnaZipError as e: # קובץ זיפ שאינו קובץ דנ"א - מציגים הודעה ברורה בלי פירוט טכני
         messagebox.showerror(L("Error"), str(e))
@@ -586,11 +585,7 @@ def _run_calculate_clade(Final_clade_index = 0):
         #######################################################################################
         # הצבת כפתורים שרלוונטיים לתוצאות
         # לאחר שיש תוצאות הנחת כפתורי הלינקים לאילנות וייפול ופטדנא וכפתור שמירת התוצאות
-        btn_ab.grid(row=3, column=2, padx=5, pady=(0, 8))
-        btn_details.grid(row=4, column=2, padx=5, pady=5)
-        btn_yfull.grid(row=5, column=2, padx=5, pady=5)
-        btn_ftdna.grid(row=6, column=2, padx=5, pady=5)
-        btn_save_results.grid(row=7, column=2, padx=5, pady=5)
+        show_result_buttons()
         #####################################################################################
 
         yclade_label.config(text=L("Analysis finished successfully."), fg="blue")
@@ -683,6 +678,7 @@ def show_avotaynu():
                   command=lambda: open_result_links(3)).pack(side="bottom", pady=4)
 
 
+display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
 last_alternatives = []  # כשהשליליים משנים את התוצאה: [(שם, קישור YFull, קישור FTDNA, קישור קבוצה)] של שתי האפשרויות
 
@@ -716,6 +712,29 @@ def busy(label, text, value=None, maximum=None):
     root.update()
 
 
+def show_result_buttons():
+    """שורת הכפתורים מתחת לתוצאה (באותו סדר כמו בלשונית mtDNA): הקבוצות צמוד לתוצאה"""
+    hide_result_buttons()
+    side = "right" if LANG == "he" else "left"
+    for b in (btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results):
+        b.pack(in_=buttons_row, side=side, padx=4, pady=2)
+
+
+def hide_result_buttons():
+    for b in (btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results):
+        try:
+            b.pack_forget()
+        except (NameError, tk.TclError):
+            pass
+
+
+def show_no_data(text):
+    """אין בקובץ נתונים לקו הזה: הסבר ברור במקום התוצאה"""
+    show_result(warning=text, level="orange")
+    hide_result_buttons()
+    yclade_label.config(text="")
+
+
 def show_result(name="", verdict="", category=None, warning="", level="red", evidence=""):
     """שם הענף (גדול), משפט הקבוצה היהודית, כמה חיוביים מול שליליים, ואזהרה על סתירה. בלי פרמטרים - ניקוי"""
     try:
@@ -747,11 +766,7 @@ def _check_search_input(ref_search = True):
         yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
         result_var.set("")
         show_result()
-        btn_yfull.grid_forget()
-        btn_ftdna.grid_forget()
-        btn_ab.grid_forget()
-        btn_save_results.grid_forget()
-        btn_details.grid_forget()
+        hide_result_buttons()
 
     # לוקחים את מה שהמשתמש הקליד בתיבת החיפוש
     search_input = htk.entry_get(entry_search).strip().upper()[:30] # מסירים רווחים הופכים לאותיות גדולות וחותכים את כל מה שמעבר ל 30 תווים (יש שמות ווריאנטים ארוכים מ 10 תווים כמו IMS-JST022449)
@@ -831,18 +846,28 @@ def build(parent=None):
     if parent is None:
         root.title(f"{APP_NAME} {APP_VERSION} (Y-DNA) | by Dr. simcha-gershon Bohrer (PhD.)")
 
-    # שלוש העמודות מתרחבות לכל רוחב החלון (בתוכנה המשולבת החלון רחב יותר מהתוכן)
-    for _col in (0, 2, 4):
-        root.grid_columnconfigure(_col, weight=1)
+    # שני חלקים: התוצאה (רחב), ובצד צר - הקובץ, הרפרנס ובדיקת וריאנט. בעברית הצד בשמאל
+    global main_col, side_col, buttons_row
+    he = LANG == "he"
+    main_c, side_c = (2, 0) if he else (0, 2)
+    root.grid_columnconfigure(main_c, weight=1)
+    root.grid_columnconfigure(side_c, weight=0, minsize=290)
+    root.grid_rowconfigure(0, weight=1)
+    main_col = tk.Frame(root)
+    main_col.grid(row=0, column=main_c, sticky="nsew")
+    main_col.grid_columnconfigure(0, weight=1)
+    ttk.Separator(root, orient="vertical").grid(row=0, column=1, sticky="ns", padx=4)
+    side_col = tk.Frame(root)
+    side_col.grid(row=0, column=side_c, sticky="nsew", padx=6, pady=6)
+    side_col.grid_columnconfigure(0, weight=1)
+    buttons_row = tk.Frame(main_col)
+    buttons_row.grid(row=2, column=0, pady=(4, 8))
 
-    # מפרידים אנכיים בין העמודות
-    ttk.Separator(root, orient="vertical").grid(row=0, column=1, sticky="ns", padx=5, rowspan=20)
-    ttk.Separator(root, orient="vertical").grid(row=0, column=3, sticky="ns", padx=5, rowspan=20)
+    def side_title(text, row):
+        tk.Label(side_col, text=text, font=("Arial", 11, "bold"), fg="gray25").grid(row=row, column=0, sticky="e" if he else "w", pady=(6, 0))
 
-    # כותרות לעמודות
-    tk.Label(root, text=L("Reference file"), font=("Arial", 14, "bold")).grid(row=0, column=0, padx=75, pady=10)
-    tk.Label(root, text=L("Yclade"), font=("Arial", 14, "bold")).grid(row=0, column=2, padx=75, pady=10)
-    tk.Label(root, text=L("User DNA file"), font=("Arial", 14, "bold")).grid(row=0, column=4, padx=75, pady=10)
+    side_title(L("User DNA file", "קובץ הדנ\"א"), 0)
+    side_title(L("Reference file", "קובץ הרפרנס"), 3)
 
     # כפתור לביטול טעינת קובץ הרפרנס # המיקום גריד שלו מתבצע בפונקציית טעינת הרפרנס
     btn_unload_ref = tk.Button(root, text=L("unload ref file"), command=unload_ref)
@@ -853,19 +878,21 @@ def build(parent=None):
     # כפתור לבחירת קובץ הדנא של המשתמש
     btn_csv = tk.Button(root, text=L("Choose \nUser RAW-DNA File \nvcf/vcf.gz/txt/csv/gz/zip/bam"), command=load_user_dna_file)
     if parent is None:  # בתוכנה המשולבת הקובץ נפתח מהכפתור שבראש החלון
-        btn_csv.grid(row=2, column=4, rowspan=2)
+        btn_csv.grid(in_=side_col, row=2, column=0)
 
     # רוחב מקסימלי (בפיקסלים) לתוויות עם טקסט ארוך. שורה ארוכה יותר נשברת לשורה הבאה במקום להרחיב את החלון
-    SIDE_WRAP = 300
-    CENTER_WRAP = 600
+    SIDE_WRAP = 270
+    CENTER_WRAP = 640
 
     # תווית מידע על קובץ הרפרנס
-    reference_loading_label = tk.Label(root, text=L("No reference-file loaded"), fg="red", wraplength=SIDE_WRAP)
-    reference_loading_label.grid(row=4, column=0, padx=5, pady=5, rowspan=3)
+    reference_loading_label = tk.Label(side_col, text=L("No reference-file loaded"), fg="red", wraplength=SIDE_WRAP,
+                                       justify="right" if he else "left")
+    reference_loading_label.grid(row=4, column=0, sticky="e" if he else "w")
 
     # תווית מידע על קובץ המשתמש
-    dna_loading_label = tk.Label(root, text=L("No DNA-file loaded"), fg="red", wraplength=SIDE_WRAP)
-    dna_loading_label.grid(row=4, column=4, padx=5, pady=5, rowspan=3)
+    dna_loading_label = tk.Label(side_col, text=L("No DNA-file loaded"), fg="red", wraplength=SIDE_WRAP,
+                                 justify="right" if he else "left")
+    dna_loading_label.grid(row=1, column=0, sticky="e" if he else "w")
 
     ###################################################################################
     # מחוץ לפונקציה, במקום שמתאים ל־GUI
@@ -877,12 +904,12 @@ def build(parent=None):
 
     # תווית מידע על הצלחת חישוב yclade
     yclade_label = tk.Label(root, text=L("Check SNP or load DNA-file"), anchor="w", fg="red")
-    yclade_label.grid(row=1, column=2, padx=5, pady=5)
+    yclade_label.grid(in_=main_col, row=0, column=0, padx=5, pady=(10, 0))
 
     # תווית מידע של תוצאת חישובי yclade
     # התוצאה: שם הענף גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
-    result_box = tk.Frame(root)
-    result_box.grid(row=2, column=2, padx=5, pady=10)
+    result_box = tk.Frame(main_col)
+    result_box.grid(row=1, column=0, padx=5, pady=(4, 6))
     name_label = tk.Label(result_box, text="", fg="dark green", font=("Arial", 24, "bold"))
     name_label.pack()
     verdict_label = tk.Label(result_box, text="", font=("Arial", 13, "bold"), wraplength=CENTER_WRAP)
@@ -910,44 +937,35 @@ def build(parent=None):
 
     ##########################################################################################################3
 
-    # קו מפריד מאוזן וגם תווית כותרת עבור איזור בדיקת מיקום גנומי ידני
-    ttk.Separator(root, orient="horizontal").grid(row=10, column=2, sticky="ew", padx=5, pady=30)
-    tk.Label(root, text=L("Check Y-SNP"), font=("Arial", 14, "bold")).grid(row=11, column=2, padx=5, pady=5)
-
-    # כפתור הדבקת תוצאות מהלוח אל תיבת החיפוש
-    btn_paste = tk.Button(root, text=L("Paste"), command=paste_from_clipboard)
-    btn_paste.grid(row=12, column=2, padx=5, pady=5)
-
-    # תיבת חיפוש 
-    entry_search = hebrew_ui.entry(tk.Entry(root, width=15), LANG == "he")
-    entry_search.grid(row=13, column=2, padx=5, pady=5)
-
-    # כפתור בדיקה עבור הנתונים מתיבת החיפוש
-    btn_check = tk.Button(root, text=L("Check: SNP name / Genomic position"), command=check_search_input) 
-    btn_check.grid(row=14, column=2, padx=5, pady=5)
-
-    # איזור לתוצאות החיפוש בנתוני הרפרנס
+    # בדיקת וריאנט: בצד, בשורה אחת
+    ttk.Separator(side_col, orient="horizontal").grid(row=6, column=0, sticky="ew", pady=8)
+    side_title(L("Check Y-SNP"), 7)
+    check_row = tk.Frame(side_col)
+    check_row.grid(row=8, column=0, sticky="e" if he else "w", pady=2)
+    side = "right" if he else "left"
+    entry_search = hebrew_ui.entry(tk.Entry(check_row, width=16), he)
+    entry_search.pack(side=side, padx=2)
+    btn_paste = tk.Button(check_row, text=L("Paste"), command=paste_from_clipboard)
+    btn_paste.pack(side=side, padx=2)
+    btn_check = tk.Button(side_col, text=L("Check: SNP name / Genomic position"), command=check_search_input)
+    btn_check.grid(row=9, column=0, sticky="e" if he else "w", pady=2)
     ref_result_var = hebrew_ui.DisplayVar(root)
-    ref_result_label = tk.Label(root, textvariable=ref_result_var, fg="green", wraplength=SIDE_WRAP)
+    ref_result_label = tk.Label(side_col, textvariable=ref_result_var, fg="green", wraplength=SIDE_WRAP, justify="right" if he else "left")
     ref_result_var.label = ref_result_label
-    ref_result_label.grid(row=14, column=0)
-
-    # איזור לתוצאות החיפוש בנתוני המשתמש
+    ref_result_label.grid(row=10, column=0, sticky="e" if he else "w")
     user_result_var = hebrew_ui.DisplayVar(root)
-    user_result_label = tk.Label(root, textvariable=user_result_var, fg="green", wraplength=SIDE_WRAP)
+    user_result_label = tk.Label(side_col, textvariable=user_result_var, fg="green", wraplength=SIDE_WRAP, justify="right" if he else "left")
     user_result_var.label = user_result_label
-    user_result_label.grid(row=14, column=4)
-
-    # תווית מידע
-    tk.Label(root, text=L("NOTE: Each reference has different positions")).grid(row=15, column=2, padx=5, pady=5)
-
-    ########################################################################################
+    user_result_label.grid(row=11, column=0, sticky="e" if he else "w")
+    tk.Label(side_col, text=L("NOTE: Each reference has different positions"), fg="gray40", font=("Arial", 8),
+             wraplength=SIDE_WRAP).grid(row=12, column=0, sticky="e" if he else "w")
+    side_col.grid_rowconfigure(13, weight=1)
 
     # תפריט לחצנים נוספים לאפשרויות נוספות
-    mb=  Menubutton ( root, text= L("Menu: Info & Options"), relief=RAISED ,bg="gray87")
-    mb.grid(column=4, row=12)
+    mb=  Menubutton ( side_col, text= L("Menu: Info & Options"), relief=RAISED ,bg="gray87")
+    mb.grid(column=0, row=14, sticky="e" if he else "w", pady=(8, 0))
     if parent is None:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
-        help_window.help_button(root, LANG == "he", ("y",)).grid(column=4, row=11, pady=4)
+        help_window.help_button(side_col, LANG == "he", ("y",)).grid(column=0, row=15, sticky="e" if he else "w", pady=4)
     mb.menu =  Menu ( mb, tearoff = 0 )
     mb["menu"] =  mb.menu
     if parent is None:  # בתוכנה המשולבת החלפת השפה רק בכפתור שבראש החלון

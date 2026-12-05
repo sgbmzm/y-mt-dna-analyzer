@@ -3322,7 +3322,7 @@ def deeper_shown(results):
     return sf.get("level") == "very likely" or sf.get("p_best", 0) >= MIN_POSSIBLE_SHOWN
 
 
-def plain_summary_segments(mtree, sample, results, include_groups=True):
+def plain_summary_segments(mtree, sample, results, include_groups=True, include_title=True):
     """
     תקציר קצר וברור למשתמש רגיל. מחזיר רשימה של (טקסט, סגנון):
     title / maybe / hint / warn / caution / head / good / good_b / ""
@@ -3336,7 +3336,8 @@ def plain_summary_segments(mtree, sample, results, include_groups=True):
     safe = results.safe or {"idx": best["idx"], "name": best["name"], "n_candidates": 1, "level": "confirmed"}
     # רק לבדיקה חלקית: ברצף מלא ענף עתיק הוא תוצאה אמיתית (ענף נדיר), לא מחסור במידע
     broad = too_broad(mtree, safe["idx"]) and not (sample.full or sample.source == "bam")
-    add(T(f"YOUR HAPLOGROUP:  {safe['name']}", f"ההפלוגרופ שלך:  {safe['name']}"), "title")
+    if include_title:  # בחלון התוצאה כבר מוצגת בגדול למעלה
+        add(T(f"YOUR HAPLOGROUP:  {safe['name']}", f"ההפלוגרופ שלך:  {safe['name']}"), "title")
     if broad:
         add(T("(a very old, broad branch - says almost nothing about origin)",
               "(ענף עתיק ורחב מאוד - כמעט לא אומר כלום על מוצא)"), "warn")
