@@ -70,12 +70,9 @@ def run_gui(state=None, parent=None, on_result=None):
     from tkinter import filedialog, messagebox, ttk
     import mtda_core as _core
     settings = load_settings()
-    _core.LANG = settings.get("lang", "en")  # ברירת המחדל: אנגלית
-    he = _core.LANG == "he"
-
-    def L(en, he_txt):
-        """טקסט בשפה הנוכחית (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
-        return he_txt if he else en
+    import app_lang
+    he = app_lang.use(app_lang.LANG or settings.get("lang", "en")) == "he"  # השפה נקבעת בחלון הראשי
+    L = app_lang.L
 
     root = parent
 
@@ -226,7 +223,8 @@ def run_gui(state=None, parent=None, on_result=None):
             import ui_wait  # כמה שניות: ברקע, והחלון ממשיך להגיב
             g["pop"] = ui_wait.run(root, load_population_summary, files_dir, g["mtree"])
         except Exception:
-            messagebox.showerror(L("Error", "שגיאה"), traceback.format_exc())
+            ui_parts.report_failure("mtDNA", "Could not load the required files.", "לא הצלחתי לטעון את הקבצים הדרושים.",
+                                    traceback.format_exc())
             progress_bar.fail(L("Failed loading the required files", "טעינת הקבצים הדרושים נכשלה"), "mt")
             return
         show_tree_label()
@@ -256,8 +254,8 @@ def run_gui(state=None, parent=None, on_result=None):
         tree_label.config(text=L(f"YFull MTree version: {version}  |  {len(g['mtree'].names):,} branches{mark}",
                                  f"גרסת העץ של YFull: {version}  |  {len(g['mtree'].names):,} ענפים{mark}"))
 
-    def update_required_files(restart=True):
-        if not messagebox.askyesno(L("Download Files", "הורדת קבצים"), L("Download / update the required files (rCRS + YFull MTree)?",
+    def update_required_files(restart=True, ask=True):
+        if ask and not messagebox.askyesno(L("Download Files", "הורדת קבצים"), L("Download / update the required files (rCRS + YFull MTree)?",
                                                                          "להוריד / לעדכן את הקבצים הדרושים (rCRS + העץ של YFull)?")):
             return
         pb = ttk.Progressbar(header, length=200, maximum=len(REQUIRED_FILES))
@@ -323,9 +321,8 @@ def run_gui(state=None, parent=None, on_result=None):
             last_progress = []
             sample = ui_wait.run(root, load_sample, path, g["rcrs"], progress=last_progress.append, mtree=g["mtree"],
                                  vcf_coverage=vcf_cov)
-        except Exception as e:
-            print(traceback.format_exc())
-            messagebox.showerror(L("Error reading file", "שגיאה בקריאת הקובץ"), str(e))
+        except Exception:
+            ui_parts.report_failure("mtDNA", "Could not read the file.", "לא הצלחתי לקרוא את הקובץ.", traceback.format_exc())
             progress_bar.fail(L("Failed reading the file", "קריאת הקובץ נכשלה"), "mt")
             return
         g["sample"] = sample
@@ -397,8 +394,9 @@ def run_gui(state=None, parent=None, on_result=None):
                     label = L("Manual mutation list (", "רשימת מוטציות ידנית (") + {
                         "listed": L("only the listed positions were tested", "נבדקו רק המיקומים שברשימה"),
                         "full": L("full sequence", "רצף מלא")}.get(coverage, L(f"tested: {coverage}", f"נבדק: {coverage}")) + ")"
-            except Exception as e:
-                messagebox.showerror(L("Error", "שגיאה"), str(e))
+            except Exception:
+                ui_parts.report_failure("mtDNA", "Could not read the mutation list.", "לא הצלחתי לקרוא את רשימת המוטציות.",
+                                        traceback.format_exc())
                 return
             g["sample"] = sample
             g["file_text"] = label

@@ -78,6 +78,29 @@ class ResultHeader(tk.Frame):
                                            "good": ui_style.GREEN}.get(level, ui_style.MUTED))
 
 
+def report_failure(part, en, he_text, tb_str, parent=None):
+    """
+    הדרך היחידה להציג שגיאה בתוכנה: הודעה ברורה בשפת הממשק (מה לא הצליח + השורה האחרונה של השגיאה),
+    והפרטים הטכניים ביומן השגיאות error_log.txt בתיקיית הנתונים
+    """
+    import os
+    from tkinter import messagebox
+    import app_lang
+    print(tb_str)
+    try:
+        from app_version import APP_VERSION
+        os.makedirs(app_lang.data_dir(), exist_ok=True)
+        with open(os.path.join(app_lang.data_dir(), "error_log.txt"), "a", encoding="utf-8") as f:
+            f.write(f"--- {APP_VERSION} {part}: {en}\n{tb_str}\n")
+    except Exception:
+        pass
+    last = (str(tb_str).strip().splitlines() or [""])[-1]
+    L = app_lang.L
+    messagebox.showerror(L("Error", "שגיאה"), L(en, he_text) + "\n\n" + last + "\n\n" +
+                         L("Details were saved in the error log (Data & settings menu).",
+                           "הפרטים נשמרו ביומן השגיאות (בתפריט 'נתונים והגדרות')."), parent=parent)
+
+
 def report_header(he, part, tree_version, quality=None, source=""):
     """כותרת אחידה לכל דוח שנשמר: התוכנה וגרסתה, התאריך, הקובץ, גרסת העץ ואיכות הנתונים"""
     import datetime

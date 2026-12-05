@@ -109,33 +109,21 @@ HE = {
 
 
 def show_failure(en, he_text, tb_str):
-    """שגיאה: הודעה ברורה בשפת הממשק, והפרטים הטכניים ביומן השגיאות (error_log.txt)"""
-    print(tb_str)
-    try:
-        import app_lang
-        from app_version import APP_VERSION
-        os.makedirs(app_lang.data_dir(), exist_ok=True)
-        with open(os.path.join(app_lang.data_dir(), "error_log.txt"), "a", encoding="utf-8") as f:
-            f.write(f"--- {APP_VERSION} Y-DNA: {en}\n{tb_str}\n")
-    except Exception:
-        pass
-    last = (tb_str.strip().splitlines() or [""])[-1]
-    messagebox.showerror(L("Error", "שגיאה"), L(en, he_text) + "\n\n" + last + "\n\n" +
-                         L("Details were saved in the error log (Data & settings menu).",
-                           "הפרטים נשמרו ביומן השגיאות (בתפריט 'נתונים והגדרות')."))
+    """שגיאה: דרך ui_parts.report_failure (אחת לכל התוכנה)"""
+    import ui_parts
+    ui_parts.report_failure("Y-DNA", en, he_text, tb_str)
 
 
 def L(en, he=None):
-    """טקסט בשפה הנוכחית. he=None: התרגום מהמילון HE. (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
-    if LANG != "he":
-        return en
-    return he if he is not None else HE.get(en, en)
+    """טקסט בשפה הנוכחית, דרך app_lang.L (אחת לכל התוכנה). he=None: התרגום מהמילון HE"""
+    import app_lang
+    return app_lang.L(en, he if he is not None else HE.get(en, en))
 
 
 # פונקצייה להצגת המידע על התוכנה
-def update_required_files():
-    # שאלה למשתמש האם מעוניין להוריד את הקבצים
-    proceed = messagebox.askyesno(
+def update_required_files(ask=True):
+    # שאלה למשתמש האם מעוניין להוריד את הקבצים (ask=False: כבר נשאל, ב"עדכון כל העצים והקבצים")
+    proceed = not ask or messagebox.askyesno(
         L("Download Files"),
         L("Are you sure you want to download/update required files?")
     )
@@ -967,7 +955,7 @@ def build(parent):
     global dna_loading_label, reference_loading_label, result_label, result_var, root, yclade_label, header, GROUPS_BUTTON
     global LANG, main_col
     import ui_parts
-    LANG = _core.LANG = app_lang.get_lang(yda_dir_path)
+    LANG = app_lang.use(app_lang.LANG or app_lang.get_lang(yda_dir_path))
     root = parent
     he = LANG == "he"
     anchor, justify = ("e", "right") if he else ("w", "left")

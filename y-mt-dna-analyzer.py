@@ -47,11 +47,8 @@ def build_kind(L):
 def main(keep=None):
     """keep: מה שנשמר בהחלפת שפה - {"mt": המצב של חלק ה-mtDNA, "y_path": הקובץ האחרון של Y}"""
     keep = keep or {}
-    he = app_lang.get_lang(DATA_DIR) == "he"
-
-    def L(en, he_txt):
-        """טקסט בשפה הנוכחית (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
-        return he_txt if he else en
+    he = app_lang.use(app_lang.get_lang(DATA_DIR)) == "he"  # השפה לכל התוכנה, במקום אחד
+    L = app_lang.L
 
     root = tk.Tk()
     import ui_style
@@ -1029,6 +1026,28 @@ def main(keep=None):
             notebook.select(f_mt)
             mt("manual_input")()
 
+        def update_everything():
+            """פריט אחד: העצים והקבצים של שני הקווים, ורשימות הקבוצות וענפי הכוהנים מהמאגר"""
+            if not messagebox.askyesno(L("Update", "עדכון"), L(
+                    "Download again the trees and data files of both lines (internet is needed)?",
+                    "להוריד מחדש את העצים ואת קובצי הנתונים של שני הקווים (צריך אינטרנט)?"), parent=root):
+                return
+            import updates
+            try:
+                import mtda_core
+                targets = {"mb_groups.csv": mtda_core.mtda_dir_path, "kohanim_leviim.csv": parts["y"]._core.yda_dir_path}
+                updates.download_lists(list(targets), targets)
+                if "y" in parts:
+                    parts["y"].kl_rows = parts["y"]._core.load_kl(parts["y"].yfull_tree_data)
+            except Exception:
+                import traceback, ui_parts
+                ui_parts.report_failure("update", "Could not download the group lists.", "לא הצלחתי להוריד את רשימות הקבוצות.",
+                                        traceback.format_exc(), parent=root)
+            if "y" in parts:
+                parts["y"].update_required_files(ask=False)
+            if "mt" in parts:
+                parts["mt"]["update_files"](ask=False)
+
         items = {
             "file": [(L("Open DNA file...", "פתח קובץ דנ״א..."), open_file),
                      (L("Open a file for Y-DNA only...", "פתח קובץ ל־Y-DNA בלבד..."), lambda: separate("y")),
@@ -1050,8 +1069,7 @@ def main(keep=None):
                       (L("mtDNA details (experts)", "פירוט mtDNA (למומחים)"), lambda: (notebook.select(f_mt), mt("details")()))],
             "data": [(L("Check for updates", "בדיקת עדכונים"), lambda: check_updates(force=True)),
                      None,
-                     (L("Update the Y-DNA tree and files", "עדכון העץ והקבצים של Y-DNA"), y("update_required_files")),
-                     (L("Update the mtDNA tree and files", "עדכון העץ והקבצים של mtDNA"), mt("update_files")),
+                     (L("Update all trees and files", "עדכון כל העצים והקבצים"), update_everything),
                      None,
                      (L("Open the data folder", "פתיחת תיקיית הנתונים"), lambda: open_path(DATA_DIR)),
                      (L("Slowdown log (to send to the developer)", "יומן האטות (לשליחה למפתח)"), lambda: freeze_log.open_log(root, he)),

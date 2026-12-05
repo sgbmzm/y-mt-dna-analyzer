@@ -33,6 +33,31 @@ def system_lang():
     return "en"
 
 
+# השפה של הרגע הזה - אחת לכל התוכנה. נקבעת פעם אחת בפתיחה (ובהחלפת שפה) דרך use()
+LANG = None
+
+
+def use(lang):
+    """קובע את השפה לכל החלקים: הממשק, ומנועי הניתוח (yda_core / mtda_core) שכותבים את הטקסטים של התוצאות"""
+    global LANG
+    LANG = "he" if lang == "he" else "en"
+    import sys
+    for name in ("yda_core", "mtda_core"):
+        mod = sys.modules.get(name)
+        if mod is None:
+            try:
+                mod = __import__(name)
+            except Exception:
+                continue
+        mod.LANG = LANG
+    return LANG
+
+
+def L(en, he):
+    """הטקסט בשפה הנוכחית. הפונקציה היחידה לתרגום בממשק (גם tab_y וגם tab_mt קוראים לה)"""
+    return he if LANG == "he" else en
+
+
 def get_lang(data_dir):
     try:
         with open(os.path.join(data_dir, SETTINGS_FILE), encoding="utf-8") as f:
