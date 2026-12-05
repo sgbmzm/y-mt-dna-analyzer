@@ -95,6 +95,13 @@ jobs:
       run: |
         pip install pyinstaller pillow
     
+    # CRAM: רצפי ייחוס בדוקים (MD5) ו-samtools (ווינדוס: חבילה מוכנה עם SHA256; לינוקס ומק: נבנה מהמקור)
+    - name: Prepare CRAM decoder
+      shell: bash
+      run: |
+        python tools/prepare_cram.py
+        if [[ "$RUNNER_OS" != Windows ]]; then bash tools/build_cram_samtools.sh; fi
+
     - name: Install Windows-only dependencies
       if: runner.os == 'Windows'
       run: |
@@ -108,6 +115,10 @@ jobs:
         pip install appimage-builder
     
 
+
+    - name: CRAM import test
+      shell: bash
+      run: python tests/cram_plus_smoke.py
 
     # ---- Mac: אפליקציה רגילה (.app) ----
     - name: Build Mac app
@@ -124,6 +135,7 @@ jobs:
           --add-data required_files/ab_groups_snp.csv:. \
           --add-data required_files/Msnps_hg19.vcf.gz:. \
           --add-data required_files/Msnps_hg38.vcf.gz:. \
+          --add-data cram_assets:cram_assets \
           --hidden-import mtda_gui --hidden-import yda_gui \
           y-mt-dna-analyzer.py
         mkdir -p release
@@ -152,6 +164,7 @@ jobs:
         --add-data required_files/ab_groups_snp.csv${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
+        --add-data cram_assets${{ matrix.sep }}cram_assets \
         --hidden-import mtda_gui --hidden-import yda_gui
         "
 
@@ -265,6 +278,7 @@ jobs:
         --add-data required_files/ab_groups_snp.csv${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
+        --add-data cram_assets${{ matrix.sep }}cram_assets \
         --hidden-import mtda_gui --hidden-import yda_gui
         "
 

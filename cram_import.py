@@ -140,11 +140,16 @@ def stage_windows_input(source, work, suffix, index_extension):
     return destination, index
 
 
+def has_bam_index(path):
+    path = Path(path)
+    return any(candidate.is_file() for candidate in
+               (Path(str(path) + ".bai"), path.with_suffix(".bai"),
+                Path(str(path) + ".csi"), path.with_suffix(".csi")))
+
+
 def inspect_bam(path, executable, progress=lambda message: None):
     path = Path(path).resolve()
-    indexed = any(candidate.is_file() for candidate in
-                  (Path(str(path) + ".bai"), path.with_suffix(".bai"),
-                   Path(str(path) + ".csi"), path.with_suffix(".csi")))
+    indexed = has_bam_index(path)
     progress("bam-index" if indexed else "bam-scan")
     if sys.platform == "win32" and not str(path).isascii():
         with import_workspace(path, prefix="ymt-bam-") as directory:

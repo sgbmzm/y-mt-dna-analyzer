@@ -95,9 +95,8 @@ def main(keep=None):
                         "*.bam *.cram *.vcf *.gz *.txt *.csv *.zip *.fasta *.fa *.fas *.ab1 *.abi *.seq")])
         if not paths:
             return
-        if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".zip":
-            import zip_open
-            paths = zip_open.resolve(list(paths), root, he)
+        import zip_open
+        paths = zip_open.resolve(list(paths), root, he)  # zip עם סנגר / FASTA / BAM: הקבצים שבתוכו
         if not paths:
             return
         mt_only = all(Path(p).suffix.lower() in MT_ONLY for p in paths)
@@ -127,14 +126,21 @@ def main(keep=None):
             status.finish()
             return
         executable = cram_executable()
-        if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".bam" and executable.is_file():
+        if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".bam" and executable.is_file() \
+                and cram_import.has_bam_index(paths[0]):  # בלי אינדקס: המנועים סורקים בעצמם, בלי סריקה כפולה
             check_bam(paths[0], executable)
             return
         analyze_paths(paths, names)
 
     def cram_executable():
-        return Path(__file__).resolve().parent / "cram_assets" / "bin" / (
+        path = Path(__file__).resolve().parent / "cram_assets" / "bin" / (
             "samtools.exe" if sys.platform == "win32" else "samtools")
+        if path.is_file() and sys.platform != "win32" and not os.access(path, os.X_OK):
+            try:  # בחבילה של קובץ אחד הרשאת ההרצה יכולה ללכת לאיבוד
+                path.chmod(0o755)
+            except OSError:
+                pass
+        return path
 
     def elapsed_label(started):
         minutes, seconds = divmod(int(monotonic() - started), 60)
@@ -208,7 +214,7 @@ def main(keep=None):
             except Exception as error:
                 messagebox.showerror("BAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
-            details = "\n".join(f"{key}: {count:,}" for key, count in counts.items())
+            details = "\n".join(f"{key}: {count:,}" for key, count in counts.items() if key in ("Y", "MT"))
             prompt = monotonic()
             messagebox.showinfo("BAM", details + "\n" + elapsed_label(started), parent=root)
             analyze_paths([path], Path(path).name, counts, started + (monotonic() - prompt))
@@ -351,11 +357,11 @@ def main(keep=None):
             counts = {key: item.get("count", 0) for key, item in result["status"].items()}
             details = "\n".join(f"{key}: " + (L(f"{counts[key]:,} mapped records", f"{counts[key]:,} רשומות ממופות")
                                  if item["state"] == "count" else messages[item["state"]])
-                                 for key, item in result["status"].items())
+                                 for key, item in result["status"].items() if key in ("Y", "MT"))
             details = (result["build"] or L("Genome build unknown", "הרכבת הגנום לא זוהתה")) + "\n" + details
             details += "".join(f"\n{key}: {item['verification']}" for key, item in result["status"].items()
-                               if item.get("verification"))
-            if reference is None and any(item["state"] == "reference" for item in result["status"].values()):
+                               if item.get("verification") and key in ("Y", "MT"))
+            if reference is None and any(result["status"][key]["state"] == "reference" for key in ("Y", "MT")):
                 if offer_reference(path, details):
                     temporary.cleanup()
                     return

@@ -95,33 +95,24 @@ Everything - the code, the trees, the data files and the builds - is kept and up
 
 The Avotaynu groups list (required_files/ab_groups_snp.csv) is updated by hand.
 
-## CRAM Plus
+## CRAM files
 
-בגרסת Plus למחשב, **פתח קובץ דנ״א** פותח גם BAM וגם CRAM. רצוי להשאיר
-את אינדקס ה־CRAI לצד ה־CRAM. התוכנה בודקת את הייחוס לפי כותרת הקובץ,
-ובונה אינדקס זמני לפי הצורך. בחלון החילוץ אפשר לבטל את הפעולה. בחלון
-סיום החילוץ אפשר לשמור את קריאות Y ו־MT כ־BAM עם BAI ולהמשיך לניתוח הענפים.
-פתיחת דגימה חדשה בכפתור הראשי מנקה את התוצאה ואת קובץ החילוץ הזמני של הדגימה הקודמת.
+**Open DNA file** opens BAM and CRAM. Keep the CRAI index next to the CRAM (without it a temporary index is built,
+which takes longer). Only the Y and MT reads are extracted, checked against the reference named in the CRAM header
+(by MD5), and analyzed by the same engines as BAM. At the end you can save the extracted Y + MT as BAM + BAI.
+If the bundled reference is not enough, choose an exact local reference FASTA (plain or gzip).
+On Android the CRAM is first copied to the phone, so enough free storage is needed.
 
-[תיעוד מצב המימוש ותכנית הניסוי בכיסוי נמוך](docs/plus-low-coverage-handoff.md).
+Bundled reference sequences:
 
-| רצף | בסיסים | MD5 |
+| Sequence | Bases | MD5 |
 |---|---:|---|
-| GRCh37 Y, PAR ממוסך | 59,373,566 | `1fa3474750af0948bdf97d5a0ee52e51` |
+| GRCh37 Y, PAR masked | 59,373,566 | `1fa3474750af0948bdf97d5a0ee52e51` |
 | UCSC hg19 Y | 59,373,566 | `1e86411d73e6f00a10590f976be01623` |
-| GRCh38 Y, PAR ממוסך | 57,227,415 | `ce3e31103314a704255f3cd90369ecce` |
+| GRCh38 Y, PAR masked | 57,227,415 | `ce3e31103314a704255f3cd90369ecce` |
 | UCSC hg38 Y | 57,227,415 | `b2b7e6369564d89059e763cd6e736837` |
 | rCRS | 16,569 | `c68f52674c9fb33aef52dcf399755519` |
 | UCSC hg19 Yoruba MT | 16,571 | `d2ed829b8a1628d16cbeee88e88e39eb` |
 | KI270740.1 | 37,240 | `69e42252aead509bf56f1ea6fda91405` |
 
-רצפי UCSC נבדקים בזמן הבנייה. ה־rCRS נארז מתוך הרצף המוטמע הקיים באנלייזר.
-כשחתימת הכותרת אינה תואמת לייחוס המובנה או שנדרש רצף נוסף עבור slice מרובה
-רפרנסים, אפשר לספק FASTA מקומי מדויק (רגיל או gzip) ולנסות שוב. התאמת
-ה־FASTA נבדקת מול הכותרת כשמידע האימות זמין, ובדיקות HTSlib נשארות פעילות.
-ייתכן שיידרש שטח זמני לקובץ הייחוס המלא. באנדרואיד קלט מהבורר מועתק מקומית
-ונוצר עבורו אינדקס זמני. אין תלות בשם החברה או בשם הקובץ.
-
-חבילות Plus נבנות ל־Windows x64, Linux x64, macOS Apple Silicon ו־Android
-(arm64-v8a, armeabi-v7a ו־x86_64), ומפורסמות כ־prerelease נפרד.
-מזהה החבילה של Android מאפשר התקנה לצד הגרסה הרגילה.
+Plan for better results with low-coverage BAM / CRAM: [docs/plus-low-coverage-handoff.md](docs/plus-low-coverage-handoff.md).
