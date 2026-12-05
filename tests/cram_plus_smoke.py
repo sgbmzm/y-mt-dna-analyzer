@@ -1,5 +1,7 @@
 """Run the distributed decoder on synthetic alignments with checked references."""
 import gzip
+import io
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,7 +10,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cram_import import REFERENCES, WindowsInputPathError, extract, inspect_bam, save_bam, stage_windows_input
+from cram_import import (REFERENCES, MissingReference, WindowsInputPathError, extract, fetch_reference, inspect_bam,
+                         save_bam, stage_windows_input, store_reference)
 from mtda_core import bam_detect_info as mt_info, bam_pileup
 from yda_core import bam_detect_info as y_info, bam_count_alleles
 
@@ -82,10 +85,24 @@ def run_case(root, profile, scenario, expected, padded=0, multi=False):
         if multi:
             try:
                 extract(cram, work, ASSETS / "ref", ENGINE)
-            except RuntimeError:
-                pass
+            except MissingReference as error:
+                missing = error.missing
             else:
                 raise AssertionError("Fixture should require its additional reference")
+            assert [m["SN"] for m in missing] == ["chrOther"], missing
+            # the same sequence as if downloaded from EBI (checked by MD5), then the CRAM opens without a local FASTA
+            cache = root / "ebi-cache"
+            try:
+                store_reference(io.BytesIO(b"C" * 500), missing[0]["M5"], cache)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("A sequence with a wrong MD5 was stored")
+            store_reference(io.BytesIO(b"AAAA\n" * 125), missing[0]["M5"], cache)
+            ebi_work = root / "ebi-work"
+            ebi_work.mkdir()
+            ebi = extract(cram, ebi_work, ASSETS / "ref", ENGINE, downloaded=cache)
+            assert {k: ebi["status"][k].get("count", 0) for k in REFERENCES} == expected, ebi
             wrong = root / "wrong.fa"
             original_ref = hidden.read_bytes()
             i = original_ref.index(b"\n") + 1
@@ -104,6 +121,20 @@ def run_case(root, profile, scenario, expected, padded=0, multi=False):
             result = extract(cram, work, ASSETS / "ref", ENGINE, local_reference=fasta)
         else:
             result = extract(cram, work, ASSETS / "ref", ENGINE)
+            if scenario == "paired" and sys.platform.startswith("linux"):
+                # Android reads the picked files as /proc/self/fd/N, without copying them
+                fds = [os.open(cram, os.O_RDONLY), os.open(str(cram) + ".crai", os.O_RDONLY)]
+                try:
+                    fd_work = root / "fd-work"
+                    fd_work.mkdir()
+                    by_fd = extract(f"/proc/self/fd/{fds[0]}", fd_work, ASSETS / "ref", ENGINE,
+                                    index=f"/proc/self/fd/{fds[1]}", pass_fds=fds)
+                finally:
+                    for fd in fds:
+                        os.close(fd)
+                assert not (fd_work / "source.crai").exists(), "The picked CRAI was not used"
+                assert {k: by_fd["status"][k].get("count", 0) for k in REFERENCES} == expected, by_fd
+                print("read-by-fd passed", flush=True)
     finally:
         if hidden.exists():
             hidden.rename(fasta)
@@ -179,3 +210,11 @@ with tempfile.TemporaryDirectory() as temporary:
                 raise AssertionError("Expected immediate error without a hard link or short path")
     assert not list(work.iterdir())
     print("windows-input-no-copy passed", flush=True)
+
+
+if os.environ.get("CRAM_NETWORK_TEST"):  # in GitHub Actions: a real download from EBI (rCRS, 16,569 bases)
+    rcrs = "c68f52674c9fb33aef52dcf399755519"
+    with tempfile.TemporaryDirectory() as temporary:
+        stored = fetch_reference(rcrs, temporary)
+        assert stored.read_bytes() == gzip.decompress((ASSETS / "ref" / (rcrs + ".gz")).read_bytes())
+    print("ebi-download passed", flush=True)

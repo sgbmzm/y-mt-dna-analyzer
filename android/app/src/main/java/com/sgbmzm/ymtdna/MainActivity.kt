@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private val REQ_SAVE_CRAM = 22
     private val REQ_CRAM_REFERENCE = 23
     private var pendingCram: Uri? = null
+    private var pendingCrai: Uri? = null
     private var cramBam: File? = null
     private var cramName = "extracted_Y_MT.bam"
     private lateinit var saveCramButton: Button
@@ -144,7 +145,7 @@ class MainActivity : Activity() {
 
     private fun alignmentStage(): String {
         return when (Python.getInstance().getModule("cram_import").callAttr("android_stage").toString()) {
-            "copy" -> t("Copying the file to local temporary storage…", "מעתיק את הקובץ לאחסון זמני מקומי…")
+            "copy" -> t("This file cannot be read directly. Copying it to local temporary storage…", "אי אפשר לקרוא את הקובץ ישירות. מעתיק אותו לאחסון זמני מקומי…")
             "header" -> t("Checking the CRAM header and reference…", "בודק את כותרת ה־CRAM ואת הייחוס…")
             "index" -> t("Scanning CRAM to build a temporary CRAI…", "סורק CRAM כדי ליצור אינדקס זמני…")
             "extract" -> t("Extracting Y and MT using the CRAM index…", "מחלץ Y ו־MT בעזרת האינדקס…")
@@ -208,7 +209,7 @@ class MainActivity : Activity() {
         root.addView(HorizontalScrollView(this).apply { addView(top) })
 
         val cramActions = LinearLayout(this)
-        cramActions.addView(button(t("Open CRAM file", "בחר קובץ CRAM")) {
+        cramActions.addView(button(t("Open CRAM file (+ CRAI)", "בחר קובץ CRAM (ו־CRAI)")) {
             if (!busy) pick(REQ_CRAM)
         })
         saveCramButton = button(t("Save extracted BAM", "שמור BAM שחולץ")) {
@@ -269,7 +270,7 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            if (req != REQ_DB && req != REQ_OPEN_Y && req != REQ_CRAM && req != REQ_CRAM_REFERENCE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            if (req != REQ_DB && req != REQ_OPEN_Y && req != REQ_CRAM_REFERENCE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
         startActivityForResult(i, req)
     }
@@ -279,13 +280,22 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
         if (requestCode == REQ_CRAM) {
-            data.data?.let { importCram(it) }
+            // אפשר לבחור את ה-CRAM יחד עם ה-CRAI שלו (אז אין צורך לסרוק את כל הקובץ כדי לבנות אינדקס)
+            val picked = mutableListOf<Uri>()
+            data.clipData?.let { c -> for (k in 0 until c.itemCount) picked.add(c.getItemAt(k).uri) }
+            if (picked.isEmpty()) data.data?.let { picked.add(it) }
+            val crai = picked.firstOrNull { displayName(it).endsWith(".crai", true) }
+            val cram = picked.firstOrNull { it != crai }
+            if (cram != null) importCram(cram, crai = crai)
+            else toast(t("Choose the CRAM file (and its CRAI).", "בחר את קובץ ה־CRAM (ואת ה־CRAI שלו)."))
             return
         }
         if (requestCode == REQ_CRAM_REFERENCE) {
             val source = pendingCram
             pendingCram = null
-            if (source != null) data.data?.let { importCram(source, it) }
+            val crai = pendingCrai
+            pendingCrai = null
+            if (source != null) data.data?.let { importCram(source, it, crai) }
             return
         }
         if (requestCode == REQ_SAVE_CRAM) {
@@ -368,33 +378,42 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun offerCramReference(uri: Uri, details: String) {
+    private fun offerCramReference(uri: Uri, crai: Uri?, details: String) {
         AlertDialog.Builder(this).setTitle("CRAM").setMessage(details)
             .setPositiveButton(t("Choose reference FASTA", "בחר ייחוס FASTA")) { _, _ ->
                 pendingCram = uri
+                pendingCrai = crai
                 pick(REQ_CRAM_REFERENCE)
             }.setNegativeButton(t("Close", "סגור"), null).show()
     }
 
-    private fun importCram(uri: Uri, reference: Uri? = null) {
+    private val refCache by lazy { File(filesDir, "cram_reference_cache") }
+    private var cramWork: File? = null
+    @Volatile private var downloadPhase = ""
+
+    /** ידית פתוחה לקובץ שנבחר, כשאפשר לקפוץ בתוכו (קובץ בטלפון). null: אי אפשר (למשל בענן) - אז מעתיקים */
+    private fun openSeekable(uri: Uri): android.os.ParcelFileDescriptor? = try {
+        contentResolver.openFileDescriptor(uri, "r")?.also { pfd ->
+            try {
+                android.system.Os.lseek(pfd.fileDescriptor, 0L, android.system.OsConstants.SEEK_SET)
+            } catch (e: Exception) {
+                pfd.close(); throw e
+            }
+        }
+    } catch (e: Exception) { null }
+
+    private fun importCram(uri: Uri, reference: Uri? = null, crai: Uri? = null, downloaded: Boolean = false) {
         if (busy) return
         val display = displayName(uri)
         val work = File(cacheDir, "ymt-cram-" + java.util.UUID.randomUUID()).apply { mkdirs() }
         runPython(t("Opening CRAM. Large whole-genome files can take several minutes or longer.",
                     "פותח CRAM. קובץ גנום מלא גדול עשוי להצריך כמה דקות או יותר."), call = {
             val decoder = Python.getInstance().getModule("cram_import")
-            decoder.callAttr("set_android_stage", "copy")
-            val source = File(work, "input.cram")
-            val size = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
-                ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else -1L } ?: -1L
-            if (size > 0 && cacheDir.usableSpace < size + (512L shl 20))
-                throw IllegalStateException(t("Not enough free storage: the CRAM (${size shr 20} MB) is copied to the phone before reading. Free space and try again.",
-                                              "אין מספיק מקום פנוי: ה־CRAM (${size shr 20} MB) מועתק לטלפון לפני הקריאה. פנה מקום ונסה שוב."))
+            decoder.callAttr("set_android_stage", "header")
             val refs = File(work, "bundled").apply { mkdirs() }
+            val copied = File(work, "input.cram")
+            val opened = mutableListOf<android.os.ParcelFileDescriptor>()
             try {
-                requireNotNull(contentResolver.openInputStream(uri)).use { input ->
-                    source.outputStream().use { input.copyTo(it) }
-                }
                 for (name in assets.list("cram_ref").orEmpty()) {
                     assets.open("cram_ref/$name").use { input ->
                         File(refs, name).outputStream().use { input.copyTo(it) }
@@ -409,21 +428,72 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                val result = JSONObject(decoder.callAttr("extract_android", source.path, work.path, refs.path, engine.path, localReference?.path).toString())
-                result.put("ok", true).toString()
+                fun extract(attempt: String, source: String, index: String?, fds: String): String {
+                    val dir = File(work, attempt).apply { mkdirs() }
+                    return decoder.callAttr("extract_android", source, dir.path, refs.path, engine.path,
+                        localReference?.path, index, refCache.path, fds).toString()
+                }
+                // קודם: קריאה ישירה של הקובץ שנבחר (בלי להעתיק עשרות GB), עם ה-CRAI אם נבחר יחד איתו
+                var json: String? = null
+                val cramFd = openSeekable(uri)
+                if (cramFd != null) {
+                    opened.add(cramFd)
+                    val craiFd = crai?.let { openSeekable(it) }?.also { opened.add(it) }
+                    json = try {
+                        extract("direct", "/proc/self/fd/${cramFd.fd}", craiFd?.let { "/proc/self/fd/${it.fd}" },
+                                opened.joinToString(",") { it.fd.toString() })
+                    } catch (e: Throwable) {
+                        if (e.toString().contains("not a CRAM")) throw e
+                        null  // לא הצליח לקרוא ישירות - חוזרים להעתקה
+                    }
+                }
+                if (json == null) {
+                    decoder.callAttr("set_android_stage", "copy")
+                    val size = contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+                        ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else -1L } ?: -1L
+                    if (size > 0 && cacheDir.usableSpace < size + (512L shl 20))
+                        throw IllegalStateException(t("Not enough free storage: the CRAM (${size shr 20} MB) is copied to the phone before reading. Free space and try again.",
+                                                      "אין מספיק מקום פנוי: ה־CRAM (${size shr 20} MB) מועתק לטלפון לפני הקריאה. פנה מקום ונסה שוב."))
+                    requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                        copied.outputStream().use { input.copyTo(it) }
+                    }
+                    val copiedIndex = crai?.let { selected ->
+                        File(copied.path + ".crai").also { file ->
+                            requireNotNull(contentResolver.openInputStream(selected)).use { input ->
+                                file.outputStream().use { input.copyTo(it) }
+                            }
+                        }
+                    }
+                    json = extract("copy", copied.path, copiedIndex?.path, "")
+                }
+                JSONObject(json).put("ok", true).toString()
             } finally {
-                source.delete()
+                opened.forEach { runCatching { it.close() } }
+                copied.delete()
+                File(copied.path + ".crai").delete()
                 refs.deleteRecursively()
-                File(work, "ref").deleteRecursively()
-                work.listFiles()?.filter { it.name.startsWith("reference.fa") || it.name.startsWith("verified-reference.fa") || it.name.startsWith("selected.fa") }
-                    ?.forEach { it.delete() }
+                work.walkBottomUp().filter { it.isDirectory && it.name == "ref" }.forEach { it.deleteRecursively() }
+                work.walkTopDown().filter { it.isFile && (it.name.startsWith("reference.fa") || it.name.startsWith("verified-reference.fa") || it.name.startsWith("selected.fa")) }
+                    .forEach { it.delete() }
             }
         }, progress = ::alignmentStage) { result ->
             if (!result.optBoolean("ok")) {
                 work.deleteRecursively()
                 val error = result.optString("error")
                 status(error + "\n" + result.optString("elapsedText"), Color.RED)
-                if (reference == null && error.contains("samtools view")) offerCramReference(uri, error)
+                if (reference == null && error.contains("samtools view")) offerCramReference(uri, crai, error)
+                return@runPython
+            }
+            val missing = result.optJSONArray("missing")
+            if (missing != null && missing.length() > 0 && !downloaded) {
+                work.deleteRecursively()
+                offerEbi(uri, reference, crai, missing)
+                return@runPython
+            }
+            if (!result.has("status") || result.getJSONObject("status").length() == 0) {
+                work.deleteRecursively()
+                status(result.optString("error"), Color.RED)
+                if (reference == null) offerCramReference(uri, crai, result.optString("error"))
                 return@runPython
             }
             val states = result.getJSONObject("status")
@@ -440,7 +510,7 @@ class MainActivity : Activity() {
                 "$key: $value " + state.optString("verification")
             }
             if (reference == null && keys.any { states.getJSONObject(it).optString("state") == "reference" }) {
-                offerCramReference(uri, summary)
+                offerCramReference(uri, crai, summary)
             } else {
                 AlertDialog.Builder(this).setTitle("CRAM").setMessage(summary + "\n" + result.optString("elapsedText")).setPositiveButton("OK", null).show()
             }
@@ -448,14 +518,54 @@ class MainActivity : Activity() {
                 work.deleteRecursively()
                 return@runPython
             }
-            val previous = cramBam
             val bam = File(result.getString("bam"))
             cramBam = bam
             cramName = display.substringBeforeLast('.') + "_Y_MT.bam"
             saveCramButton.isEnabled = true
-            previous?.parentFile?.deleteRecursively()
+            cramWork?.deleteRecursively()
+            cramWork = work
             analyzeMappedBam(bam.path, count("Y"), count("MT"))
         }
+    }
+
+    /** רצפי ייחוס חסרים: הודעה, ורק באישור המשתמש - הורדה מהשרת הציבורי של EBI (נשלח רק ה-MD5 של הרצף) */
+    private fun offerEbi(uri: Uri, reference: Uri?, crai: Uri?, missing: JSONArray) {
+        val items = (0 until missing.length()).map { missing.getJSONObject(it) }
+        val names = items.joinToString(", ") { it.getString("SN") }
+        val mb = items.sumOf { it.optLong("LN") } / 1_000_000
+        AlertDialog.Builder(this).setTitle("CRAM")
+            .setMessage(t("To read this CRAM, reference sequences that are not in the app are needed: $names (about $mb MB).\n\n" +
+                          "Download them now from the public reference server of EBI (ebi.ac.uk)? Only the identifier (MD5) of each " +
+                          "reference sequence is sent - nothing from your DNA file. Each sequence is checked and kept for next time.",
+                          "כדי לקרוא את ה־CRAM הזה צריך רצפי ייחוס שאינם באפליקציה: $names (בערך $mb MB).\n\n" +
+                          "להוריד אותם עכשיו מהשרת הציבורי של EBI (ebi.ac.uk)? נשלח רק המזהה (MD5) של כל רצף ייחוס - " +
+                          "שום דבר מקובץ הדנ״א שלך. כל רצף נבדק ונשמר לפעם הבאה."))
+            .setPositiveButton(t("Download", "הורד")) { _, _ ->
+                runPython(t("Downloading reference sequences from EBI…", "מוריד רצפי ייחוס מ־EBI…"), call = {
+                    val decoder = Python.getInstance().getModule("cram_import")
+                    refCache.mkdirs()
+                    items.forEachIndexed { i, item ->
+                        val md5 = item.getString("M5")
+                        downloadPhase = "${i + 1} / ${items.size}: ${item.getString("SN")}"
+                        val part = File(refCache, "$md5.download")
+                        try {
+                            val connection = java.net.URL("https://www.ebi.ac.uk/ena/cram/md5/$md5").openConnection() as java.net.HttpURLConnection
+                            connection.connectTimeout = 30000
+                            connection.readTimeout = 60000
+                            try {
+                                connection.inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
+                            } finally { connection.disconnect() }
+                            decoder.callAttr("store_reference_file", part.path, md5, refCache.path)
+                        } finally { part.delete() }
+                    }
+                    JSONObject().put("ok", true).toString()
+                }, progress = { downloadPhase }) { result ->
+                    if (result.optBoolean("ok")) importCram(uri, reference, crai, downloaded = true)
+                    else status(t("The download failed: ", "ההורדה נכשלה: ") + result.optString("error"), Color.RED)
+                }
+            }.setNegativeButton(t("Close", "סגור")) { _, _ ->
+                if (reference == null) offerCramReference(uri, crai, names)
+            }.show()
     }
 
     private fun saveCram(tree: Uri) {
