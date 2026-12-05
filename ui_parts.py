@@ -15,6 +15,8 @@ class ResultHeader(tk.Frame):
         opts = {"anchor": anchor, "justify": justify, "wraplength": wrap}
         self.name = tk.Label(self, text="", fg=ui_style.GREEN, font=ui_style.RESULT, anchor=anchor)
         self.name.pack(fill="x")
+        self.age = tk.Label(self, text="", fg="gray25", font=ui_style.BODY, **opts)  # מתי נוצר הענף, ומתי חי האב / האם המשותפים האחרונים
+        self.age.pack(fill="x")
         self.line = tk.Label(self, text="", fg=ui_style.GREEN, font=ui_style.BODY_BOLD, **opts)
         self.line.pack(fill="x")
         self.warn = tk.Label(self, text="", fg=ui_style.ORANGE, font=ui_style.BODY_BOLD, **opts)
@@ -43,6 +45,18 @@ class ResultHeader(tk.Frame):
                 b.pack_forget()
             except tk.TclError:
                 pass
+
+    def set_age(self, formed=None, common=None, maternal=False):
+        he = self.he
+        parts = []
+        if formed not in (None, "", "?"):
+            parts.append(f"הענף נוצר לפני כ־{formed} שנה" if he else f"The branch formed about {formed} years ago")
+        if common not in (None, "", "?"):
+            who = ("האם המשותפת האחרונה" if maternal else "האב המשותף האחרון") if he else \
+                ("the most recent common mother" if maternal else "the most recent common ancestor")
+            parts.append(f"{who} של כל מי שנבדק בו חי{'תה' if maternal and he else ''} לפני כ־{common} שנה" if he else
+                         f"{who} of everyone tested in it lived about {common} years ago")
+        self.age.config(text=" · ".join(parts))
 
     def set_quality(self, quality):
         """quality: (רמה, טקסט) או None"""

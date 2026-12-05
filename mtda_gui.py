@@ -433,6 +433,7 @@ def run_gui(state=None, parent=None, on_result=None):
         maybe_var.set("")
         header.hide_buttons(result_buttons + [expert_button])
         header.set_quality(None)
+        header.set_age()
         root.update()
 
     def unload():
@@ -474,6 +475,8 @@ def run_gui(state=None, parent=None, on_result=None):
             maybe_var.set(maybe_text)
             g["home"] = {"name": safe, "text": maybe_text, "quality": _core.sample_quality(sample)}
             header.set_quality(g["home"]["quality"])
+            ex_ = mtree.extra[sf["idx"]] if sf and sf.get("idx") is not None and sf["idx"] < len(mtree.extra) else {}
+            header.set_age(ex_.get("formed"), ex_.get("tmrca"), maternal=True)
             set_box(muts_box, mutations_text(sample))
             if g["pop"]:
                 set_box(pop_box, population_segments(mtree, sample, g["results"], g["pop"]))

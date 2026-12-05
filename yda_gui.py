@@ -568,6 +568,7 @@ def _run_calculate_clade(Final_clade_index = 0):
         show_result(result["name"] + ("*" if result.get("paragroup") else ""), warning=result.get("warning", ""),
                     level="red" if conflict else result.get("warning_level", "red"), evidence=result.get("evidence", ""))
         result_var.set(result["details"])
+        header.set_age(result.get("formed"), result.get("tmrca"))
 
         #######################################################################################
         # הצבת כפתורים שרלוונטיים לתוצאות
@@ -733,6 +734,11 @@ def show_no_data(text):
 
 
 def show_result(name="", verdict="", category=None, warning="", level="red", evidence=""):
+    if not name:
+        try:
+            header.set_age()
+        except NameError:
+            pass
     """שם הענף (גדול), משפט הקבוצה היהודית, כמה חיוביים מול שליליים, ואזהרה על סתירה. בלי פרמטרים - ניקוי"""
     global last_home
     last_home = {"name": name, "warning": warning, "level": level, "evidence": evidence}  # למסך "התוצאות שלי"
@@ -802,9 +808,12 @@ def search_lookup(query, build="hg38"):
     if pos38:
         hit = lift.convert(pos38) if lift else None
         change = f"{rows[0].get('ref')}→{rows[0].get('alt')}" if rows else ""
-        lines.append(L(f"Position: hg38 {pos38:,} · hg19 {hit[0]:,}" if hit else f"Position: hg38 {pos38:,} · hg19 -",
-                       f"מיקום: hg38 {pos38:,} · hg19 {hit[0]:,}" if hit else f"מיקום: hg38 {pos38:,} · hg19 -") +
-                     (L(f" · change {change}", f" · שינוי {change}") if change else ""))
+        # שורה לכל ערך: תווית בעברית ואחריה ערך אחד, כדי שסדר הקריאה לא יתבלבל
+        # כותרת בעברית, ומתחתיה שורה טכנית בלי עברית - כך סדר הקריאה לא מתבלבל
+        lines.append(L("Position and change:", "מיקום ושינוי:"))
+        lines.append(f"hg38: {pos38:,}   ·   hg19: {hit[0]:,}" if hit else f"hg38: {pos38:,}   ·   hg19: -")
+        if change:
+            lines[-1] += f"   ·   {change}"
     elif q.isdigit():
         return L(f"No known Y mutation at position {q} ({build}).", f"אין מוטציה ידועה של Y במיקום {q} ({build})."), []
     clades, snp = ([q], None) if q in t.graph else ([], None)
@@ -819,7 +828,7 @@ def search_lookup(query, build="hg38"):
                  "(for example J-FT245638).",
                  f"'{q}' לא נמצא בעץ של YFull. אפשר להקליד שם של מוטציה (למשל Y3088), מיקום, או שם של ענף (למשל J-FT245638)."), []
     clades.sort(key=lambda c: (not c.endswith("-" + (snp or q)), c))  # הענף שקרוי על שם המוטציה - ראשון
-    mine = (last_home.get("name") or "").rstrip("*") if user_loaded else ""
+    mine = (last_home.get("name") or "").rstrip("*") if (user_loaded and last_dna_file) else ""  # רק כשפתוח קובץ
     mine_path = set(_path_of(t, mine)) if mine in t.graph else set()
     if len(clades) > 1:
         lines.append(L(f"{snp} appears on {len(clades)} branches: the same change happened independently more than once, "
@@ -843,18 +852,17 @@ def search_lookup(query, build="hg38"):
         if age:
             lines.append(L(f"Formed about {age.formed:,} years ago; common ancestor about {age.most_recent_common_ancestor:,} years ago",
                            f"נוצר לפני כ־{age.formed:,} שנה; אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
-        last = path[-10:]
-        lines.append(L(f"Path in the tree (top to bottom{', last 10' if len(path) > 10 else ''}):",
-                       f"המסלול בעץ (מלמעלה למטה{', 10 האחרונים' if len(path) > 10 else ''}):"))
-        lines += [f"   {node}" for node in last]
+        lines.append(L(f"▸ Path in the tree ({len(path) - 1} branches, top to bottom)",
+                       f"▸ המסלול בעץ ({len(path) - 1} ענפים, מלמעלה למטה)"))
+        lines += [f"  › {node}" for node in path[1:]]
         try:
             _s, ab_link, category, rows_ab = _core.get_ab_from_clade(clade, last_ab_data, t)
             groups = ", ".join(r["AB-Group"] for r in rows_ab)
             lines.append({
-                "in": L(f"✓ Jewish group on the direct paternal line: {groups} - a group of Jewish families with a common "
-                        "paternal ancestor", f"✓ קבוצה יהודית בקו האבהי הישיר: {groups} – קבוצה של משפחות יהודיות עם אב קדמון משותף"),
-                "maybe": L(f"? Probably the Jewish group {groups} - not verified yet (not enough tests confirm it)",
-                           f"? כנראה בקבוצה היהודית {groups} – עדיין לא מאומת (אין מספיק בדיקות שמאשרות את זה)"),
+                "in": L(f"✓ Jewish group on the direct paternal line: {groups}\n   (a group of Jewish families with a common paternal ancestor)",
+                        f"✓ קבוצה יהודית בקו האבהי הישיר: {groups}\n   (קבוצה של משפחות יהודיות עם אב קדמון משותף)"),
+                "maybe": L(f"? Probably the Jewish group: {groups}\n   (not verified yet - not enough tests confirm it)",
+                           f"? כנראה בקבוצה היהודית: {groups}\n   (עדיין לא מאומת – אין מספיק בדיקות שמאשרות את זה)"),
             }.get(category, L("Jewish groups: ", "קבוצות יהודיות: ") + _core.ab_verdict(clade, last_ab_data, t)[0]))
             if ab_link and i == 0:
                 links.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), ab_link))

@@ -823,14 +823,50 @@ def main(keep=None):
         for value in ("hg38", "hg19"):
             tk.Radiobutton(row, text=value, variable=build, value=value).pack(side=side)
         row2 = tk.Frame(box)
-        row2.pack(anchor=anchor, pady=6)
-        entry = hebrew_ui.entry(tk.Entry(row2, width=28, font=(ui_style.FONT, 12)), he)
+        row2.pack(anchor=anchor, pady=(6, 0))
+        entry = hebrew_ui.entry(tk.Entry(row2, width=34, font=(ui_style.FONT, 12)), he)
         entry.pack(side=side, padx=4)
-        tk.Label(row2, text=L("mutation, position or branch (Y3088 / J-FT245638 / T152C / K1a).\nSeveral Y branches with commas: their common ancestor.",
-                              "מוטציה, מיקום או ענף (Y3088 / J-FT245638 / T152C / K1a).\nכמה ענפי Y מופרדים בפסיק: האב המשותף שלהם."),
-                 fg=ui_style.MUTED, justify=justify).pack(side=side, padx=6)
+        for hint in (L("A mutation, a position or a branch, for example: Y3088 · J-FT245638 · T152C · K1a",
+                       "מוטציה, מיקום או ענף, למשל: Y3088 · J-FT245638 · T152C · K1a"),
+                     L("Several Y branches separated by commas: their most recent common ancestor",
+                       "כמה ענפי Y מופרדים בפסיק: האב המשותף האחרון שלהם")):
+            tk.Label(box, text=hint, fg=ui_style.MUTED, font=ui_style.SMALL).pack(anchor=anchor, padx=4)
         links = tk.Frame(box)
-        result = tk.Label(box, text="", justify=justify, anchor=anchor, wraplength=900, font=(ui_style.FONT, 11))
+        frame = tk.Frame(box)
+        result = tk.Text(frame, height=22, wrap="none" if he else "word", font=(ui_style.FONT, 11), padx=10, pady=8,
+                         relief="flat", highlightthickness=1, highlightbackground="#d5dbe4")
+        bar = ttk.Scrollbar(frame, orient="vertical", command=result.yview)
+        result.config(yscrollcommand=bar.set, state="disabled")
+        hebrew_ui.text_box(result, he)
+        for tag, opts in (("head", {"font": (ui_style.FONT, 12, "bold"), "foreground": ui_style.BLUE}),
+                          ("good", {"foreground": ui_style.GREEN, "font": ui_style.BODY_BOLD}),
+                          ("maybe", {"foreground": ui_style.ORANGE, "font": ui_style.BODY_BOLD}),
+                          ("muted", {"foreground": ui_style.MUTED}), ("path", {"elide": True, "foreground": "gray25"}),
+                          ("toggle", {"foreground": ui_style.BLUE, "underline": True})):
+            result.tag_configure(tag, **opts)
+        result.tag_configure("rtl", justify="right")
+        result.tag_bind("toggle", "<Button-1>", lambda e: result.tag_configure(
+            "path", elide=not result.tag_cget("path", "elide") in ("1", "true", True, 1)))
+        result.tag_bind("toggle", "<Enter>", lambda e: result.config(cursor="hand2"))
+        result.tag_bind("toggle", "<Leave>", lambda e: result.config(cursor=""))
+
+        def show(text):
+            import tkinter.font as tkfont
+            import tk_hebrew_fix as htk
+            result.config(state="normal")
+            result.delete("1.0", "end")
+            font = tkfont.Font(font=(ui_style.FONT, 11))
+            width = max(300, result.winfo_width() - 40)
+            for line in text.split("\n"):
+                tags = ("head",) if line.startswith("■") or " מגדירה את הענף " in line or " defines the branch " in line else \
+                    ("good",) if line.startswith(("✓", "בקובץ שלך: ✓", "In your file: ✓")) else \
+                    ("maybe",) if line.startswith(("?", "בקובץ שלך: ✗", "In your file: ✗")) else \
+                    ("toggle",) if line.startswith("▸") else ("path",) if line.startswith("  ›") else \
+                    ("muted",) if line.startswith("   (") else ()
+                parts = htk.wrap_lines(line, font, width) if he else [line]
+                htk.text_insert(result, "end", "\n".join(parts) + "\n", tags + (("rtl",) if he else ()))
+            result.tag_configure("path", elide=True)
+            result.config(state="disabled")
 
         def search(_event=None):
             import tk_hebrew_fix as htk
@@ -848,7 +884,7 @@ def main(keep=None):
                 text, found = (y.mrca_text(q), []) if "," in q else y.search_lookup(q, build.get())
             else:
                 text, found = (parts["mt"]["search_text"](q) if "mt" in parts else ""), []
-            result.config(text=text)
+            show(text)
             import webbrowser
             for label, url in found:
                 tk.Button(links, text=label, command=lambda u=url: webbrowser.open_new(u)).pack(side=side, padx=4)
@@ -856,8 +892,10 @@ def main(keep=None):
         tk.Button(row2, text=L("Search", "חפש"), command=search, **{**ui_style.PRIMARY_BUTTON, "font": ui_style.BODY_BOLD,
                                                                    "pady": 3}).pack(side=side, padx=4)
         entry.bind("<Return>", search)
-        result.pack(fill="x", pady=(14, 8))
-        links.pack(anchor=anchor)
+        links.pack(anchor=anchor, pady=(12, 4))
+        frame.pack(fill="both", expand=True)
+        bar.pack(side="right", fill="y")
+        result.pack(side="left", fill="both", expand=True)
         f_search.focus_entry = entry
 
     build_search()

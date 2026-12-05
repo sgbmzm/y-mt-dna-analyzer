@@ -1304,9 +1304,23 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
             sec_snps.append(T("branches on the path where every tested SNP is negative: ", "ענפים במסלול שבהם כל מה שנבדק שלילי: ") +
                             ", ".join(ev["negative_clades"]))
         below_tested = ev["below_pos"] + ev["below_neg"]
+        # "לא נבדק" (אין קריאות מספיק טובות / לא בשבב) שונה מ"נבדק ונמצא שלילי" - בניסוח לא מערבבים ביניהם
+        desc = nx.descendants(yfull_tree_data.graph, name) if name in yfull_tree_data.graph else set()
+        known = sum(len(yfull_tree_data.clade_snps.get(d, ())) for d in desc)
+        if not desc:
+            brief.append(T("This is a final branch of the tree (no known sub-branches).", "זה ענף סופי בעץ (אין לו תתי־ענפים ידועים)."))
+        elif below_tested == 0:
+            brief.append(T(f"This branch has {len(desc):,} known sub-branches ({known:,} SNPs). None of their SNPs was tested in "
+                           "your file (no good enough reads), so it cannot tell whether you are in one of them.",
+                           f"לענף הזה יש {len(desc):,} תתי־ענפים ידועים ({known:,} מוטציות). אף אחת מהן לא נבדקה בקובץ שלך "
+                           "(אין קריאות מספיק טובות), ולכן אי אפשר לדעת אם אתה באחד מהם."))
+        else:
+            brief.append(T(f"Sub-branches: {below_tested:,} of their {known:,} SNPs were tested in your file "
+                           f"({ev['below_pos']} positive, {ev['below_neg']} negative); the rest were not tested.",
+                           f"תתי־הענפים: {below_tested:,} מתוך {known:,} המוטציות שלהם נבדקו בקובץ שלך "
+                           f"({ev['below_pos']} חיוביות, {ev['below_neg']} שליליות); השאר לא נבדקו."))
         if below_tested == 0:
             extra.append(T("in the sub-branches of this branch: no SNP was tested - this file cannot reach a younger branch", "בתתי-הענפים של הענף הזה: אף ווריאנט לא נבדק - הקובץ הזה לא יכול להגיע לענף צעיר יותר"))
-            brief.append(T("This file has no SNP of the sub-branches of this branch - it cannot reach a younger branch", "בקובץ הזה אין ווריאנטים של תתי-הענפים של הענף הזה - הוא לא יכול להגיע לענף צעיר יותר"))
         else:
             extra.append(T(f"in the sub-branches of this branch: {below_tested} SNPs tested ({ev['below_pos']} positive)", f"בתתי-הענפים של הענף הזה: {below_tested} ווריאנטים נבדקו ({ev['below_pos']} חיוביים)"))
         sec_snps.append(extra[-1])
@@ -1365,8 +1379,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     headline = T(AB_HEADLINE, AB_HEADLINE_HE)[ab_category].format(groups=group_names, count=len(ab_rows))
     for add in (verdict[len(T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows))):],):
         headline += add  # תוספת FTDNA (בענף היהודי / לא בו)
-    brief.insert(0, T(f"Common ancestor (TMRCA): {tmrca} years ago   |   Formed: {formed} years ago",
-                      f"אב משותף (TMRCA): לפני {tmrca} שנה   |   נוצר: לפני {formed} שנה"))
+    # הגיל מוצג מתחת לשם הענף (ResultHeader.set_age), לא ברשימה
     run_txt = T("User DNA file" if run_for_user else "Y-SNP check", 'קובץ הדנ"א' if run_for_user else "בדיקת ווריאנט")
     H = "■ "
     parts = [H + T("The branch", "הענף"),

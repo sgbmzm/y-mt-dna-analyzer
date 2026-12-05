@@ -3491,25 +3491,35 @@ def plain_summary_segments(mtree, sample, results, include_groups=True, include_
     mixed = [m.raw for n, m, mark in marks if mark in "+-" and (m.pos in sample.mixed_positions
              or any(p == m.pos for p, _c in sample.heteroplasmies))]
     if mixed:
-        safe_nodes = {n for n, _m, _mark in path_marks(mtree, sample, (results.safe or best)["idx"])}
-        deeper_only = all(n not in safe_nodes for n, m, mark in marks if m.raw in mixed)
-        where = ", ".join(sorted({re.sub(r"\D", "", x) for x in mixed}, key=lambda x: int(x or 0)))
-        safe_name = (results.safe or best)["name"]
-        problems.append(T(f"At a position that decides the branch ({where}) the file shows two different letters. This sometimes "
-                          "happens because of noise in the test, or when a person has two versions of mtDNA (heteroplasmy). " +
-                          (f"It does not change your branch ({safe_name}) - only whether you are also in a younger sub-branch. "
-                           if deeper_only else "The exact branch may differ by one step in the tree (a neighbouring branch), not the main branch. ") +
-                          "Usually nothing needs to be done; if the exact branch matters to you, this position can be tested again.",
-                          f"במיקום שקובע את הענף ({where}) הקובץ מראה שתי אותיות שונות. זה קורה לפעמים בגלל רעש בבדיקה, או כשיש "
-                          "באדם שתי גרסאות של mtDNA (הטרופלזמיה). " +
-                          (f"זה לא משנה את הענף שלך ({safe_name}) – רק את השאלה אם אתה גם בתת־ענף צעיר יותר. "
-                           if deeper_only else "ייתכן שהענף המדויק שונה בצעד אחד בעץ (ענף סמוך), אבל לא הענף הראשי. ") +
-                          "בדרך כלל אין צורך לעשות דבר; אם הענף המדויק חשוב לך – אפשר לבדוק את המיקום הזה שוב."))
+        safe = results.safe or best
+        safe_nodes = {n for n, _m, _mark in path_marks(mtree, sample, safe["idx"])}
+        for n, m, mark in marks:
+            if m.raw not in mixed:
+                continue
+            counts = dict(next((c for p, c in sample.heteroplasmies if p == m.pos), {}) or {})
+            total = sum(counts.values())
+            reads = (T(" (", " (") + ", ".join(f"{b}: {100 * c / total:.0f}%" for b, c in sorted(counts.items(), key=lambda x: -x[1]))
+                     + T(f", of {total:,} reads)", f", מתוך {total:,} קריאות)")) if total >= 10 else ""
+            cause = (T("With so many reads this is probably natural - a person sometimes has two versions of mtDNA (heteroplasmy).",
+                       "עם כל כך הרבה קריאות זה כנראה טבעי – לפעמים יש באדם שתי גרסאות של mtDNA (הטרופלזמיה).") if total >= 30 else
+                     T("With few reads this may be a reading error.", "עם מעט קריאות ייתכן שזו טעות קריאה."))
+            other = mtree.names[mtree.parent[n]] if mtree.parent[n] >= 0 else ""
+            branch = mtree.names[n]
+            if n in safe_nodes:  # משפיע על הענף שמוצג
+                cautions.append(T(f"Small doubt about the exact branch: at position {m.pos} the file shows two versions{reads}. {cause} "
+                                  f"So your branch is {branch}, or the branch above it, {other}. Your main line does not change.",
+                                  f"ספק קטן בענף המדויק: במיקום {m.pos} יש בקובץ שתי גרסאות{reads}. {cause} "
+                                  f"לכן הענף שלך הוא {branch}, או הענף שמעליו, {other}. הקו הכללי שלך לא משתנה."))
+            else:  # משפיע רק על ענף צעיר יותר שלא מוצג כוודאי
+                cautions.append(T(f"At position {m.pos} the file shows two versions{reads}. {cause} It only affects whether you are "
+                                  f"also in the younger branch {branch}; your branch ({safe['name']}) does not change.",
+                                  f"במיקום {m.pos} יש בקובץ שתי גרסאות{reads}. {cause} זה משפיע רק על השאלה אם אתה גם "
+                                  f"בענף הצעיר {branch}; הענף שלך ({safe['name']}) לא משתנה."))
     cautions += uncertain_relevance(mtree, sample, results)
     if problems or cautions:
         add(T("PLEASE NOTE:", "שים לב:"), "head")
         for x in problems:
-            add("⚠ " + x, "warn")
+            add("• " + x, "warn")
         for x in cautions:
             add("• " + x, "caution")
     elif not broad:
