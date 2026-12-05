@@ -899,9 +899,9 @@ def search_lookup(query, build="hg38"):
             groups = ", ".join(r["AB-Group"] for r in rows_ab)
             lines.append({
                 "in": L(f"✓ Jewish group on the direct paternal line: {groups}\n   (a group of Jewish families with a common paternal ancestor)",
-                        f"✓ קבוצה יהודית בקו האבהי הישיר: {groups}\n   (קבוצה של משפחות יהודיות עם אב קדמון משותף)"),
+                        f"✓ קבוצה יהודית בקו האבהי הישיר:\n   {groups}\n   (קבוצה של משפחות יהודיות עם אב קדמון משותף)"),
                 "maybe": L(f"? Probably the Jewish group: {groups}\n   (not verified yet - not enough tests confirm it)",
-                           f"? כנראה בקבוצה היהודית: {groups}\n   (עדיין לא מאומת – אין מספיק בדיקות שמאשרות את זה)"),
+                           f"? כנראה בקבוצה היהודית:\n   {groups}\n   (עדיין לא מאומת – אין מספיק בדיקות שמאשרות את זה)"),
             }.get(category, L("Jewish groups: ", "קבוצות יהודיות: ") + _core.ab_verdict(clade, last_ab_data, t)[0]))
             if ab_link and i == 0:
                 links.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), ab_link))
