@@ -23,6 +23,7 @@ from tkinter import filedialog, messagebox, ttk  # noqa: E402
 
 MT_ONLY = (".ab1", ".abi", ".fasta", ".fa", ".fas", ".seq")
 from app_version import APP_NAME, APP_VERSION  # noqa: E402
+DISPLAY_NAME = "Y-mt DNA Analyzer"
 import app_lang  # noqa: E402
 from mtda_core import mtda_dir_path as DATA_DIR  # noqa: E402 - התיקייה של שני החלקים
 
@@ -52,7 +53,11 @@ def main(keep=None):
         return he_txt if he else en
 
     root = tk.Tk()
-    root.title(f"{APP_NAME} {APP_VERSION} · {build_kind(L)} | by Dr. simcha-gershon Bohrer (PhD.)")
+    import ui_style
+    ui_style.apply(root)  # עיצוב אחד לכל החלונות
+    if he:
+        ttk.Style(root).configure("TNotebook", tabposition="ne")
+    root.title(f"{DISPLAY_NAME} {APP_VERSION} · {build_kind(L)} | by Dr. Simcha-Gershon Bohrer (PhD)")
 
     def report_error(exc, value, tb):
         """שגיאה לא צפויה בחלון: הודעה למשתמש ורישום ביומן (בלי זה בחבילה של קובץ אחד היא נעלמת בשקט)"""
@@ -82,12 +87,24 @@ def main(keep=None):
     import freeze_log
     freeze_log.start(root, DATA_DIR, APP_VERSION)  # רושם לקובץ כשהחלון נתקע יותר משתי שניות, ובאיזה חלק
 
+    # פס התפריטים: כל הפעולות במקום אחד (התפריטים עצמם מתמלאים אחרי שהחלקים נטענים)
+    menubar = tk.Frame(root, bg=ui_style.BAR_BG)
+    menubar.pack(fill="x")
+    menus = {}
+    for key, en, he_txt in (("file", "File", "קובץ"), ("tools", "Tools", "כלים"), ("data", "Data & settings", "נתונים והגדרות"),
+                            ("help", "Help", "עזרה")):
+        button = tk.Menubutton(menubar, text=L(en, he_txt), bg=ui_style.BAR_BG, activebackground="#d6e0ee")
+        button.menu = tk.Menu(button, tearoff=0)
+        button["menu"] = button.menu
+        button.pack(side="right" if he else "left")
+        menus[key] = button.menu
+
     import hebrew_ui
     notice = hebrew_ui.DisplayVar(root)
     notice.set(L("Use this software at your own risk. The developer is not responsible for the results.",
                  "השימוש בתוכנה הוא באחריות המשתמש בלבד. מפתח התוכנה אינו אחראי לתוצאות הניתוח."))
-    tk.Label(root, textvariable=notice, bg="#fff3cd", anchor="e" if he else "w",
-             padx=8, pady=4).pack(fill="x", padx=8, pady=(6, 0))
+    tk.Label(root, textvariable=notice, bg="#fff3cd", fg="gray25", font=ui_style.SMALL, anchor="e" if he else "w",
+             padx=8, pady=2).pack(fill="x")
 
     top = tk.Frame(root)
     top.pack(fill="x", padx=8, pady=(6, 0))
@@ -99,9 +116,9 @@ def main(keep=None):
     Y_STEP = ("y", L("Paternal line (Y-DNA)", "הקו האבהי (Y-DNA)"))
 
     SUPPORTED = L("Supported files: BAM, CRAM, VCF, raw DNA files of 23andMe / Ancestry / MyHeritage / FTDNA (also zip),\n"
-                  "FASTA, Sanger AB1, or a list of mutations (in the mtDNA tab)",
+                  "FASTA, Sanger AB1, or typed mtDNA mutations (File menu)",
                   "קבצים נתמכים: BAM, CRAM, VCF, קובצי DNA גולמיים של 23andMe / Ancestry / MyHeritage / FTDNA (גם zip),\n"
-                  "FASTA, סנגר AB1, או רשימת מוטציות (בלשונית mtDNA)")
+                  "FASTA, סנגר AB1, או מוטציות mtDNA מוקלדות (בתפריט קובץ)")
 
 
 
@@ -161,10 +178,15 @@ def main(keep=None):
     for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
         root.bind_all(sequence, wheel, add="+")
 
+    f_home, f_home_in = scroll_tab()
     f_y, f_y_in = scroll_tab()
     f_mt, f_mt_in = scroll_tab()
+    notebook.add(f_home, text=L("  My results  ", "  התוצאות שלי  "))
     notebook.add(f_y, text=L("  Y-DNA (paternal line)  ", "  Y-DNA (הקו האבהי)  "))
     notebook.add(f_mt, text=L("  mtDNA (maternal line)  ", "  mtDNA (הקו האימהי)  "))
+    if he:  # בעברית הלשוניות מימין לשמאל
+        notebook.insert(0, f_y)
+        notebook.insert(0, f_mt)
 
     parts = {}
 
@@ -352,6 +374,8 @@ def main(keep=None):
             status.finish()
             if started is not None:
                 tick()
+            update_home()
+            notebook.select(f_home)
         status.step(0, L("Reading the file for mtDNA ...", "קורא את הקובץ ל-mtDNA ..."))
         notebook.select(f_mt)
         root.update()
@@ -379,8 +403,8 @@ def main(keep=None):
             no_data("y")
         finish_analysis()
 
-    tk.Button(top, text=L("Open DNA file\n(Y-DNA + mtDNA together)", "פתח קובץ דנ\"א\nY-DNA ו-mtDNA יחד"), font=("Arial", 10, "bold"),
-              command=open_file).pack(side="left", padx=4)
+    tk.Button(top, text=L("Open DNA file", "פתח קובץ דנ״א"), command=open_file,
+              **{**ui_style.PRIMARY_BUTTON, "font": (ui_style.FONT, 11, "bold"), "pady": 6}).pack(side="right" if he else "left", padx=4)
 
     # קבצים נפרדים לכל קו (אותו אדם): פתיחה לחלק אחד בלבד. מוסתר בתפריט קטן כדי שיהיה כפתור פתיחה אחד בולט
     def separate(part):
@@ -403,6 +427,7 @@ def main(keep=None):
             notebook.select(f_mt)
             parts["mt"]["choose_file"]()
         status.finish()
+        update_home()
 
     def save_extracted_bam(source, name, parent):
         target = filedialog.asksaveasfilename(parent=parent, defaultextension=".bam",
@@ -419,8 +444,8 @@ def main(keep=None):
     save_button = tk.Button(top, text=L("Save Y + MT\nas BAM", "שמור Y ו־MT\nכ־BAM"),
                             command=lambda: save_extracted_bam(*keep["cram_bam"], root) if keep.get("cram_bam") else None)
 
-    def show_save_button():
-        save_button.pack(side="left", padx=4)
+    def show_save_button():  # השמירה בתפריט "קובץ" (זמינה כל עוד הדגימה פתוחה)
+        pass
 
     if keep.get("cram_bam"):  # אחרי החלפת שפה
         show_save_button()
@@ -532,6 +557,8 @@ def main(keep=None):
                     status.file_label.config(text=L("File: ", "קובץ: ") + Path(path).name + L("   ·   Y reads: 0   ·   MT reads: 0", "   ·   קריאות Y: 0   ·   קריאות MT: 0"))
                     no_data("mt")
                     no_data("y")
+                    update_home()
+                    notebook.select(f_home)
                 else:  # לא נקרא כלום (כותרת לא מוכרת): הפרטים הטכניים
                     messagebox.showinfo("CRAM", details + "\n" + elapsed_label(started), parent=root)
                 return
@@ -556,15 +583,6 @@ def main(keep=None):
         return True
 
     import cram_import
-    sep = tk.Menubutton(top, text=L("Separate files...", "קבצים נפרדים..."), relief="raised", bg="gray87")
-    sep.menu = tk.Menu(sep, tearoff=0)
-    sep["menu"] = sep.menu
-    sep.menu.add_command(label=L("Open a file for Y-DNA only (replaces only the Y-DNA tab)", "פתח קובץ ל-Y-DNA בלבד (מחליף רק את לשונית Y-DNA)"), command=lambda: separate("y"))
-    sep.menu.add_command(label=L("Open a file for mtDNA only (replaces only the mtDNA tab)", "פתח קובץ ל-mtDNA בלבד (מחליף רק את לשונית mtDNA)"), command=lambda: separate("mt"))
-    sep.menu.add_separator()
-    sep.menu.add_command(label=L("Slowdown log (to send to the developer)", "יומן האטות (לשליחה למפתח)"),
-                         command=lambda: freeze_log.open_log(root, he))
-    sep.pack(side="left", padx=4)
 
     # החלפת שפה: לשני החלקים יחד. החלון נפתח מחדש בשפה החדשה, עם אותן תוצאות
     def relaunch():
@@ -579,7 +597,8 @@ def main(keep=None):
         app_lang.set_lang(DATA_DIR, "en" if he else "he")
         relaunch()
 
-    tk.Button(top, text="עברית / English", command=switch_language).pack(side="right", padx=4)
+    tk.Button(menubar, text="English" if he else "עברית", command=switch_language, relief="flat", bg=ui_style.BAR_BG,
+              font=ui_style.SMALL).pack(side="left" if he else "right", padx=6)
 
     # עזרה: כפתור בולט. נפתח על החלק של הלשונית שפתוחה עכשיו
     def show_help():
@@ -589,21 +608,195 @@ def main(keep=None):
         selected = len(sections) - 1 if on_mt else 0
         sections.append(("CRAM / BAM", L(
             "Use Open DNA file for CRAM and BAM. For CRAM, keep the matching CRAI beside it. The program can build a temporary index when needed. "
-            "If prompted, choose the exact reference FASTA. The analysis continues by itself; the button 'Save Y + MT as BAM' (top row) saves the extracted reads with their BAI. "
+            "If prompted, choose the exact reference FASTA. The analysis continues by itself; File menu > 'Save the Y and MT extracted from CRAM as BAM' saves the extracted reads with their BAI. "
             "For a large BAM, keep its BAI beside it.",
             "פתח CRAM או BAM בכפתור פתיחת קובץ דנ״א. ל־CRAM מומלץ לצרף את אינדקס ה־CRAI המתאים. כשנדרש, התוכנה בונה אינדקס זמני. "
-            "אם מופיעה בקשה לרפרנס, בחר את קובץ ה־FASTA המדויק. הניתוח ממשיך מעצמו; הכפתור 'שמור Y ו־MT כ־BAM' (בשורה העליונה) שומר את הקריאות שחולצו עם אינדקס BAI. "
+            "אם מופיעה בקשה לרפרנס, בחר את קובץ ה־FASTA המדויק. הניתוח ממשיך מעצמו; בתפריט קובץ > 'שמור את Y ו־MT שחולצו מ־CRAM כ־BAM' אפשר לשמור את הקריאות שחולצו עם אינדקס BAI. "
             "לקובץ BAM גדול מומלץ לצרף את אינדקס ה־BAI שלו.")))
         help_window.show_help(root, he, sections, select=selected)
 
     import help_window as _hw
-    tk.Button(top, text=L("Help", "עזרה"), command=show_help, **_hw.BUTTON_STYLE).pack(side="right", padx=4)
-    status.pack(side="left", padx=8, fill="x", expand=True)
+    tk.Button(top, text=L("Help", "עזרה"), command=show_help, **_hw.BUTTON_STYLE).pack(side="left" if he else "right", padx=4)
+    status.pack(side="right" if he else "left", padx=8, fill="x", expand=True)
     status.say(L("Loading the program (trees and data) ...", "טוען את התוכנה (העצים והנתונים) ..."))
+
+    # ---------- "התוצאות שלי": שני הקווים במסך אחד ----------
+    def open_path(path):
+        import subprocess
+        try:
+            if sys.platform == "win32":
+                os.startfile(path)
+            else:
+                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+        except OSError as error:
+            messagebox.showerror(L("Error", "שגיאה"), str(error), parent=root)
+
+    def home_card(column, title, info, groups_text, groups, details):
+        card = tk.Frame(f_home_in, bg=ui_style.PANEL_BG, highlightthickness=1, highlightbackground="#d5dbe4")
+        card.grid(row=1, column=column, sticky="nsew", padx=10, pady=10)
+        bg = {"bg": ui_style.PANEL_BG}
+        tk.Label(card, text=title, font=ui_style.SECTION, fg=ui_style.MUTED, **bg).pack(pady=(14, 4))
+        if info.get("name"):
+            tk.Label(card, text=info["name"], font=ui_style.RESULT, fg=ui_style.GREEN, **bg).pack(pady=(6, 4))
+            if info.get("text"):
+                tk.Label(card, text=info["text"], font=ui_style.BODY_BOLD, fg=info.get("color", ui_style.BLUE), wraplength=420,
+                         justify="center", **bg).pack(padx=12, pady=(0, 8))
+            row = tk.Frame(card, **bg)
+            row.pack(pady=(4, 16))
+            side = "right" if he else "left"
+            tk.Button(row, text=groups_text, command=groups).pack(side=side, padx=4)
+            tk.Button(row, text=L("All details", "לכל הפרטים"), command=details).pack(side=side, padx=4)
+        elif info.get("no_data"):
+            tk.Label(card, text=info["no_data"], font=ui_style.BODY_BOLD, fg=ui_style.ORANGE, wraplength=420,
+                     justify="center", **bg).pack(padx=16, pady=(18, 22))
+        else:
+            tk.Label(card, text=L("No result", "אין תוצאה"), fg=ui_style.MUTED, **bg).pack(pady=(18, 22))
+
+    def update_home():
+        for w in f_home_in.winfo_children():
+            w.destroy()
+        y = {}
+        if "y" in parts:
+            last = parts["y"].last_home or {}
+            if last.get("name") and parts["y"].user_loaded:
+                warn = last.get("warning", "")
+                y = {"name": last["name"], "text": warn or last.get("evidence", ""),
+                     "color": ui_style.ORANGE if warn else ui_style.GREEN}
+            elif last.get("warning") and not last.get("name"):
+                y = {"no_data": last["warning"]}
+        mt = parts["mt"]["home"]() if "mt" in parts else {}
+        f_home_in.grid_columnconfigure(0, weight=1, uniform="half")
+        f_home_in.grid_columnconfigure(1, weight=1, uniform="half")
+        f_home_in.grid_rowconfigure(1, weight=0)
+        if not (y or mt):  # עוד לא נפתח קובץ: מסך פתיחה
+            box = tk.Frame(f_home_in)
+            box.grid(row=0, column=0, columnspan=2, pady=40)
+            tk.Label(box, text=L(f"Welcome to {DISPLAY_NAME}", f"ברוכים הבאים ל־{DISPLAY_NAME}"), font=(ui_style.FONT, 18, "bold"),
+                     fg=ui_style.BLUE).pack(pady=(0, 10))
+            tk.Label(box, text=L("Find your branch on the direct paternal line (Y-DNA) and the direct maternal line (mtDNA),\n"
+                                 "from the DNA file of a testing company.",
+                                 "מציאת הענף שלך בקו האבהי הישיר (Y-DNA) ובקו האימהי הישיר (mtDNA),\n"
+                                 "מתוך קובץ הדנ״א של חברת הבדיקה."), font=(ui_style.FONT, 12), justify="center").pack(pady=(0, 18))
+            tk.Button(box, text=L("Open DNA file", "פתח קובץ דנ״א"), command=open_file, **ui_style.PRIMARY_BUTTON).pack(pady=(0, 16))
+            tk.Label(box, text=SUPPORTED, fg=ui_style.MUTED, justify="center").pack(pady=(0, 10))
+            tk.Label(box, text=L("Everything is calculated on your computer. Nothing from your DNA file is sent anywhere.",
+                                 "הכל מחושב במחשב שלך. שום מידע מקובץ הדנ״א שלך לא נשלח לשום מקום."),
+                     fg=ui_style.GREEN, font=ui_style.BODY_BOLD).pack()
+            return
+        tk.Label(f_home_in, text=L("Your results", "התוצאות שלך"), font=(ui_style.FONT, 16, "bold"), fg=ui_style.BLUE)\
+            .grid(row=0, column=0, columnspan=2, pady=(14, 0))
+        y_col, mt_col = (1, 0) if he else (0, 1)  # בעברית הקו האבהי מימין
+        home_card(y_col, L("Paternal line · Y-DNA", "הקו האבהי · Y-DNA"), y, L("Avotaynu groups", "קבוצות אבותינו"),
+                  lambda: parts["y"].show_avotaynu(), lambda: notebook.select(f_y))
+        home_card(mt_col, L("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mt, L("Maternal groups", "קבוצות אמותינו"),
+                  lambda: parts["mt"]["groups"](), lambda: notebook.select(f_mt))
+        tk.Label(f_home_in, text=L("Estimates only - see Help for what the result means.",
+                                   "הערכה בלבד - מה המשמעות של התוצאה: ראה עזרה."), fg=ui_style.MUTED, font=ui_style.SMALL)\
+            .grid(row=2, column=0, columnspan=2, pady=(0, 10))
+
+    def show_about():
+        import help_window
+        bin_dir = Path(__file__).resolve().parent / "cram_assets" / "bin"
+        text = L(
+            f"{DISPLAY_NAME} {APP_VERSION} ({build_kind(L)})\nBy Dr. Simcha-Gershon Bohrer (PhD)\n\n"
+            "Finds the branch of the direct paternal line (Y-DNA) and of the direct maternal line (mtDNA) from a DNA file.\n\n"
+            "Privacy: everything is calculated on your computer. The program uses the internet only to check for a newer "
+            "tree version, and - only after you agree - to download a missing reference sequence for a CRAM file "
+            "(only its MD5 identifier is sent).\n\n"
+            "Data: YFull YTree and MTree, FTDNA Discover, the Jewish groups lists of JewishDNA (jewishdna.net) and Avotaynu Online.\n\n"
+            f"Components: samtools and HTSlib (MIT/Expat license; license texts in {bin_dir}), yclade, networkx, tk-hebrew-fix.\n\n"
+            "The results are estimates only. Use at your own risk.",
+            f"{DISPLAY_NAME} {APP_VERSION} ({build_kind(L)})\nמאת ד\"ר שמחה־גרשון בורר\n\n"
+            "התוכנה מוצאת את הענף בקו האבהי הישיר (Y-DNA) ובקו האימהי הישיר (mtDNA) מתוך קובץ דנ״א.\n\n"
+            "פרטיות: הכל מחושב במחשב שלך. התוכנה משתמשת באינטרנט רק כדי לבדוק אם יש גרסה חדשה של העץ, "
+            "ורק באישורך - כדי להוריד רצף ייחוס חסר לקובץ CRAM (נשלח רק המזהה MD5 שלו).\n\n"
+            "נתונים: העצים של YFull ‏(YTree ו־MTree), FTDNA Discover, רשימות הקבוצות היהודיות של JewishDNA ‏(jewishdna.net) ושל Avotaynu Online.\n\n"
+            f"רכיבים: samtools ו־HTSlib (רישיון MIT/Expat; נוסח הרישיון בתיקייה {bin_dir}), yclade, networkx, tk-hebrew-fix.\n\n"
+            "התוצאות הן הערכה בלבד. השימוש באחריות המשתמש.")
+        help_window.show_help(root, he, [("", text)], title=L("About", "אודות"))
+
+    def fill_menus():
+        def mt(name):
+            return lambda: parts["mt"][name]() if "mt" in parts else None
+
+        def y(func):
+            return lambda: getattr(parts["y"], func)() if "y" in parts else None
+
+        def save_bam():
+            if keep.get("cram_bam"):
+                save_extracted_bam(*keep["cram_bam"], root)
+            else:
+                messagebox.showinfo("BAM", L("Available after opening a CRAM file.", "זמין אחרי פתיחת קובץ CRAM."), parent=root)
+
+        def clear_sample():
+            if status.flow:
+                return
+            clear_previous_sample()
+            status.file_label.config(text=L("Ready. Open a DNA file.", "מוכן. פתח קובץ דנ״א."), fg="dark green")
+            status.note(SUPPORTED)
+            update_home()
+            notebook.select(f_home)
+
+        def check_snp():
+            notebook.select(f_y)
+            if "y" in parts:
+                parts["y"].entry_search.focus_set()
+
+        def experts():
+            notebook.select(f_mt)
+            mt("toggle_experts")()
+
+        def typed():
+            notebook.select(f_mt)
+            mt("manual_input")()
+
+        items = {
+            "file": [(L("Open DNA file...", "פתח קובץ דנ״א..."), open_file),
+                     (L("Open a file for Y-DNA only...", "פתח קובץ ל־Y-DNA בלבד..."), lambda: separate("y")),
+                     (L("Open a file for mtDNA only...", "פתח קובץ ל־mtDNA בלבד..."), lambda: separate("mt")),
+                     (L("Type mtDNA mutations / paste a sequence...", "הקלד מוטציות mtDNA / הדבק רצף..."), typed),
+                     None,
+                     (L("Save the Y and MT extracted from CRAM as BAM...", "שמור את Y ו־MT שחולצו מ־CRAM כ־BAM..."), save_bam),
+                     (L("Save the Y-DNA branches to TXT...", "שמור את ענפי Y-DNA לקובץ TXT..."), y("save_clades_to_file")),
+                     (L("Save the full mtDNA report to TXT...", "שמור דוח mtDNA מלא לקובץ TXT..."), mt("save_report")),
+                     (L("Export the mtDNA sequence (FASTA)...", "ייצוא רצף mtDNA ‏(FASTA)..."), mt("save_fasta")),
+                     (L("Export mtDNA for Haplogrep (HSD)...", "ייצוא mtDNA ל־Haplogrep ‏(HSD)..."), mt("save_hsd")),
+                     None,
+                     (L("Clear the sample", "נקה את הדגימה"), clear_sample),
+                     (L("Exit", "יציאה"), root.destroy)],
+            "tools": [(L("Check a Y-SNP (name / position)", "בדיקת ווריאנט Y (שם / מיקום)"), check_snp),
+                      (L("Common ancestor (MRCA) of several Y branches...", "אב משותף (MRCA) לכמה ענפי Y..."), y("searc_lca")),
+                      None,
+                      (L("mtDNA candidate branches table (experts)", "טבלת ענפים מועמדים mtDNA (למומחים)"), experts),
+                      (L("mtDNA details (experts)", "פירוט mtDNA (למומחים)"), lambda: (notebook.select(f_mt), mt("details")()))],
+            "data": [(L("Update the Y-DNA tree and files", "עדכון העץ והקבצים של Y-DNA"), y("update_required_files")),
+                     (L("Update the mtDNA tree and files", "עדכון העץ והקבצים של mtDNA"), mt("update_files")),
+                     (L("Edit the Jewish maternal groups list...", "עריכת רשימת קבוצות אמותינו..."), mt("edit_groups")),
+                     None,
+                     (L("Open the data folder", "פתיחת תיקיית הנתונים"), lambda: open_path(DATA_DIR)),
+                     (L("Slowdown log (to send to the developer)", "יומן האטות (לשליחה למפתח)"), lambda: freeze_log.open_log(root, he)),
+                     (L("Error log", "יומן שגיאות"), lambda: open_path(os.path.join(DATA_DIR, "error_log.txt"))
+                      if os.path.exists(os.path.join(DATA_DIR, "error_log.txt")) else
+                      messagebox.showinfo(L("Error log", "יומן שגיאות"), L("No errors were recorded.", "לא נרשמו שגיאות."), parent=root)),
+                     None,
+                     ("English" if he else "עברית", switch_language)],
+            "help": [(L("Help", "עזרה"), show_help),
+                     (L("About", "אודות"), show_about)],
+        }
+        for key, entries in items.items():
+            menu = menus[key]
+            menu.delete(0, "end")
+            for entry in entries:
+                if entry is None:
+                    menu.add_separator()
+                else:
+                    menu.add_command(label=entry[0], command=entry[1])
 
     def start():
         import mtda_gui
         parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt_in, on_lang=relaunch)
+        fill_menus()
+        update_home()
         try:
             import yda_gui
         except ModuleNotFoundError as e:
@@ -624,6 +817,8 @@ def main(keep=None):
         status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
         yda_gui.build(parent=f_y_in)
         parts["y"] = yda_gui
+        fill_menus()
+        root.after(1500, update_home)
 
         def ready(n=0):
             # מוכן כששני החלקים סיימו להיטען (העץ של mtDNA נטען אחרי שהחלון נבנה)
@@ -642,8 +837,11 @@ def main(keep=None):
         ready()
         if keep.get("y_path") and os.path.exists(keep["y_path"]):  # אחרי החלפת שפה: אותו קובץ שוב
             restored_path = keep["y_path"]
-            root.after(300, lambda: yda_gui.load_user_dna_file(restored_path)
-                       if keep.get("y_path") == restored_path and not status.flow else None)
+            def restore():
+                if keep.get("y_path") == restored_path and not status.flow:
+                    yda_gui.load_user_dna_file(restored_path)
+                    update_home()
+            root.after(300, restore)
 
     root.after(50, start)
     root.mainloop()

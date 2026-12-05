@@ -11,7 +11,16 @@ A result can be reproduced with: program version + YTree version + MTree version
 ## Planned / open
 The current state of the project and the open items: `docs/STATUS.md`.
 
-## Unreleased
+## 1.2.0 - first public version
+- **My results**: the first tab shows both lines side by side (branch, short note, groups, all details), and a
+  welcome screen before a file is opened. The Y-DNA and mtDNA tabs keep all the details.
+- One design for the whole program (fonts, colors, buttons), an icon, and one menu bar (File / Tools /
+  Data & settings / Help) instead of buttons and menus scattered in the tabs. About window with privacy and licenses.
+- Fixed: "Hide" of the mtDNA candidate table; a false "different sources" warning after CRAM; the reference panel
+  after switching the language; colors of the top line (a warning gets its own line).
+- The slowdown log ignores the time a system dialog (open file, message) waits for the user.
+
+## Earlier changes (1.1.x)
 - First start: the program opens in the language of the operating system (Hebrew Windows -> Hebrew).
 - Fixed: after switching the language the Y-DNA tab was not built ("Loading the Y-DNA tree ..." stayed).
 - mtDNA: the result is shown as soon as it is known; the comparison with the sequence database runs afterwards.

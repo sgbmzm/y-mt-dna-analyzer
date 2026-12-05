@@ -32,6 +32,8 @@ class Panel(tk.Frame):
         self.bar_side = "left" if he else "right"
         self.msg = tk.Label(self, text="", font=("Arial", 10), anchor="e" if he else "w", justify="right" if he else "left")
         self.msg.pack(fill="x")
+        # אזהרה (רק כשיש): בשורה משלה, בכתום, כדי שלא תתערבב עם שם הקובץ או התוצאות
+        self.warn = tk.Label(self, text="", font=("Arial", 10, "bold"), fg="#c05800", anchor="e" if he else "w")
         self.steps = []          # [(קו, שם השלב)]
         self.step_labels = []
         self.flow = False        # באמצע פתיחת קובץ (התוצאות מוצגות רק בסוף)
@@ -136,16 +138,18 @@ class Panel(tk.Frame):
                        font=("Arial", 10))
         mixed = len(sources) == 2 and sources["mt"] != sources["y"]
         if mixed:
-            self.file_label.config(text=L("The two lines come from different sources - check that it is the same person",
-                                          "שני הקווים באים ממקורות שונים - בדוק שזה אותו אדם"), fg="#c05800")
+            self.warn.config(text=L("The two lines come from different sources - check that it is the same person",
+                                    "שני הקווים באים ממקורות שונים - בדוק שזה אותו אדם"))
+            self.warn.pack(fill="x")
             texts = [t + (f"  ({L('from', 'מתוך')} {sources[p]})" if p in sources else "") for p, t in shown]
         else:
+            self.warn.pack_forget()
             texts = [t for _p, t in shown]
             if sources:
                 self.file_label.config(text=L("Source: ", "מקור: ") + next(iter(sources.values())), fg="gray20")
             elif self.file_text:
                 self.file_label.config(text=self.file_text, fg="gray20")
-        self.msg.config(text="   |   ".join(texts), fg="#c05800" if mixed else "dark green", font=("Arial", 10, "bold"))
+        self.msg.config(text="   |   ".join(texts), fg="dark green", font=("Arial", 10, "bold"))
 
 
 # ---- קריאות מהחלקים של התוכנה (לא עושות כלום כשאין פס)

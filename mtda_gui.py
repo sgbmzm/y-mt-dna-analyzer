@@ -214,7 +214,7 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     def show_text(text):
         set_box(details, text)
-        notebook.select(1)
+        notebook.select(f_details)
 
     def load_required(ask=True):
         files_dir = find_required_files_dir()
@@ -416,6 +416,7 @@ def run_gui(state=None, parent=None, on_lang=None):
     def clear_display():
         """ניקוי כל התוצאות של הדגימה הקודמת מהמסך (לפני טעינת דגימה חדשה)"""
         g["sample"], g["results"], g["selected"], g["file_text"] = None, [], None, None
+        g["home"] = {}
         progress_bar.clear_result("mt")  # השורה שבראש החלון: אין יותר תוצאה של הקו האימהי
         rtl_segments.clear()
         file_label.config(text=L("No DNA file loaded", "לא נטען קובץ DNA"), fg="red")
@@ -448,7 +449,7 @@ def run_gui(state=None, parent=None, on_lang=None):
             sf = g["results"].safe or {}
             set_box(summary_box, plain_summary_segments(mtree, sample, g["results"], include_groups=False, include_title=False))
             root.update()  # לצייר את החלון בין השלבים (בלי זה בווינדוס החלון נהיה שחור עד סוף החישוב)
-            notebook.select(0)
+            notebook.select(f_summary)
             lvl_en = sf.get("level", "possible")
             lvl_he = "סביר מאוד" if lvl_en == "very likely" else "אפשרי"
             pct = percent_text(sf.get("p_best", 0))
@@ -462,9 +463,11 @@ def run_gui(state=None, parent=None, on_lang=None):
             result_var.set(safe)
             show_result_buttons()
             note = broad_note(mtree, sample, g["results"])
-            maybe_var.set(L(note, note) if note else "" if not shown else
+            maybe_text = (L(note, note) if note else "" if not shown else
                           L(f"{'very likely' if lvl_en == 'very likely' else 'possibly'} {best} ({pct})",
                             f"{'סביר מאוד' if lvl_en == 'very likely' else 'אולי'} {best} ({pct})"))
+            maybe_var.set(maybe_text)
+            g["home"] = {"name": safe, "text": maybe_text}
             set_box(muts_box, mutations_text(sample))
             if g["pop"]:
                 set_box(pop_box, population_segments(mtree, sample, g["results"], g["pop"]))
@@ -498,7 +501,7 @@ def run_gui(state=None, parent=None, on_lang=None):
         text = "\n".join(header) + "\n" + node_details(g["mtree"], g["sample"], r["idx"])
         set_box(details, text)
         if int(sel[0]) != 0:  # בחירה של ענף אחר מהרשימה - מעבר ללשונית הפירוט
-            notebook.select(1)
+            notebook.select(f_details)
 
     def check_search():
         q = htk.entry_get(entry_search).strip()
@@ -607,7 +610,8 @@ def run_gui(state=None, parent=None, on_lang=None):
 
     # ---------- בניית החלון ----------
     top = tk.Frame(root)
-    top.pack(fill="x", padx=8, pady=6)
+    if standalone:  # בתוכנה המשולבת כל הפעולות בתפריטים שבראש החלון
+        top.pack(fill="x", padx=8, pady=6)
     if standalone:  # בתוכנה המשולבת הקובץ נפתח מהכפתור שבראש החלון
         tk.Button(top, text=L("Choose DNA File\nbam / vcf / txt / zip / fasta / ab1", "בחר קובץ DNA\nbam / vcf / txt / zip / fasta / ab1"),
                   command=choose_file).pack(side="left", padx=4)
@@ -657,14 +661,14 @@ def run_gui(state=None, parent=None, on_lang=None):
     mb.pack(side="right", padx=4)
     if standalone:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
         help_window.help_button(top, he, ("mt",)).pack(side="right", padx=4)
-    expert_button = tk.Button(top, text=L("Show candidate branches (experts)", "הצג ענפים מועמדים (למומחים)"))
+    expert_button = tk.Button(top, text=L("Candidate branches table (experts)", "טבלת ענפים מועמדים (למומחים)"))
     expert_button.pack(side="right", padx=4)
 
     result_row = tk.Frame(root)
     result_row.pack(fill="x", padx=8)
     result_var = hebrew_ui.DisplayVar(root)
     rside = "right" if he else "left"
-    tk.Label(result_row, textvariable=result_var, fg="green", font=("Arial", 22, "bold")).pack(side=rside, padx=(4, 10))
+    tk.Label(result_row, textvariable=result_var, fg="#1b7f3b", font=("Arial", 24, "bold")).pack(side=rside, padx=(4, 10))
     maybe_var = hebrew_ui.DisplayVar(root)
     tk.Label(result_row, textvariable=maybe_var, fg="#1f4fa0", font=("Arial", 12, "bold"),
              justify="right" if he else "left").pack(side=rside)
@@ -682,7 +686,7 @@ def run_gui(state=None, parent=None, on_lang=None):
     buttons_row.pack(fill="x", padx=8, pady=(0, 4))
     result_buttons = [
         tk.Button(buttons_row, text=L("Maternal groups", "קבוצות אמותינו"), command=show_maternal_groups),
-        tk.Button(buttons_row, text=L("Details (for experts)", "פירוט (למומחים)"), command=lambda: notebook.select(1)),
+        tk.Button(buttons_row, text=L("Details (for experts)", "פירוט (למומחים)"), command=lambda: notebook.select(f_details)),
         tk.Button(buttons_row, text=L("Open in YFull MTree", "פתח ב־YFull MTree"), command=open_yfull),
         tk.Button(buttons_row, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=open_ftdna),
     ]
@@ -708,7 +712,9 @@ def run_gui(state=None, parent=None, on_lang=None):
     mid.pack(fill="both", expand=True, padx=8, pady=6)
 
     left = tk.Frame(mid)
-    tk.Label(left, text=L("Candidate branches, by score (for experts)", "ענפים מועמדים לפי ציון (למומחים)"), anchor="e" if he else "w").pack(fill="x")
+    tk.Label(left, text=L("The 15 best-matching branches, by score. Click a row to see its details.",
+                       "15 הענפים המתאימים ביותר, לפי ציון. לחיצה על שורה מציגה את הפירוט שלה."), wraplength=320,
+             justify="right" if he else "left", anchor="e" if he else "w").pack(fill="x")
     result_tree = ttk.Treeview(left, columns=("n", "hg", "score", "found"), show="headings", height=10)
     for col, title, width in (("n", "#", 35), ("hg", L("Haplogroup", "הפלוגרופ"), 140), ("score", L("Score", "ציון"), 70), ("found", L("Found", "נמצאו"), 70)):
         result_tree.heading(col, text=title)
@@ -771,16 +777,22 @@ def run_gui(state=None, parent=None, on_lang=None):
     setup_tags(own_box, ("Arial", 11))
     own_box.tag_configure("title_s", font=("Arial", 13, "bold"), foreground="dark green")
     notebook.add(f_own, text=L("  Your sequence  ", "  הרצף שלך  "))
+    if he:  # בעברית הלשוניות מימין לשמאל: התקציר ראשון מימין
+        for _tab in (f_details, f_muts, f_pop, f_own):
+            notebook.insert(0, _tab)
     mid.add(right)
     mid.forget(left)  # טבלת הענפים המועמדים (למומחים) - רק בלחיצה
 
+    experts_shown = [False]
+
     def toggle_experts():
-        if str(left) in mid.panes():
+        if experts_shown[0]:
             mid.forget(left)
-            expert_button.config(text=L("Show candidate branches (experts)", "הצג ענפים מועמדים (למומחים)"))
+            expert_button.config(text=L("Candidate branches table (experts)", "טבלת ענפים מועמדים (למומחים)"))
         else:
             mid.add(left, before=right, minsize=330)
-            expert_button.config(text=L("Hide candidate branches", "הסתר ענפים מועמדים"))
+            expert_button.config(text=L("Hide the candidate branches table", "הסתר את טבלת הענפים המועמדים"))
+        experts_shown[0] = not experts_shown[0]
 
     expert_button.config(command=toggle_experts)
     if he:
@@ -806,9 +818,13 @@ def run_gui(state=None, parent=None, on_lang=None):
         g["sample"], g["result_name"] = None, None
         maybe_var.set(text)
         file_label.config(text="")
+        g["home"] = {"name": "", "no_data": text}
 
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
-           "no_data": no_data,
+           "no_data": no_data, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,
+           "manual_input": manual_input, "toggle_experts": toggle_experts, "save_report": save_report,
+           "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir, "edit_groups": edit_groups,
+           "update_files": update_required_files, "details": lambda: notebook.select(f_details),
            "result": lambda: g.get("result_name")}
     if standalone:
         root.mainloop()

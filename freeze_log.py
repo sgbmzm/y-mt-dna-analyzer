@@ -48,6 +48,12 @@ def start(root, data_dir, version=""):
                 if frozen_since is None:
                     frozen_since = last[0]
                 frame = sys._current_frames().get(main_id)
+                if frame is not None and _in_dialog(frame):
+                    # חלון של המערכת פתוח (בחירת קובץ, הודעה) ומחכה למשתמש - זו לא תקיעה
+                    last[0] = time.time()
+                    samples = collections.Counter()
+                    frozen_since = None
+                    continue
                 if frame is not None:
                     samples[_where(frame)] += 1
             elif frozen_since is not None:
@@ -59,6 +65,17 @@ def start(root, data_dir, version=""):
 
     root.after(100, tick)
     threading.Thread(target=watch, daemon=True).start()
+
+
+_DIALOG_FILES = {"commondialog.py", "messagebox.py", "filedialog.py", "simpledialog.py"}
+
+
+def _in_dialog(frame):
+    while frame is not None:
+        if os.path.basename(frame.f_code.co_filename) in _DIALOG_FILES or frame.f_code.co_name in ("dialog_show", "wait_window"):
+            return True
+        frame = frame.f_back
+    return False
 
 
 def _where(frame):

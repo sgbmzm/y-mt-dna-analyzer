@@ -1,14 +1,38 @@
-The code is for personal use only - not for profit
+<p align="center"><img src="assets/app_icon.png" width="96" alt=""></p>
 
-# y-mt-dna-analyzer
+# Y-mt DNA Analyzer
 
-One program for both genetic lines, on the YFull trees:
-- **Y-DNA** - the paternal line (YFull YTree, Avotaynu groups)
-- **mtDNA** - the maternal line (YFull MTree, Jewish maternal groups of jewishdna.net, branch population data)
+Find your branch on the **direct paternal line (Y-DNA)** and the **direct maternal line (mtDNA)** from the DNA file
+of a testing company - on the YFull trees, with the Jewish groups of Avotaynu and JewishDNA.
 
-One DNA file (BAM, VCF, or a raw file of 23andMe / FTDNA / MyHeritage / Ancestry) usually holds both lines.
-The button **Open DNA file (Y-DNA + mtDNA together)** reads it for both. Files of mtDNA only (Sanger AB1, FASTA)
-go to the mtDNA part only. Each part also has its own buttons, as in the separate programs.
+- Open one file (BAM, CRAM, VCF, or a raw file of 23andMe / FTDNA / MyHeritage / Ancestry) - both lines are read
+  and shown together on **My results**. Sanger AB1, FASTA or typed mutations are read for mtDNA.
+- Everything is calculated on your computer. Nothing from your DNA file is sent anywhere.
+- Hebrew and English. Windows, Linux, Mac and Android.
+
+<p align="center"><img src="docs/images/results_en.png" width="720" alt="My results"></p>
+
+**Windows shows "Windows protected your PC"?** The program is not digitally signed. Click **More info** and then
+**Run anyway**. The results are estimates only - use at your own risk.
+
+<div dir="rtl">
+
+# Y-mt DNA Analyzer
+
+מציאת הענף שלך ב**קו האבהי הישיר (Y-DNA)** וב**קו האימהי הישיר (mtDNA)** מתוך קובץ הדנ״א של חברת הבדיקה -
+על העצים של YFull, עם הקבוצות היהודיות של אבותינו ו־JewishDNA.
+
+- פותחים קובץ אחד (BAM, CRAM, VCF, או קובץ גולמי של 23andMe / FTDNA / MyHeritage / Ancestry), ושני הקווים מוצגים
+  יחד במסך **התוצאות שלי**. סנגר AB1, FASTA או מוטציות מוקלדות - ל־mtDNA.
+- הכל מחושב במחשב שלך. שום מידע מקובץ הדנ״א שלך לא נשלח לשום מקום.
+- עברית ואנגלית. ווינדוס, לינוקס, מק ואנדרואיד.
+
+<p align="center"><img src="docs/images/results_he.png" width="720" alt="התוצאות שלי"></p>
+
+**ווינדוס מציג "Windows protected your PC"?** התוכנה לא חתומה דיגיטלית. לוחצים **More info** (מידע נוסף) ואז
+**Run anyway** (הפעל בכל זאת). התוצאות הן הערכה בלבד - השימוש באחריות המשתמש.
+
+</div>
 
 ## Download
 
@@ -99,7 +123,7 @@ The Avotaynu groups list (required_files/ab_groups_snp.csv) is updated by hand.
 
 **Open DNA file** opens BAM and CRAM. Keep the CRAI index next to the CRAM (without it a temporary index is built,
 which takes longer). Only the Y and MT reads are extracted, checked against the reference named in the CRAM header
-(by MD5), and analyzed by the same engines as BAM. The analysis continues by itself; the button **Save Y + MT as BAM** saves the extracted reads with their BAI.
+(by MD5), and analyzed by the same engines as BAM. The analysis continues by itself; **File > Save the Y and MT extracted from CRAM as BAM** saves the extracted reads with their BAI.
 If the bundled reference is not enough, choose an exact local reference FASTA (plain or gzip).
 On Android the CRAM is first copied to the phone, so enough free storage is needed.
 

@@ -138,6 +138,8 @@ jobs:
           --add-data required_files/Msnps_hg19.vcf.gz:. \
           --add-data required_files/Msnps_hg38.vcf.gz:. \
           --add-data cram_assets:cram_assets \
+          --add-data assets/app_icon_64.png:assets \
+          --icon assets/app_icon.png \
           --hidden-import mtda_gui --hidden-import yda_gui \
           y-mt-dna-analyzer.py
         mkdir -p release
@@ -167,6 +169,8 @@ jobs:
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
         --add-data cram_assets${{ matrix.sep }}cram_assets \
+        --add-data assets/app_icon_64.png${{ matrix.sep }}assets \
+        --icon assets/app_icon.ico \
         --hidden-import mtda_gui --hidden-import yda_gui
         "
 
@@ -218,7 +222,7 @@ jobs:
         echo 'CreateAppDir=yes' >> setup.iss
         echo 'DisableProgramGroupPage=no' >> setup.iss
         echo 'DefaultGroupName={#AppName}' >> setup.iss
-        echo '; SetupIconFile=required_files\mtda_icon.ico' >> setup.iss
+        echo 'SetupIconFile=assets\app_icon.ico' >> setup.iss
         echo '' >> setup.iss
         echo '[Languages]' >> setup.iss
         echo 'Name: "hebrew"; MessagesFile: "compiler:Languages\Hebrew.isl"' >> setup.iss
@@ -281,6 +285,8 @@ jobs:
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
         --add-data cram_assets${{ matrix.sep }}cram_assets \
+        --add-data assets/app_icon_64.png${{ matrix.sep }}assets \
+        --icon assets/app_icon.ico \
         --hidden-import mtda_gui --hidden-import yda_gui
         "
 

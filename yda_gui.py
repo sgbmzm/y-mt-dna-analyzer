@@ -337,12 +337,11 @@ def load_reference(ref_path, lift_hg38_to_hg19=False):
         ref_file_info = current_reference.info
         ref_type = ref_file_info["ref"]
         reference_loaded = True
-        reference_loading_label.config(fg="blue", text=L(f"Reference loaded: \nname: {os.path.basename(ref_path)}  \n Y-SNPs: {len(reference_positions_dict):,}  \ntype: {ref_type} \ndate: {ref_file_info['creation_date']}",
-                                                       f"הרפרנס נטען: \nשם: {os.path.basename(ref_path)}\nמספר ווריאנטים: {len(reference_positions_dict):,}\nסוג: {ref_type}\nתאריך: {ref_file_info['creation_date']}"))
+        show_reference_info(ref_path, ref_file_info)
         last_reference_file = ref_path
         last_reference_lifted = lift_hg38_to_hg19
         last_ref_file_info = ref_file_info
-        btn_unload_ref.grid(in_=side_col, row=5, column=0, pady=(2, 8))
+        (None if COMBINED else btn_unload_ref.grid(in_=side_col, row=5, column=0, pady=(2, 8)))
 
     except Exception as e:
         reference_positions_dict = {}
@@ -461,6 +460,8 @@ def _load_user_dna_file(file_path=None):
                                                    canonical_snps(user.negative_snps, yfull_tree_data)))
 
         user.display_name = display_name
+        global last_dna_display
+        last_dna_display = display_name
         dna_loading_label.config(fg="blue", text=L(user.summary_text(), user.summary_text()))
         user_loaded = True
         root.update()  # לצייר את החלון לפני חישוב הענף
@@ -473,7 +474,7 @@ def _load_user_dna_file(file_path=None):
             progress_bar.clear_result("y", L("too few Y variants (a woman, or a wrong reference)", "מעט מדי ווריאנטים של Y (אישה, או רפרנס לא נכון)"))
 
         # הצבת כפתור ביטול הטעינה
-        btn_unload_dna.grid(in_=side_col, row=2, column=0, pady=(2, 8))
+        (None if COMBINED else btn_unload_dna.grid(in_=side_col, row=2, column=0, pady=(2, 8)))
 
     except NotDnaZipError as e: # קובץ זיפ שאינו קובץ דנ"א - מציגים הודעה ברורה בלי פירוט טכני
         messagebox.showerror(L("Error"), str(e))
@@ -609,7 +610,7 @@ def report_y_result():
     except (NameError, tk.TclError):
         return
     if name:
-        source = os.path.basename(last_dna_file) if (user_loaded and last_dna_file) else \
+        source = (last_dna_display or os.path.basename(last_dna_file)) if (user_loaded and last_dna_file) else \
             L("Y-SNP check", "בדיקת ווריאנט") + (" " + last_positive_snp_string[:30].replace("+", "") if last_positive_snp_string else "")
         progress_bar.set_result("y", name, source)
     elif progress_bar.panel is not None and progress_bar.panel.results.get("y", (None,))[0]:
@@ -678,6 +679,9 @@ def show_avotaynu():
                   command=lambda: open_result_links(3)).pack(side="bottom", pady=4)
 
 
+last_dna_display = None
+last_home = {}
+COMBINED = False
 display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
 last_alternatives = []  # כשהשליליים משנים את התוצאה: [(שם, קישור YFull, קישור FTDNA, קישור קבוצה)] של שתי האפשרויות
@@ -712,6 +716,12 @@ def busy(label, text, value=None, maximum=None):
     root.update()
 
 
+def show_reference_info(ref_path, info):
+    reference_loading_label.config(fg="blue", text=L(
+        f"Reference: {os.path.basename(ref_path)}\nVariants: {len(reference_positions_dict):,}\nType: {info['ref']}\nDate: {info['creation_date']}",
+        f"קובץ: {os.path.basename(ref_path)}\nמספר ווריאנטים: {len(reference_positions_dict):,}\nסוג: {info['ref']}\nתאריך: {info['creation_date']}"))
+
+
 def show_result_buttons():
     """שורת הכפתורים מתחת לתוצאה (באותו סדר כמו בלשונית mtDNA): הקבוצות צמוד לתוצאה"""
     hide_result_buttons()
@@ -744,6 +754,8 @@ def show_no_data(text):
 
 def show_result(name="", verdict="", category=None, warning="", level="red", evidence=""):
     """שם הענף (גדול), משפט הקבוצה היהודית, כמה חיוביים מול שליליים, ואזהרה על סתירה. בלי פרמטרים - ניקוי"""
+    global last_home
+    last_home = {"name": name, "warning": warning, "level": level, "evidence": evidence}  # למסך "התוצאות שלי"
     try:
         name_label.config(text=name)
         verdict_label.config(text=verdict, fg=VERDICT_COLORS.get(category, "gray30"))
@@ -834,8 +846,9 @@ def switch_language(parent=None):
 def build(parent=None):
     """בניית הממשק. parent=None: חלון עצמאי. אחרת - בתוך מסגרת של התוכנה המשולבת"""
     global name_label, verdict_label, warning_label, evidence_label, CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_details, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
-    global LANG
+    global LANG, COMBINED
     LANG = _core.LANG = app_lang.get_lang(yda_dir_path)
+    COMBINED = parent is not None
     if parent is None:
         root = tk.Tk()
         if not app_lang.accept_terms(root):
@@ -917,7 +930,7 @@ def build(parent=None):
     # התוצאה: שם הענף גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
     result_box = tk.Frame(main_col)
     result_box.grid(row=1, column=0, padx=5, pady=(4, 6))
-    name_label = tk.Label(result_box, text="", fg="dark green", font=("Arial", 24, "bold"))
+    name_label = tk.Label(result_box, text="", fg="#1b7f3b", font=("Arial", 24, "bold"))
     name_label.pack()
     verdict_label = tk.Label(result_box, text="", font=("Arial", 13, "bold"), wraplength=CENTER_WRAP)
     verdict_label.pack(pady=(0, 4))
@@ -932,12 +945,12 @@ def build(parent=None):
     result_label.pack()
 
     # כפתורי לינקיף לעצים של y-dna. ולאתר גואיש דנא, וכפתור לשמירת תוצאות מלאות של yclade. # הגריד שלהם נמצא בפונקציית חישוב הקלייד
-    btn_yfull = tk.Button(root, text=L("open clade in Yfull Tree"), command= lambda: open_result_links(1))
-    btn_ftdna = tk.Button(root, text=L("open clade in FTDNA-Discover Tree"), command= lambda: open_result_links(2))
+    btn_yfull = tk.Button(root, text=L("Open in YFull", "פתח ב־YFull"), command= lambda: open_result_links(1))
+    btn_ftdna = tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command= lambda: open_result_links(2))
     btn_ab = tk.Button(root, text=L("Avotaynu groups", "קבוצות אבותינו"), command=show_avotaynu)
-    btn_save_results = tk.Button(root, text=L("Save Clades to TXT"), command=save_clades_to_file)
+    btn_save_results = tk.Button(root, text=L("Save branches to TXT", "שמור ענפים לקובץ TXT"), command=save_clades_to_file)
     # כל הפרטים של התוצאה בחלון נפרד (במסך הראשי רק התמצית)
-    btn_details = tk.Button(root, text=L("All details of the result", "כל הפרטים של התוצאה"), font=("Arial", 10, "bold"),
+    btn_details = tk.Button(root, text=L("All details of the result", "כל הפרטים של התוצאה"),
                             command=lambda: help_window.show_help(root.winfo_toplevel(), LANG == "he",
                                                                   [("", last_full_details)],
                                                                   title=L("Y-DNA result - all details", "תוצאת Y-DNA - כל הפרטים")))
@@ -970,7 +983,8 @@ def build(parent=None):
 
     # תפריט לחצנים נוספים לאפשרויות נוספות
     mb=  Menubutton ( side_col, text= L("Menu: Info & Options"), relief=RAISED ,bg="gray87")
-    mb.grid(column=0, row=14, sticky="e" if he else "w", pady=(8, 0))
+    if not COMBINED:  # בתוכנה המשולבת כל הפעולות בתפריטים שבראש החלון
+        mb.grid(column=0, row=14, sticky="e" if he else "w", pady=(8, 0))
     if parent is None:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
         help_window.help_button(side_col, LANG == "he", ("y",)).grid(column=0, row=15, sticky="e" if he else "w", pady=4)
     mb.menu =  Menu ( mb, tearoff = 0 )
@@ -996,6 +1010,9 @@ def build(parent=None):
 
     ##########################################################################
     
+    if reference_loaded and last_reference_file and last_ref_file_info:  # אחרי החלפת שפה: הרפרנס כבר טעון
+        show_reference_info(last_reference_file, last_ref_file_info)
+
     # הבאת כל המשתנים של הקבצים הדרושים לתוכנה באמצעות פונקציית get_required_files() שהוגדרה למעלה
     # בגלל שיש בה משהו שלוקח זמן ואני רוצה שהחלון יוצג לפני שהיא רצה אני שם אותה להפעלה ב after אחרי עליית החלון הראשי
     root.after(100, get_required_files)  # 1000 מילישניות = שנייה אחת
