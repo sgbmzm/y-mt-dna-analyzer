@@ -1,0 +1,15 @@
+{
+  "23andme": {
+    "mt": "HV",
+    "mt_deeper": "H2a2",
+    "y": "J-FT245638"
+  },
+  "bam_rcrs": {
+    "mt": "K1a1b1a",
+    "mt_deeper": null
+  },
+  "bam_hg19": {
+    "mt": "K1a1b1a",
+    "mt_deeper": null
+  }
+}

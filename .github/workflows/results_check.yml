@@ -1,0 +1,25 @@
+name: Results unchanged
+# בכל דחיפה: הענפים של קבצי הדוגמה חייבים להישאר כמו ב-tests/expected_results.json
+on:
+  push:
+    branches: [main]
+    paths: ["**.py", "required_files/**", ".github/workflows/results_check.yml", "tests/expected_results.json"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Data files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/get_release_data.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install platformdirs yclade networkx certifi
+      - name: Compare the branches with the saved results
+        run: python tests/results_check.py
