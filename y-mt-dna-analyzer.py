@@ -130,7 +130,19 @@ def main(keep=None):
                 canvas.yview_moveto(0)
 
         canvas.bind("<Configure>", fit)
-        inner.bind("<Configure>", fit)
+        last = [0]
+
+        def watch():  # התוכן גדל (תוצאה, כפתורים): הגובה שהוא צריך משתנה בלי אירוע של שינוי גודל
+            try:
+                need = inner.winfo_reqheight()
+                if need != last[0]:
+                    last[0] = need
+                    fit()
+                canvas.after(400, watch)
+            except tk.TclError:
+                pass
+
+        watch()
         outer.canvas = canvas
         return outer, inner
 

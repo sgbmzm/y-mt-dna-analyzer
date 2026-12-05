@@ -716,8 +716,15 @@ def show_result_buttons():
     """שורת הכפתורים מתחת לתוצאה (באותו סדר כמו בלשונית mtDNA): הקבוצות צמוד לתוצאה"""
     hide_result_buttons()
     side = "right" if LANG == "he" else "left"
-    for b in (btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results):
-        b.pack(in_=buttons_row, side=side, padx=4, pady=2)
+    rows = buttons_row.winfo_children()
+    if not rows:  # שתי שורות, כדי שייכנסו גם בחלון צר
+        rows = [tk.Frame(buttons_row), tk.Frame(buttons_row)]
+        for r in rows:
+            r.pack()
+    for b in (btn_ab, btn_details):
+        b.pack(in_=rows[0], side=side, padx=4, pady=2)
+    for b in (btn_yfull, btn_ftdna, btn_save_results):
+        b.pack(in_=rows[1], side=side, padx=4, pady=2)
 
 
 def hide_result_buttons():
