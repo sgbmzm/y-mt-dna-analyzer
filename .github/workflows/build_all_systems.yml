@@ -64,6 +64,7 @@ jobs:
   build:
     needs: setup
     strategy:
+      fail-fast: false   # כשמערכת אחת נכשלת, האחרות ממשיכות
       matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
 
     runs-on: ${{ matrix.os }}
@@ -302,6 +303,13 @@ jobs:
         cp dist/${APP_NAME}${{ matrix.ext }} release/${APP_NAME}_${VERSION}${{ matrix.ext }}
 
     
+    - name: Keep the builds also as a run artifact (in case the release upload fails)
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-${{ matrix.os }}
+        path: release/*
+        retention-days: 14
+
     - name: Upload all builds to release
       uses: softprops/action-gh-release@v2
       with:
