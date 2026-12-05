@@ -695,7 +695,9 @@ def show_avotaynu():
         technical += "".join(f"\n{name}: {_core.ab_verdict(name, last_ab_data, yfull_tree_data)[0]}" for name, *_ in last_alternatives)
     link = (lambda: open_result_links(3)) if (last_ab_link or any(a[3] for a in last_alternatives)) else None
     help_window.groups_window(root.winfo_toplevel(), _core.LANG == "he", GROUPS_BUTTON, state, headline, meaning,
-                              L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), link, technical)
+                              L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), link, technical,
+                              L(f"Your branch on the direct paternal line: {last_home.get('name', '')}",
+                                f"הענף שלך בקו האבהי הישיר: {last_home.get('name', '')}"))
 
 
 GROUPS_BUTTON = ""
@@ -845,60 +847,127 @@ def _check_search_input(ref_search = True):
 
 
 # פונקצייה להדבקה מהלוח
-_snp_to_clade = {}
+_snp_to_clades = {}
+_search_ref = {}
 
 
-def search_lookup(query):
-    """חיפוש בעץ (לשונית "חיפוש בעץ"): לאיזה ענף שייכת מוטציה / מיקום / שם ענף, האם יהודי, ומה בקובץ שלך.
-    לא משנה את התוצאה של המשתמש. מחזיר (טקסט, [(שם קישור, כתובת)])"""
-    q = query.strip().upper()[:40]
-    t = yfull_tree_data
-    if not q or t is None:
-        return L("The Y-DNA tree is not loaded yet.", "העץ של Y-DNA עדיין לא נטען."), []
-    if not _snp_to_clade:
-        for clade, snps in t.clade_snps.items():
-            for s in snps:
-                _snp_to_clade[s] = clade
-    fields = None
-    if reference_loaded:
-        fields, _ = lookup_snp(q, reference_positions_dict, reference_names_dict, {}, False)
-    clade, snp = (q, None) if q in t.graph else (None, None)
-    for name in [q] + [f["name"] for f in (fields or []) if isinstance(f, dict) and f.get("name")]:
-        if clade:
-            break
-        canon = t.snp_aliases.get(name, name)
-        if canon in _snp_to_clade:
-            clade, snp = _snp_to_clade[canon], name
-    if not clade:
-        return L(f"'{q}' was not found in the YFull tree. Type a SNP name (for example Y3088), a position, or a branch "
-                 "(for example J-FT245638).",
-                 f"'{q}' לא נמצא בעץ של YFull. אפשר להקליד שם של מוטציה (למשל Y3088), מיקום, או שם של ענף (למשל J-FT245638)."), []
+def _search_reference():
+    """הרפרנס המלא (hg38) לחיפוש בעץ - נטען פעם אחת, ברקע. hg19 מחושב בהמרה המובנית"""
+    if "ref" not in _search_ref and snps_hg38_path:
+        import ui_wait
+        _search_ref["ref"] = ui_wait.run(root, load_reference_data, snps_hg38_path, False, progress=lambda n: None)
+        _search_ref["lift"] = _core.get_hg38_to_hg19_y_liftover()
+    return _search_ref.get("ref")
+
+
+def _hg19_to_hg38(pos):
+    if "back" not in _search_ref:  # המרה הפוכה: רק למיקומים שיש ברפרנס (פעם אחת, ברקע)
+        import ui_wait
+        ref, lift = _search_ref["ref"], _search_ref["lift"]
+
+        def build():
+            back = {}
+            for p38 in ref.positions.keys():
+                hit = lift.convert(p38)
+                if hit:
+                    back[hit[0]] = p38
+            return back
+        _search_ref["back"] = ui_wait.run(root, build)
+    return _search_ref["back"].get(pos)
+
+
+def _path_of(t, clade):
     path, node = [], clade
     while node is not None:
         path.append(node)
         node = next(iter(t.graph.predecessors(node)), None)
-    path.reverse()
-    lines = [L(f"{snp} defines the branch {clade}", f"{snp} מגדיר את הענף {clade}") if snp else
-             L(f"The branch {clade}", f"הענף {clade}")]
-    shown = path[1:] if len(path) <= 9 else path[1:4] + ["…"] + path[-4:]
-    lines.append(L("Path in the tree: ", "המסלול בעץ: ") + " ← ".join(shown))
-    age = t.clade_age_infos.get(clade)
-    if age:
-        lines.append(L(f"Formed about {age.formed:,} years ago; common ancestor about {age.most_recent_common_ancestor:,} years ago",
-                       f"נוצר לפני כ־{age.formed:,} שנה; אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
-    links = [(L("Open in YFull", "פתח ב־YFull"), f"https://www.yfull.com/tree/{clade}/"),
-             (L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), f"https://discover.familytreedna.com/y-dna/{clade}/tree/")]
-    try:
-        if last_ab_data is None:
+    return path[::-1]
+
+
+def search_lookup(query, build="hg38"):
+    """חיפוש בעץ (לשונית "חיפוש בעץ"): לאיזה ענף שייכת מוטציה / מיקום / שם ענף, האם יהודי, ומה בקובץ שלך.
+    לא משנה את התוצאה של המשתמש. build: הרפרנס של מיקום שהוקלד. מחזיר (טקסט, [(שם קישור, כתובת)])"""
+    q = query.strip().upper()[:40]
+    t = yfull_tree_data
+    if not q or t is None:
+        return L("The Y-DNA tree is not loaded yet.", "העץ של Y-DNA עדיין לא נטען."), []
+    if not _snp_to_clades:
+        for clade, snps in t.clade_snps.items():
+            for snp_name in snps:
+                _snp_to_clades.setdefault(snp_name, []).append(clade)
+    ref = _search_reference()
+    lift = _search_ref.get("lift")
+    pos38, rows = None, []
+    if ref is not None:
+        pos38 = (int(q) if build == "hg38" else _hg19_to_hg38(int(q))) if q.isdigit() else ref.names.get(q)
+        rows = [r for r in (ref.positions.get(pos38) or []) if isinstance(r, dict)] if pos38 else []
+    lines = []
+    if pos38:
+        hit = lift.convert(pos38) if lift else None
+        change = f"{rows[0].get('ref')}→{rows[0].get('alt')}" if rows else ""
+        lines.append(L(f"Position: hg38 {pos38:,} · hg19 {hit[0]:,}" if hit else f"Position: hg38 {pos38:,} · hg19 -",
+                       f"מיקום: hg38 {pos38:,} · hg19 {hit[0]:,}" if hit else f"מיקום: hg38 {pos38:,} · hg19 -") +
+                     (L(f" · change {change}", f" · שינוי {change}") if change else ""))
+    elif q.isdigit():
+        return L(f"No known Y mutation at position {q} ({build}).", f"אין מוטציה ידועה של Y במיקום {q} ({build})."), []
+    clades, snp = ([q], None) if q in t.graph else ([], None)
+    for name in [q] + [r["name"] for r in rows if r.get("name")]:
+        if clades:
+            break
+        canon = t.snp_aliases.get(name, name)
+        if canon in _snp_to_clades:
+            clades, snp = list(_snp_to_clades[canon]), canon.split("/")[0]
+    if not clades:
+        return L(f"'{q}' was not found in the YFull tree. Type a SNP name (for example Y3088), a position, or a branch "
+                 "(for example J-FT245638).",
+                 f"'{q}' לא נמצא בעץ של YFull. אפשר להקליד שם של מוטציה (למשל Y3088), מיקום, או שם של ענף (למשל J-FT245638)."), []
+    clades.sort(key=lambda c: (not c.endswith("-" + (snp or q)), c))  # הענף שקרוי על שם המוטציה - ראשון
+    mine = (last_home.get("name") or "").rstrip("*") if user_loaded else ""
+    mine_path = set(_path_of(t, mine)) if mine in t.graph else set()
+    if len(clades) > 1:
+        lines.append(L(f"{snp} appears on {len(clades)} branches: the same change happened independently more than once, "
+                       "so by itself it is not enough to decide a branch.",
+                       f"{snp} מופיעה ב־{len(clades)} ענפים: אותו שינוי קרה בעץ יותר מפעם אחת, באופן בלתי תלוי, "
+                       "ולכן היא לבדה לא מספיקה כדי לקבוע ענף."))
+    if last_ab_data is None:
+        try:
             get_ab_data()
-        verdict, ab_link = _core.ab_verdict(clade, last_ab_data, t)
-        lines.append(L("Jewish groups on the direct paternal line: ", "קבוצות יהודיות בקו האבהי הישיר: ") + verdict)
-        if ab_link:
-            links.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), ab_link))
-    except Exception:
-        pass
-    if user_loaded and reference_loaded:  # יש קובץ: מה יש בו, ומה הקשר לענף של המשתמש
-        names = [q] + (snp.split("/") if snp else [])
+        except Exception:
+            pass
+    links = []
+    for i, clade in enumerate(clades):
+        path = _path_of(t, clade)
+        lines.append("")
+        head = (L(f"{snp} defines the branch {clade}", f"{snp} מגדירה את הענף {clade}") if snp else L(f"The branch {clade}", f"הענף {clade}"))
+        if mine_path and (clade in mine_path or mine in path):
+            head += L("  ← this is the one on your line", "  ← זה הענף שבקו שלך")
+        lines.append(("■ " if len(clades) > 1 else "") + head)
+        age = t.clade_age_infos.get(clade)
+        if age:
+            lines.append(L(f"Formed about {age.formed:,} years ago; common ancestor about {age.most_recent_common_ancestor:,} years ago",
+                           f"נוצר לפני כ־{age.formed:,} שנה; אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
+        last = path[-10:]
+        lines.append(L(f"Path in the tree (top to bottom{', last 10' if len(path) > 10 else ''}):",
+                       f"המסלול בעץ (מלמעלה למטה{', 10 האחרונים' if len(path) > 10 else ''}):"))
+        lines += [f"   {node}" for node in last]
+        try:
+            _s, ab_link, category, rows_ab = _core.get_ab_from_clade(clade, last_ab_data, t)
+            groups = ", ".join(r["AB-Group"] for r in rows_ab)
+            lines.append({
+                "in": L(f"✓ Jewish group on the direct paternal line: {groups} - a group of Jewish families with a common "
+                        "paternal ancestor", f"✓ קבוצה יהודית בקו האבהי הישיר: {groups} – קבוצה של משפחות יהודיות עם אב קדמון משותף"),
+                "maybe": L(f"? Probably the Jewish group {groups} - not verified yet (not enough tests confirm it)",
+                           f"? כנראה בקבוצה היהודית {groups} – עדיין לא מאומת (אין מספיק בדיקות שמאשרות את זה)"),
+            }.get(category, L("Jewish groups: ", "קבוצות יהודיות: ") + _core.ab_verdict(clade, last_ab_data, t)[0]))
+            if ab_link and i == 0:
+                links.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), ab_link))
+        except Exception:
+            pass
+        if i == 0:
+            links[:0] = [(L("Open in YFull", "פתח ב־YFull"), f"https://www.yfull.com/tree/{clade}/"),
+                         (L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), f"https://discover.familytreedna.com/y-dna/{clade}/tree/")]
+    if user_loaded and reference_loaded:  # יש קובץ: מה יש בו
+        names = [q] + (t.snp_aliases.get(snp, snp).split("/") if snp else [])
         user_row = next((u for u in (lookup_snp(n, reference_positions_dict, reference_names_dict, user_snps_dict, True)[1]
                                      for n in names) if u), None)
         lines.append("")
@@ -907,31 +976,20 @@ def search_lookup(query):
             strength = "" if not user_row.get("reads") else (
                 L(" - strong evidence", " – ראיה חזקה") if reads >= 10 else L(" - fair evidence", " – ראיה סבירה") if reads >= 3
                 else L(f" - only {reads} read(s), weak evidence", f" – רק {reads} קריאות, ראיה חלשה"))
-            if user_row.get("is_positive") == "Yes":
-                lines.append(L(f"In your file: ✓ you have it{strength}", f"בקובץ שלך: ✓ יש לך את המוטציה הזו{strength}"))
-            elif user_row.get("is_positive") == "No":
-                lines.append(L(f"In your file: ✗ you do not have it (the original letter was found){strength}",
-                               f"בקובץ שלך: ✗ אין לך את המוטציה הזו (נמצאה האות המקורית){strength}"))
-            else:
-                lines.append(L("In your file: not clear (not enough reads)", "בקובץ שלך: לא ברור (אין מספיק קריאות)"))
+            lines.append({"Yes": L(f"In your file: ✓ you have it{strength}", f"בקובץ שלך: ✓ יש לך את המוטציה הזו{strength}"),
+                          "No": L(f"In your file: ✗ you do not have it (the original letter was found){strength}",
+                                  f"בקובץ שלך: ✗ אין לך את המוטציה הזו (נמצאה האות המקורית){strength}")}.get(
+                user_row.get("is_positive"), L("In your file: not clear (not enough reads)", "בקובץ שלך: לא ברור (אין מספיק קריאות)")))
         else:
             lines.append(L("In your file: this position was not tested", "בקובץ שלך: המיקום הזה לא נבדק"))
-        mine = (last_home.get("name") or "").rstrip("*")
-        if mine in t.graph:
-            mine_path = set()
-            node = mine
-            while node is not None:
-                mine_path.add(node)
-                node = next(iter(t.graph.predecessors(node)), None)
-            if clade in mine_path:
-                rel = L(f"{clade} is on the path to your branch ({mine}) - you are expected to have it.",
-                        f"{clade} נמצא במסלול לענף שלך ({mine}) – צפוי שיהיה לך.")
-            elif mine in path:
-                rel = L(f"{clade} is a younger sub-branch under your branch ({mine}).",
-                        f"{clade} הוא תת־ענף צעיר יותר מתחת לענף שלך ({mine}).")
-            else:
-                rel = L(f"{clade} is on another branch of the tree, not on the line of your branch ({mine}).",
-                        f"{clade} נמצא בענף אחר של העץ, לא בקו של הענף שלך ({mine}).")
+        if mine_path:
+            c = clades[0]
+            rel = (L(f"{c} is on the path to your branch ({mine}) - you are expected to have it.",
+                     f"{c} נמצא במסלול לענף שלך ({mine}) – צפוי שיהיה לך.") if c in mine_path else
+                   L(f"{c} is a younger sub-branch under your branch ({mine}).", f"{c} הוא תת־ענף צעיר יותר מתחת לענף שלך ({mine}).")
+                   if mine in _path_of(t, c) else
+                   L(f"{c} is on another branch of the tree, not on the line of your branch ({mine}).",
+                     f"{c} נמצא בענף אחר של העץ, לא בקו של הענף שלך ({mine})."))
             lines.append(L("Link to your branch: ", "הקשר לענף שלך: ") + rel)
     return "\n".join(lines), links
 

@@ -812,6 +812,10 @@ def main(keep=None):
         line = tk.StringVar(value="y")
         for value, text in (("y", L("Paternal line (Y-DNA)", "קו אבהי (Y-DNA)")), ("mt", L("Maternal line (mtDNA)", "קו אימהי (mtDNA)"))):
             tk.Radiobutton(row, text=text, variable=line, value=value).pack(side=side, padx=6)
+        build = tk.StringVar(value="hg38")
+        tk.Label(row, text=L("   A position is on:", "   מיקום שמוקלד הוא לפי:"), fg=ui_style.MUTED).pack(side=side, padx=(16, 2))
+        for value in ("hg38", "hg19"):
+            tk.Radiobutton(row, text=value, variable=build, value=value).pack(side=side)
         row2 = tk.Frame(box)
         row2.pack(anchor=anchor, pady=6)
         entry = hebrew_ui.entry(tk.Entry(row2, width=28, font=(ui_style.FONT, 12)), he)
@@ -831,7 +835,10 @@ def main(keep=None):
             if line.get() == "y":
                 if "y" not in parts:
                     return
-                text, found = parts["y"].search_lookup(q)
+                y = parts["y"]
+                if y.user_loaded and y.last_ref_file_info:  # פתוח קובץ: המיקום לפי הרפרנס של הקובץ
+                    build.set("hg19" if "hg19" in str(y.last_ref_file_info.get("ref", "")) else "hg38")
+                text, found = y.search_lookup(q, build.get())
             else:
                 text, found = (parts["mt"]["search_text"](q) if "mt" in parts else ""), []
             result.config(text=text)

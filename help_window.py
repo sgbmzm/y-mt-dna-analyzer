@@ -44,7 +44,7 @@ GROUP_STATES = {  # סימן וצבע לכל מצב (אחיד בשני הקוו�
 }
 
 
-def groups_window(master, he, title, state, headline, meaning, link_text, link_command, technical):
+def groups_window(master, he, title, state, headline, meaning, link_text, link_command, technical, branch_line=""):
     """חלון הקבוצות היהודיות: תשובה, מה זה אומר, הסתייגות, קישור, ולמטה פרטים טכניים (למומחים)"""
     import ui_style
     icon, color = GROUP_STATES.get(state, GROUP_STATES["none"])
@@ -54,11 +54,17 @@ def groups_window(master, he, title, state, headline, meaning, link_text, link_c
     anchor, justify = ("e", "right") if he else ("w", "left")
     body = tk.Frame(win, padx=18, pady=14)
     body.pack(fill="both", expand=True)
+    if branch_line:  # שורה ראשונה: הענף (עברית ושם באנגלית - בשורה משלה, כדי שלא יתערבבו)
+        tk.Label(body, text=branch_line, font=(ui_style.FONT, 11, "bold"), fg="gray25", anchor=anchor).pack(fill="x")
     tk.Label(body, text=f"{icon} {headline}", font=(ui_style.FONT, 13, "bold"), fg=color, wraplength=620,
-             justify=justify, anchor=anchor).pack(fill="x", pady=(0, 10))
+             justify=justify, anchor=anchor).pack(fill="x", pady=(2, 10))
     tk.Label(body, text=meaning, wraplength=620, justify=justify, anchor=anchor).pack(fill="x")
-    tk.Label(body, text="זו הערכה בלבד, והיא לא הוכחה למוצא." if he else "This is an estimate only, not proof of ancestry.",
-             fg="gray35", font=ui_style.SMALL, anchor=anchor).pack(fill="x", pady=(8, 10))
+    tk.Label(body, text=("למה זה לא ודאי: הענף שלך הוא הערכה (בקובץ באיכות נמוכה – פחות ודאי); הקבוצה נבנית ממי שנבדק "
+                         "והצטרף; והדנ״א מראה רק קו ביולוגי אחד מתוך אלפי אבות קדמונים. זו הערכה בלבד, לא הוכחה למוצא.")
+             if he else ("Why this is not certain: your branch is an estimate (less certain in a low-quality file); the group "
+                         "is built from those who tested and joined; and DNA shows only one biological line out of thousands "
+                         "of ancestors. An estimate only, not proof of ancestry."),
+             fg="gray35", font=ui_style.SMALL, wraplength=620, justify=justify, anchor=anchor).pack(fill="x", pady=(8, 10))
     row = tk.Frame(body)
     row.pack(fill="x")
     side = "right" if he else "left"
@@ -87,7 +93,8 @@ def groups_window(master, he, title, state, headline, meaning, link_text, link_c
     t.bind("<Configure>", lambda e: (t.winfo_width() != t._last_w) and (setattr(t, "_last_w", t.winfo_width()) or _fill(t, technical, he)),
            add="+")
     tk.Button(win, text="סגור" if he else "Close", command=win.destroy).pack(side="bottom", pady=6)
-    win.geometry("700x380")
+    win.update_idletasks()
+    win.minsize(700, 0)  # הגובה לפי התוכן (גדל כשפותחים את הפרטים הטכניים)
     return win
 
 

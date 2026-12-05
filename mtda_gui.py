@@ -697,7 +697,9 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
         state, headline, meaning, technical = _core.mb_groups_window(g["mtree"], g["sample"], g["results"])
         help_window.groups_window(root.winfo_toplevel(), he, GROUPS_BUTTON.replace("\n", " "), state, headline, meaning,
                                   L("Open the maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
-                                  lambda: webbrowser.open_new(MB_GROUPS_URL), technical)
+                                  lambda: webbrowser.open_new(MB_GROUPS_URL), technical,
+                                  L(f"Your branch on the direct maternal line: {g.get('result_name') or ''}",
+                                    f"הענף שלך בקו האימהי הישיר: {g.get('result_name') or ''}"))
 
     GROUPS_BUTTON = L("Check membership in Jewish groups\non the direct maternal line (JewishDNA)",
                       "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)")

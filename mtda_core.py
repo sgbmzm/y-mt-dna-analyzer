@@ -2566,10 +2566,10 @@ def mb_groups_segments(mtree, sample, results, full=False):
 def mb_groups_window(mtree, sample, results):
     """חלון הקבוצות של הקו האימהי: (מצב, כותרת, מה זה אומר, פרטים טכניים) - באותו מבנה כמו בקו האבהי"""
     safe = (results.safe or results[0])
-    line = T(f"Your branch on the direct maternal line ({safe['name']})", f"הענף שלך בקו האימהי הישיר ({safe['name']})")
+    line = ""
     technical = "".join(t for t, _ in mb_groups_segments(mtree, sample, results, full=True)[1:]).strip("\n")
     if too_broad(mtree, safe["idx"]) and not (sample.full or sample.source == "bam"):
-        return ("unknown", line + T(": this test is too partial to tell", ": הבדיקה הזו חלקית מדי כדי לדעת"),
+        return ("unknown", T("This test is too partial to tell", "הבדיקה הזו חלקית מדי כדי לדעת"),
                 T("The test covers too little of the mitochondrial DNA to reach the branches of the Jewish groups. "
                   "A full mtDNA test can answer this.",
                   "הבדיקה מכסה מעט מדי מהדנ״א המיטוכונדריאלי, ולכן לא מגיעה לענפים של הקבוצות היהודיות. "
@@ -2578,23 +2578,23 @@ def mb_groups_window(mtree, sample, results):
     verified = [x for x in ev["inside"] if x["kind"] == "verified"]
     if verified:
         it = verified[0]
-        return ("in", line + T(f" is in a verified Jewish group: {it['group']} ({it['haplogroup']})",
-                               f" נמצא בקבוצה יהודית מאומתת: {it['group']} ({it['haplogroup']})"),
+        return ("in", T(f"In a verified Jewish group: {it['group']} ({it['haplogroup']})",
+                               f"נמצא בקבוצה יהודית מאומתת: {it['group']} ({it['haplogroup']})"),
                 T("Almost everyone known in this branch is Jewish, so your direct maternal line is probably Jewish too.",
                   "כמעט כל מי שידוע בענף הזה יהודי, ולכן כנראה גם הקו האימהי הישיר שלך יהודי."), technical)
     if ev["inside"]:
         it = ev["inside"][0]
-        return ("maybe", line + T(f" is in {it['group']} ({it['haplogroup']})", f" נמצא ב־{it['group']} ({it['haplogroup']})"),
+        return ("maybe", T(f"In {it['group']} ({it['haplogroup']})", f"נמצא ב־{it['group']} ({it['haplogroup']})"),
                 T("There are Jews in this group, but it does not show Jewish maternal ancestry for certain "
                   "(not enough data, or also non-Jews). Details below.",
                   "יש יהודים בקבוצה הזו, אבל היא לא מעידה בוודאות על מוצא אימהי יהודי (אין מספיק נתונים, או שיש בה גם "
                   "לא־יהודים). הפרטים למטה."), technical)
     if ev["possible"]:
-        return ("unknown", line + T(": maybe in a Jewish group - the file does not reach deep enough to tell",
-                                    ": אולי בקבוצה יהודית – הקובץ לא מגיע עמוק מספיק כדי לדעת"),
+        return ("unknown", T("Maybe in a Jewish group - the file does not reach deep enough to tell",
+                                    "אולי בקבוצה יהודית – הקובץ לא מגיע עמוק מספיק כדי לדעת"),
                 T("Jewish groups are found in the sub-branches of your branch. A more detailed test can tell if you are in one.",
                   "בתתי־הענפים של הענף שלך יש קבוצות יהודיות. בדיקה מפורטת יותר יכולה לומר אם אתה באחת מהן."), technical)
-    return ("none", line + T(": no Jewish maternal group was found", ": לא נמצאה קבוצה אימהית יהודית"),
+    return ("none", T("No Jewish maternal group was found", "לא נמצאה קבוצה אימהית יהודית"),
             T("The list is mainly Ashkenazi, so this does not rule out Jewish ancestry - only that there is no known group "
               "for this branch.",
               "הרשימה בעיקר אשכנזית, ולכן זה לא שולל מוצא יהודי – רק שאין קבוצה מוכרת לענף הזה."), technical)

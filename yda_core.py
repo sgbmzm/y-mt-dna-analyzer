@@ -1044,7 +1044,7 @@ AB_HEADLINE = {
 def ab_window(name, category, verdict, technical_lines):
     """חלון הקבוצות של הקו האבהי: (מצב, כותרת, מה זה אומר, פרטים טכניים) - בשפה פשוטה"""
     state = {"in": "in", "maybe": "maybe", "between": "unknown", "above": "unknown"}.get(category, "none")
-    headline = T(f"Your branch on the direct paternal line ({name}): {verdict}", f"הענף שלך בקו האבהי הישיר ({name}): {verdict}")
+    headline = verdict[:1].upper() + verdict[1:]
     meaning = {
         "in": T("Avotaynu groups are groups of Jewish families whose direct paternal line goes back to a common ancestor. "
                 "Your branch is inside one of them, so your direct paternal line probably belongs to it too.",
