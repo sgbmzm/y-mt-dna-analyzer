@@ -75,8 +75,8 @@ All versions: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). 
 | File | What it is |
 |---|---|
 | `y-mt-dna-analyzer.py` | the combined window (two tabs) |
-| `yda_gui.py` + `yda_core.py` | Y-DNA: window + logic |
-| `mtda_gui.py` + `mtda_core.py` | mtDNA: window + logic |
+| `tab_y.py` + `yda_core.py` | Y-DNA: window + logic |
+| `tab_mt.py` + `mtda_core.py` | mtDNA: window + logic |
 | `app_lang.py` | the display language (English / Hebrew) |
 | `hebrew_ui.py` | Hebrew display: every text shown on screen goes through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) (`pip install tk-hebrew-fix`, version 0.5.2 or newer) |
 | `app_version.py` | the program version |

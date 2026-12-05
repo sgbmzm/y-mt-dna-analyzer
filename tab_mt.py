@@ -19,7 +19,7 @@ try:
     from mtda_core import *  # noqa: F401,F403 - כל הלוגיקה
 except ImportError:
     _msg = ("The file mtda_core.py is missing.\n\n"
-            "The mtDNA part needs mtda_gui.py (the window) and mtda_core.py (the logic) in the same folder.\n"
+            "The mtDNA part needs tab_mt.py (the window) and mtda_core.py (the logic) in the same folder.\n"
             "The program is run from y-mt-dna-analyzer.py.\n\n"
             "Download them from https://github.com/sgbmzm/y-mt-dna-analyzer")
     try:
@@ -236,7 +236,8 @@ def run_gui(state=None, parent=None, on_result=None):
         try:
             g["rcrs"], g["mtree"] = load_base_data(files_dir)
             g["files_dir"] = files_dir
-            g["pop"] = load_population_summary(files_dir, g["mtree"])
+            import ui_wait  # כמה שניות: ברקע, והחלון ממשיך להגיב
+            g["pop"] = ui_wait.run(root, load_population_summary, files_dir, g["mtree"])
         except Exception:
             messagebox.showerror(L("Error", "שגיאה"), traceback.format_exc())
             set_status(L("Failed loading the required files", "טעינת הקבצים הדרושים נכשלה"), "red")
@@ -264,8 +265,7 @@ def run_gui(state=None, parent=None, on_result=None):
 
     def show_tree_label(latest=None):
         version = g["mtree"].version
-        mark = "" if not latest or latest == version else L(f"   (newer tree on YFull: {latest} - update from the menu)",
-                                                            f"   (יש עץ חדש יותר ב-YFull: {latest} - עדכן מהתפריט)")
+        mark = "" if not latest or latest == version else L("   · a newer tree is available - update from the 'Data & settings' menu", "   · יש גרסה חדשה יותר של העץ – אפשר לעדכן בתפריט 'נתונים והגדרות'")
         tree_label.config(text=L(f"YFull MTree version: {version}  |  {len(g['mtree'].names):,} branches{mark}",
                                  f"גרסת העץ של YFull: {version}  |  {len(g['mtree'].names):,} ענפים{mark}"))
 
@@ -332,7 +332,10 @@ def run_gui(state=None, parent=None, on_result=None):
                 vcf_cov = "listed"
         vcf_cov = vcf_cov or "full"
         try:
-            sample = load_sample(path, g["rcrs"], progress=lambda t: set_status(t, "blue"), mtree=g["mtree"], vcf_coverage=vcf_cov)
+            import ui_wait  # קריאת הקובץ ברקע, והחלון ממשיך להגיב (הודעות ההתקדמות נשמרות ומוצגות מהחלון)
+            last_progress = []
+            sample = ui_wait.run(root, load_sample, path, g["rcrs"], progress=last_progress.append, mtree=g["mtree"],
+                                 vcf_coverage=vcf_cov)
         except Exception as e:
             print(traceback.format_exc())
             messagebox.showerror(L("Error reading file", "שגיאה בקריאת הקובץ"), str(e))
@@ -424,7 +427,9 @@ def run_gui(state=None, parent=None, on_result=None):
         g["home"] = {}
         progress_bar.clear_result("mt")  # השורה שבראש החלון: אין יותר תוצאה של הקו האימהי
         rtl_segments.clear()
-        file_label.config(text=L("No DNA file loaded", "לא נטען קובץ DNA"), fg="red")
+        file_label.config(text="", fg="gray45")
+        empty_label.pack(fill="x", pady=30, after=header)
+        mid.pack_forget()
         range_label.config(text="")
         result_tree.delete(*result_tree.get_children())
         for box in (summary_box, details, muts_box, pop_box, own_box):
@@ -473,6 +478,8 @@ def run_gui(state=None, parent=None, on_result=None):
                           L(f"{'Probably' if lvl_en == 'very likely' else 'Maybe'} also a younger branch: {best} (likelihood {pct})",
                             f"{'כנראה' if lvl_en == 'very likely' else 'אולי'} גם ענף צעיר יותר: {best} (סבירות {pct})"))
             maybe_var.set(maybe_text)
+            empty_label.pack_forget()
+            mid.pack(fill="both", expand=True, padx=8, pady=6)
             g["home"] = {"name": safe, "text": maybe_text, "quality": _core.sample_quality(sample)}
             header.set_quality(g["home"]["quality"])
             ex_ = mtree.extra[sf["idx"]] if sf and sf.get("idx") is not None and sf["idx"] < len(mtree.extra) else {}
@@ -657,7 +664,11 @@ def run_gui(state=None, parent=None, on_result=None):
 
     info = tk.Frame(root)
     info.pack(fill="x", padx=8)
-    file_label = tk.Label(info, text=L("No DNA file loaded", "לא נטען קובץ DNA"), fg="red", anchor="e" if he else "w")
+    empty_label = tk.Label(root, text=L("No file has been opened yet. Open a DNA file with the button at the top,\n"
+                                        "or type mtDNA mutations (File menu).",
+                                        "עוד לא נפתח קובץ. אפשר לפתוח קובץ דנ״א בכפתור שלמעלה,\n"
+                                        "או להקליד מוטציות mtDNA (בתפריט קובץ)."), fg="gray35", font=("Arial", 12))
+    file_label = tk.Label(info, text="", fg="gray45", anchor="e" if he else "w")
     file_label.pack(fill="x")
     # מה נבדק בפועל ברצף המיטוכונדרי (טווחים, או מיקומים מפוזרים בשבב) - בולט, מתחת לשורת הקובץ
     range_label = tk.Label(info, text="", fg="#1f4fa0", font=("Arial", 11, "bold"), anchor="e" if he else "w")
@@ -667,7 +678,7 @@ def run_gui(state=None, parent=None, on_result=None):
     status_label = tk.Label(info, text="", anchor="e" if he else "w")  # ההודעות מוצגות בפס שבראש החלון
 
     mid = tk.PanedWindow(root, orient="horizontal")
-    mid.pack(fill="both", expand=True, padx=8, pady=6)
+    empty_label.pack(fill="x", pady=30, after=header)  # לפני שנפתח קובץ: רק ההודעה (mid נארז כשיש תוצאה)
 
     left = tk.Frame(mid)
     tk.Label(left, text=L("The 15 best-matching branches, by score. Click a row to see its details.",
@@ -776,13 +787,15 @@ def run_gui(state=None, parent=None, on_result=None):
         g["sample"], g["result_name"] = None, None
         maybe_var.set(text)
         file_label.config(text="")
+        empty_label.pack_forget()
+        mid.pack(fill="both", expand=True, padx=8, pady=6)
         g["home"] = {"name": "", "no_data": text}
         if on_result:
             on_result()
 
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
            "no_data": no_data, "search_text": search_text, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,
-           "manual_input": manual_input, "toggle_experts": toggle_experts, "save_report": save_report,
+           "manual_input": manual_input, "toggle_experts": toggle_experts, "experts_shown": lambda: experts_shown[0], "save_report": save_report,
            "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir,
            "update_files": update_required_files, "details": lambda: notebook.select(f_details),
            "result": lambda: g.get("result_name")}

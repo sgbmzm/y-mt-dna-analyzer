@@ -12,7 +12,7 @@ LOG_PATH = None
 MIN_SECONDS = 2.0      # האטה קצרה מזה לא נרשמת
 _KEEP = 40             # כמה האטות אחרונות שומרים בקובץ
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_OWN_FILES = {"y-mt-dna-analyzer.py", "yda_gui.py", "yda_core.py", "mtda_gui.py", "mtda_core.py", "hebrew_ui.py",
+_OWN_FILES = {"y-mt-dna-analyzer.py", "tab_y.py", "yda_core.py", "tab_mt.py", "mtda_core.py", "hebrew_ui.py",
               "help_window.py", "zip_open.py", "app_lang.py", "tk_hebrew_fix.py"}
 _generation = [0]      # בפתיחה מחדש של החלון (החלפת שפה) המעקב הישן נעצר
 

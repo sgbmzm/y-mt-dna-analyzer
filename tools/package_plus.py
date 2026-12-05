@@ -11,7 +11,7 @@ args = [sys.executable, "-m", "PyInstaller", "--windowed", "--name", name,
 for path in Path("required_files").iterdir():
     if path.is_file():
         args.extend(["--add-data", f"{path}:."])
-args.extend(["--hidden-import", "mtda_gui", "--hidden-import", "yda_gui", "y-mt-dna-analyzer.py"])
+args.extend(["--hidden-import", "tab_mt", "--hidden-import", "tab_y", "y-mt-dna-analyzer.py"])
 subprocess.run(args, check=True)
 Path("release").mkdir(exist_ok=True)
 archive = f"release/{name}-{target}"

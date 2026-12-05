@@ -94,9 +94,9 @@ threading.Thread(target=sampler, daemon=True).start()
 
 def fake_bam_user():
     """נתונים בגודל של BAM גדול, מוכנים מראש (לא נמדדים)"""
-    import yda_core, yda_gui
+    import yda_core, tab_y
     import networkx as nx
-    t = yda_gui.yfull_tree_data
+    t = tab_y.yfull_tree_data
     g = t.graph
     rnd = random.Random(2)
     path = list(nx.ancestors(g, X)) + [X]
@@ -109,7 +109,7 @@ def fake_bam_user():
     usd = {i: {"chrom": "Y", "pos": i, "ref_type": "hg19", "snp_name": "?", "allele": "A", "is_positive": "No", "reads": "A:1"}
            for i in range(2700000)}
     user = yda_core.UserDnaData(file, {}, False, False, None, "hg19", usd, [x + "+" for x in pos + noise], neg)
-    yda_gui.read_user_dna_file = lambda *a, **k: user
+    tab_y.read_user_dna_file = lambda *a, **k: user
 
 
 def button(w, text):

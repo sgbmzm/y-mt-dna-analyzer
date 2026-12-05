@@ -16,7 +16,7 @@ except ModuleNotFoundError as _e:
     if _e.name != "yda_core":
         raise  # חסרה ספרייה אחרת (לדוגמא yclade) - מציגים את השגיאה המקורית
     _msg = ("The file yda_core.py is missing.\n\n"
-            "The Y-DNA part needs yda_gui.py (the window) and yda_core.py (the logic) in the same folder.\n"
+            "The Y-DNA part needs tab_y.py (the window) and yda_core.py (the logic) in the same folder.\n"
             "The program is run from y-mt-dna-analyzer.py.\n\n"
             "Download them from https://github.com/sgbmzm/y-mt-dna-analyzer")
     try:
@@ -184,6 +184,7 @@ def get_required_files():
     if is_required_files_exist:
         import ui_wait  # בניית העץ (כשתי שניות): ברקע, והחלון ממשיך להגיב
         yfull_tree_data = ui_wait.run(root, load_yfull_tree, paths)
+        show_tree_version()
     else:
         yfull_tree_data = None
 
@@ -255,7 +256,7 @@ def reset_user():
     result_var.set("")
     show_result()
     hide_result_buttons()
-    dna_loading_label.config(text=L("No DNA_file loaded"), fg="red")
+    dna_loading_label.config(text="—", fg="gray45")
     yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
     progress_bar.clear_result("y", L("none (cleared)", "אין (נוקה)"))
     last_dna_file_info = ""
@@ -708,6 +709,17 @@ def busy(label, text, value=None, maximum=None):
     root.update()
 
 
+def show_tree_version():
+    """גרסת העץ - באותו מקום ובאותו ניסוח כמו בלשונית mtDNA"""
+    t = yfull_tree_data
+    if t is None:
+        return
+    version = str(t.version).replace("( !!!)", "").strip()
+    newer = "( !!!)" in str(t.version)
+    tree_label.config(text=L(f"YFull tree version: {version}  |  {len(t.graph):,} branches" + ("   · a newer tree is available - update from the 'Data & settings' menu" if newer else ""),
+                             f"גרסת העץ של YFull: {version}  |  {len(t.graph):,} ענפים" + ("   · יש גרסה חדשה יותר של העץ – אפשר לעדכן בתפריט 'נתונים והגדרות'" if newer else "")))
+
+
 def show_reference_info(ref_path, info):
     reference_loading_label.config(fg="blue", text=L(
         f"Reference: {os.path.basename(ref_path)}\nVariants: {len(reference_positions_dict):,}\nType: {info['ref']}\nDate: {info['creation_date']}",
@@ -734,6 +746,13 @@ def show_no_data(text):
 
 
 def show_result(name="", verdict="", category=None, warning="", level="red", evidence=""):
+    try:  # לפני שיש תוצאה: הודעה אחת באמצע, במקום שטח ריק
+        if name or warning:
+            empty_label.pack_forget()
+        else:
+            empty_label.pack(fill="x", pady=40, before=header)
+    except (NameError, tk.TclError):
+        pass
     if not name:
         try:
             header.set_age()
@@ -925,6 +944,14 @@ def build(parent):
     yclade_label.pack(fill="x")
     header = ui_parts.ResultHeader(main_col, he)
     header.pack(fill="x")
+    global empty_label, tree_label
+    empty_label = tk.Label(main_col, text=L("No file has been opened yet. Open a DNA file with the button at the top,\n"
+                                            "or look up a mutation in the 'Search the tree' tab.",
+                                            "עוד לא נפתח קובץ. אפשר לפתוח קובץ דנ״א בכפתור שלמעלה,\n"
+                                            "או לחפש מוטציה בלשונית 'חיפוש בעץ'."), fg="gray35", font=("Arial", 12))
+    empty_label.pack(fill="x", pady=40, before=header)
+    tree_label = tk.Label(main_col, text="", fg="gray30", anchor=anchor)
+    tree_label.pack(side="bottom", fill="x", pady=(6, 0))
     name_label, evidence_label, warning_label = header.name, header.line, header.warn
     result_label = header.details
     result_var = hebrew_ui.DisplayVar(root)
@@ -945,13 +972,14 @@ def build(parent):
         tk.Label(side_col, text=text, font=("Arial", 11, "bold"), fg="gray25", anchor=anchor).pack(fill="x", pady=(6, 0))
 
     side_title(L("User DNA file", "קובץ הדנ\"א"))
-    dna_loading_label = tk.Label(side_col, text=L("No DNA-file loaded"), fg="red", wraplength=270, justify=justify, anchor=anchor)
+    dna_loading_label = tk.Label(side_col, text="—", fg="gray45", wraplength=270, justify=justify, anchor=anchor)
     dna_loading_label.pack(fill="x")
     side_title(L("Reference file", "קובץ הרפרנס"))
-    reference_loading_label = tk.Label(side_col, text=L("No reference-file loaded"), fg="red", wraplength=270,
+    reference_loading_label = tk.Label(side_col, text="—", fg="gray45", wraplength=270,
                                        justify=justify, anchor=anchor)
     reference_loading_label.pack(fill="x")
 
     if reference_loaded and last_reference_file and last_ref_file_info:  # אחרי החלפת שפה: הרפרנס כבר טעון
         show_reference_info(last_reference_file, last_ref_file_info)
+    show_tree_version()
     root.after(100, get_required_files)

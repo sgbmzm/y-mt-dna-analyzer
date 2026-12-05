@@ -3,8 +3,8 @@
 # הפרויקט מאוחסן כאן: https://github.com/sgbmzm/y-mt-dna-analyzer
 #
 # החלון הזה רק מחבר בין שני החלקים:
-#   yda_gui.py + yda_core.py    - כרומוזום Y (אפשר להריץ לבד: y-dna-analyzer.py)
-#   mtda_gui.py + mtda_core.py  - mtDNA (אפשר להריץ לבד: mt-dna-analyzer.py)
+#   tab_y.py + yda_core.py    - כרומוזום Y (אפשר להריץ לבד: y-dna-analyzer.py)
+#   tab_mt.py + mtda_core.py  - mtDNA (אפשר להריץ לבד: mt-dna-analyzer.py)
 # קובץ אחד (BAM, VCF, קובץ גולמי של 23andMe / FTDNA / MyHeritage / Ancestry) מכיל לרוב את שניהם - ולכן
 # הכפתור "פתח קובץ דנ"א" למעלה שולח אותו לשני החלקים. קבצים של mtDNA בלבד (AB1, FASTA) הולכים רק לחלק של mtDNA.
 
@@ -1052,6 +1052,14 @@ def main(keep=None):
             "help": [(L("Help", "עזרה"), show_help),
                      (L("About", "אודות"), show_about)],
         }
+        def tools_labels():  # "הצג" / "הסתר" לפי המצב הנוכחי
+            shown = "mt" in parts and parts["mt"]["experts_shown"]()
+            menus["tools"].entryconfig(experts_index[0], label=L(
+                "Hide the mtDNA candidate branches table" if shown else "Show the mtDNA candidate branches table (experts)",
+                "הסתר את טבלת הענפים המועמדים mtDNA" if shown else "הצג טבלת ענפים מועמדים mtDNA (למומחים)"))
+
+        experts_index = [0]
+        menus["tools"].configure(postcommand=tools_labels)
         for key, entries in items.items():
             menu = menus[key]
             menu.delete(0, "end")
@@ -1060,15 +1068,17 @@ def main(keep=None):
                     menu.add_separator()
                 else:
                     menu.add_command(label=entry[0], command=entry[1])
+                    if entry[1] is experts:
+                        experts_index[0] = menu.index("end")
 
     def start():
-        import mtda_gui
-        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt_in,
+        import tab_mt
+        parts["mt"] = tab_mt.run_gui(keep.get("mt"), parent=f_mt_in,
                                      on_result=lambda: None if status.flow else update_home())
         fill_menus()
         update_home()
         try:
-            import yda_gui
+            import tab_y
         except ModuleNotFoundError as e:
             # חסרה ספרייה של חלק ה-Y (yclade / networkx / platformdirs). חלק ה-mtDNA ממשיך לעבוד
             msg = L(f"The Y-DNA part needs the Python library '{e.name}', which is not installed.\n\n"
@@ -1083,10 +1093,10 @@ def main(keep=None):
             status.note(L("Ready for mtDNA only (the Y-DNA part needs a library - see the Y-DNA tab). ",
                           "מוכן ל-mtDNA בלבד (החלק של Y-DNA צריך ספרייה - ראה בלשונית Y-DNA). ") + SUPPORTED, "red")
             return
-        yda_gui.on_result = lambda: None if status.flow else update_home()
+        tab_y.on_result = lambda: None if status.flow else update_home()
         status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
-        yda_gui.build(parent=f_y_in)
-        parts["y"] = yda_gui
+        tab_y.build(parent=f_y_in)
+        parts["y"] = tab_y
         fill_menus()
         root.after(1500, update_home)
         root.after(8000, check_updates)
@@ -1110,7 +1120,7 @@ def main(keep=None):
             restored_path = keep["y_path"]
             def restore():
                 if keep.get("y_path") == restored_path and not status.flow:
-                    yda_gui.load_user_dna_file(restored_path)
+                    tab_y.load_user_dna_file(restored_path)
                     update_home()
             root.after(300, restore)
 

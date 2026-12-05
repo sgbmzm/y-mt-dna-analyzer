@@ -3,7 +3,7 @@
 #
 # בקובץ הזה נמצאת כל הלוגיקה: קריאת קבצי הדנ"א (VCF, BAM, קבצי גלם של החברות), טעינת הרפרנס,
 # חישוב הענף בעץ וויפול, קבוצות אבותינו, והטקסטים של התוצאות. אין כאן tkinter.
-# הממשק הגרפי נמצא בקובץ yda_gui.py.
+# הממשק הגרפי נמצא בקובץ tab_y.py.
 #
 # אפשר גם להריץ את הקובץ הזה לבד משורת הפקודה, לדוגמא:
 #   python yda_core.py my_file.bam
@@ -2330,7 +2330,12 @@ class UserDnaData:
     display_name = None  # שם להצגה, כשהקובץ שנקרא הוא קובץ ביניים (למשל Y ו-MT שחולצו מ-CRAM)
 
     def quality(self):
-        """איכות הנתונים במילים פשוטות: (רמה, טקסט) או None. רמה: low / medium / good / chip"""
+        """איכות הנתונים במילים פשוטות: (רמה, טקסט) או None. רמה: low / medium / good / chip. מחושב פעם אחת"""
+        if not hasattr(self, "_quality"):
+            self._quality = self._compute_quality()
+        return self._quality
+
+    def _compute_quality(self):
         if self.is_bam and self.file_info.get("marker_positions"):
             reads = 0
             for snp in self.user_snps_dict.values():

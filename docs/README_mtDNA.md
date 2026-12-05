@@ -1,6 +1,6 @@
 The code is for personal use only - not for profit
 
-**The program is run from `y-mt-dna-analyzer.py`** (the combined window). The mtDNA part: `mtda_gui.py` (the window) **+ mtda_core.py** (all the logic).
+**The program is run from `y-mt-dna-analyzer.py`** (the combined window). The mtDNA part: `tab_mt.py` (the window) **+ mtda_core.py** (all the logic).
 
 `mtda_core.py` is pure Python with no outside libraries and no user interface, so the same logic can be used from any interface:
 the tkinter window on the computer, an Android app (Chaquopy), or a web page (Pyodide). It also runs alone from the command line.

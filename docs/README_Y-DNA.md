@@ -3,7 +3,7 @@ The code is for personal use only - not for profit
 **The program is run from `y-mt-dna-analyzer.py`** (the combined window)
 
 The code is in two files, and both must be in the same folder:
-- `yda_gui.py` - the window (tkinter) only
+- `tab_y.py` - the window (tkinter) only
 - `yda_core.py` - all the logic: reading DNA files (VCF, BAM, raw files of the testing companies), the reference, the YFull tree calculation, the Avotaynu groups and the result texts. No tkinter.
 
 This code is still a work in progress, and I expect to update it from time to time.

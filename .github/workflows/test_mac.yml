@@ -42,10 +42,10 @@ jobs:
     - name: Build onefile and onedir
       run: |
         DATA="--add-data required_files/mtda_mtree.json:. --add-data required_files/mtda_mtree_version.txt:. --add-data required_files/mtda_population_summary.csv:."
-        pyinstaller --noconsole --onefile --name mt-dna-analyzer $DATA mtda_gui.py
+        pyinstaller --noconsole --onefile --name mt-dna-analyzer $DATA tab_mt.py
         mv dist/mt-dna-analyzer onefile_bin
         rm -rf build dist
-        pyinstaller --noconsole --name mt-dna-analyzer $DATA mtda_gui.py
+        pyinstaller --noconsole --name mt-dna-analyzer $DATA tab_mt.py
 
     - name: Run the built programs (same files)
       run: |
@@ -91,7 +91,7 @@ jobs:
           --add-data required_files/ab_groups_snp.csv:. \
           --add-data required_files/Msnps_hg19.vcf.gz:. \
           --add-data required_files/Msnps_hg38.vcf.gz:. \
-          --hidden-import mtda_gui --hidden-import yda_gui \
+          --hidden-import tab_mt --hidden-import tab_y \
           y-mt-dna-analyzer.py
         ls dist
         # נפתח בלחיצה כפולה: יופיע חלון תנאי השימוש (צריך לראות אותו בצילום המסך)

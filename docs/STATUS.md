@@ -21,7 +21,7 @@
 
 ## התוכנה
 - `y-mt-dna-analyzer.py` - החלון הראשי (התוכנה היחידה; התוכנות הנפרדות לכל קו נמחקו).
-- `yda_gui.py` + `yda_core.py` - Y-DNA. `mtda_gui.py` + `mtda_core.py` - mtDNA.
+- `tab_y.py` + `yda_core.py` - Y-DNA. `tab_mt.py` + `mtda_core.py` - mtDNA.
 - `progress_bar.py` - הפס שבראש החלון: הקובץ, השלבים, מה קורה עכשיו, והתוצאה הנוכחית של כל קו ומאיפה היא
   (אזהרה כתומה כשהקווים ממקורות שונים).
 - `ui_wait.py` - חישוב ארוך בתהליך צדדי, כשהחלון ממשיך להתעדכן.
