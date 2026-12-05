@@ -254,8 +254,43 @@ def android_stage():
 def inspect_bam_android(path, executable):
     return json.dumps(inspect_bam(path, executable, set_android_stage))
 
+def samples_in(header):
+    """{שם דגימה: [מזהי read group]} לפי שורות @RG בכותרת. יותר מדגימה אחת = כמה אנשים באותו קובץ"""
+    samples = {}
+    for line in header.splitlines():
+        if line.startswith("@RG\t"):
+            tags = dict(f.split(":", 1) for f in line.split("\t")[1:] if ":" in f)
+            if "ID" in tags:
+                samples.setdefault(tags.get("SM", tags["ID"]), []).append(tags["ID"])
+    return samples
+
+
+def bam_samples(path, executable):
+    try:
+        return samples_in(run_samtools(executable, "view", "-H", path))
+    except Exception:
+        return {}
+
+
+def extract_bam_sample(source, work, executable, read_groups, progress=lambda message: None, cancelled=None):
+    """רק הקריאות של דגימה אחת מתוך BAM של כמה דגימות (Y ו-MT בלבד כשיש אינדקס) -> BAM זמני עם אינדקס"""
+    source, work = Path(source).resolve(), Path(work).resolve()
+    groups = work / "read_groups.txt"
+    groups.write_text("\n".join(read_groups) + "\n", encoding="utf-8")
+    regions = []
+    if has_bam_index(source):
+        counts = idxstats(run_samtools(executable, "idxstats", source))
+        regions = [name for key, (aliases, _) in REFERENCES.items() for name in aliases if counts.get(name)]
+    progress("extract")
+    bam = work / "Y_MT.bam"
+    run_samtools(executable, "view", "-b", "-F", "4", "-R", groups, "-o", bam, source, *regions, cancelled=cancelled)
+    progress("output-index")
+    run_samtools(executable, "index", bam)
+    return str(bam)
+
+
 def extract(source, work, assets, executable, progress=lambda message: None, local_reference=None, cancelled=None,
-            index=None, downloaded=None, pass_fds=()):
+            index=None, downloaded=None, pass_fds=(), read_groups=None):
     """index: the CRAI when it is not next to the CRAM (Android). downloaded: folder of references saved from EBI."""
     source = absolute(source)
     work, assets = map(lambda p: Path(p).resolve(), (work, assets))
@@ -378,7 +413,12 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
     bam = work / "Y_MT.bam"
 
     def decode(cram_index):
-        run("view", "-M", "-b", "-F", "4", *reference_args, "-o", bam, "-X",
+        group_args = ()
+        if read_groups:  # קובץ של כמה דגימות: רק הקריאות של הדגימה שנבחרה
+            groups = work / "read_groups.txt"
+            groups.write_text("\n".join(read_groups) + "\n", encoding="utf-8")
+            group_args = ("-R", groups)
+        run("view", "-M", "-b", "-F", "4", *reference_args, *group_args, "-o", bam, "-X",
             source, cram_index, *names.values())
 
     try:

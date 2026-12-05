@@ -61,7 +61,7 @@ def save_settings(settings):
         pass
 
 
-def run_gui(state=None, parent=None, on_lang=None):
+def run_gui(state=None, parent=None, on_lang=None, on_result=None):
     """
     parent=None: חלון עצמאי. אחרת - נבנה בתוך parent (מסגרת בתוכנה המשולבת), ומחזיר פונקציות לשימוש מבחוץ
     """
@@ -482,6 +482,8 @@ def run_gui(state=None, parent=None, on_lang=None):
             except Exception as e:
                 set_box(own_box, str(e))
             set_status(L(f"Haplogroup: {safe}", f"הפלוגרופ: {safe}"), "green")
+            if on_result:
+                on_result()
             g["selected"] = None  # רק לחיצה של המשתמש על שורה ברשימה קובעת ענף לקישורים
             result_tree.selection_set("0")
         else:
@@ -819,6 +821,8 @@ def run_gui(state=None, parent=None, on_lang=None):
         maybe_var.set(text)
         file_label.config(text="")
         g["home"] = {"name": "", "no_data": text}
+        if on_result:
+            on_result()
 
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
            "no_data": no_data, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,

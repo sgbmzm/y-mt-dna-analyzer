@@ -9,6 +9,7 @@
 # הכפתור "פתח קובץ דנ"א" למעלה שולח אותו לשני החלקים. קבצים של mtDNA בלבד (AB1, FASTA) הולכים רק לחלק של mtDNA.
 
 import os
+import re
 import sys
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from pathlib import Path
@@ -196,6 +197,7 @@ def main(keep=None):
             parts["y"].reset_user()
         parts["mt"]["clear"]()
         keep.pop("cram_bam", None)
+        keep.pop("cram_groups", None)
         save_button.pack_forget()
         previous = keep.pop("cram_directory", None)
         if previous is not None:
@@ -226,27 +228,116 @@ def main(keep=None):
             return
         clear_previous_sample()
         if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".cram":
+            groups = None
+            if cram_executable().is_file():
+                samples = cram_import.bam_samples(paths[0], cram_executable())
+                if len(samples) > 1:
+                    chosen = choose_sample(sorted(samples))
+                    if chosen is None:
+                        return
+                    groups = samples[chosen]
+            keep["cram_groups"] = groups
             open_cram(paths[0])
             return
         names = ", ".join(Path(p).name for p in paths)
         if mt_only:
             # קובץ של mtDNA בלבד: תוצאה קודמת של Y (של אדם אחר) נמחקת, כדי לא לערבב בין אנשים
-            if "y" in parts:
-                parts["y"].dna_loading_label.config(text=L(f"{names}: this kind of file has no Y-DNA", f"{names}: בסוג הקובץ הזה אין Y-DNA"), fg="red")
             status.start(L("File: ", "קובץ: ") + names + L("   (this kind of file has only mtDNA - no Y-DNA)",
                                                               "   (בסוג הקובץ הזה יש רק mtDNA - אין בו Y-DNA)"), [MT_STEP])
             status.step(0, L("Reading the file ...", "קורא את הקובץ ..."))
             notebook.select(f_mt)
             parts["mt"]["open_paths"](paths)
-            progress_bar.clear_result("y", L("none (this kind of file has no Y-DNA)", "אין (בסוג הקובץ הזה אין Y-DNA)"))
+            no_data("y", L("This kind of file (Sanger / FASTA) has only mtDNA, so it has no paternal line.",
+                           "בסוג הקובץ הזה (סנגר / FASTA) יש רק mtDNA, ולכן אין בו את הקו האבהי."))
             status.finish()
+            update_home()
+            notebook.select(f_home)
             return
         executable = cram_executable()
+        # קובץ של כמה אנשים (דגימות): שואלים פעם אחת, ואותה דגימה משמשת את שני הקווים
+        if len(paths) == 1 and re.search(r"\.vcf(\.gz)?$", paths[0], re.I):
+            names_in_vcf = vcf_samples(paths[0])
+            if len(names_in_vcf) > 1:
+                chosen = choose_sample(names_in_vcf)
+                if chosen is None:
+                    return
+                import mtda_core
+                mtda_core.VCF_SAMPLE = chosen
+                if "y" in parts:
+                    parts["y"].preset_sample = chosen
+                try:
+                    analyze_paths(paths, names + "  ·  " + chosen)
+                finally:
+                    mtda_core.VCF_SAMPLE = None
+                    if "y" in parts:
+                        parts["y"].preset_sample = None
+                return
+        if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".bam" and executable.is_file():
+            samples = cram_import.bam_samples(paths[0], executable)
+            if len(samples) > 1:
+                chosen = choose_sample(sorted(samples))
+                if chosen is not None:
+                    open_bam_sample(paths[0], chosen, samples[chosen], executable)
+                return
         if len(paths) == 1 and Path(paths[0]).suffix.lower() == ".bam" and executable.is_file() \
                 and cram_import.has_bam_index(paths[0]):  # בלי אינדקס: המנועים סורקים בעצמם, בלי סריקה כפולה
             check_bam(paths[0], executable)
             return
         analyze_paths(paths, names)
+
+    def vcf_samples(path):
+        import gzip
+        try:
+            opener = gzip.open if path.lower().endswith(".gz") else open
+            with opener(path, "rt", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if line.startswith("#CHROM"):
+                        return line.rstrip("\n").split("\t")[9:]
+                    if not line.startswith("#"):
+                        break
+        except OSError:
+            pass
+        return []
+
+    def choose_sample(names):
+        """יש בקובץ כמה אנשים: איזה מהם לנתח"""
+        dialog = tk.Toplevel(root)
+        dialog.title(L("Several samples in the file", "כמה דגימות בקובץ"))
+        dialog.transient(root)
+        tk.Label(dialog, text=L(f"This file has {len(names)} samples (people). Which one should be analyzed?\n"
+                                "The same sample is used for both lines.",
+                                f"בקובץ הזה יש {len(names)} דגימות (אנשים). את מי לנתח?\n"
+                                "אותה דגימה תשמש את שני הקווים."), padx=20, pady=12, justify="center").pack()
+        combo = ttk.Combobox(dialog, values=names, state="readonly", width=40)
+        combo.current(0)
+        combo.pack(padx=20, pady=4)
+        picked = {"name": None}
+
+        def ok():
+            picked["name"] = combo.get()
+            dialog.destroy()
+
+        tk.Button(dialog, text=L("Analyze", "נתח"), command=ok).pack(pady=12)
+        dialog.grab_set()
+        root.wait_window(dialog)
+        return picked["name"]
+
+    def open_bam_sample(path, sample, read_groups, executable):
+        temporary = cram_import.import_workspace(path, prefix="ymt-bam-")
+
+        def finish(future, started):
+            try:
+                bam = future.result()
+            except Exception as error:
+                temporary.cleanup()
+                messagebox.showerror("BAM", import_error(error), parent=root)
+                return
+            keep["cram_directory"] = temporary
+            keep["cram_bam"] = (bam, Path(path).stem + "_" + sample)
+            analyze_paths([bam], Path(path).name + "  ·  " + sample, None, started)
+
+        file_operation("BAM", path, lambda progress: cram_import.extract_bam_sample(
+            path, temporary.name, executable, read_groups, progress), finish)
 
     def cram_executable():
         path = Path(__file__).resolve().parent / "cram_assets" / "bin" / (
@@ -335,10 +426,10 @@ def main(keep=None):
 
         file_operation("BAM", path, lambda progress: cram_import.inspect_bam(path, executable, progress), finish)
 
-    def no_data(part):
+    def no_data(part, text=None):
         """אין בקובץ נתונים לקו הזה: הסבר ברור בלשונית ובשורה העליונה"""
         if part == "mt":
-            parts["mt"]["no_data"](L("This file has no reads of the mitochondrial DNA (MT), so the maternal branch cannot be found.\n"
+            parts["mt"]["no_data"](text or L("This file has no reads of the mitochondrial DNA (MT), so the maternal branch cannot be found.\n"
                   "This happens when the test or the file does not include MT.",
                   "בקובץ הזה אין קריאות של הדנ״א המיטוכונדריאלי (MT), ולכן אי אפשר לקבוע את הענף האימהי.\n"
                   "זה קורה כשהבדיקה או הקובץ אינם כוללים את ה־MT."))
@@ -346,7 +437,7 @@ def main(keep=None):
         elif "y" in parts:
             keep.pop("y_path", None)
             parts["y"].reset_user()
-            parts["y"].show_no_data(L("This file has no reads of the Y chromosome, so the paternal branch cannot be found.\n"
+            parts["y"].show_no_data(text or L("This file has no reads of the Y chromosome, so the paternal branch cannot be found.\n"
                  "This happens with a woman's file, or when the test does not include Y.",
                  "בקובץ הזה אין קריאות של כרומוזום Y, ולכן אי אפשר לקבוע את הענף האבהי.\n"
                  "זה קורה בקובץ של אישה, או כשהבדיקה אינה כוללת את Y."))
@@ -499,6 +590,7 @@ def main(keep=None):
         return True
 
     def open_cram(path, reference=None, downloaded=False):
+        read_groups = keep.get("cram_groups")  # קובץ של כמה דגימות: הדגימה שנבחרה (גם בניסיון חוזר)
         base = Path(__file__).resolve().parent / "cram_assets"
         executable = cram_executable()
         if not executable.is_file():
@@ -569,7 +661,7 @@ def main(keep=None):
 
         file_operation("CRAM", path, lambda progress: cram_import.extract(
             path, temporary.name, base / "ref", executable, progress, local_reference=reference,
-            cancelled=cancelled, downloaded=ref_cache), finish, cancelled=cancelled)
+            cancelled=cancelled, downloaded=ref_cache, read_groups=read_groups), finish, cancelled=cancelled)
 
     def offer_reference(path, details):
         if not messagebox.askyesno("CRAM", details + "\n\n" +
@@ -794,7 +886,8 @@ def main(keep=None):
 
     def start():
         import mtda_gui
-        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt_in, on_lang=relaunch)
+        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt_in, on_lang=relaunch,
+                                     on_result=lambda: None if status.flow else update_home())
         fill_menus()
         update_home()
         try:
@@ -814,6 +907,7 @@ def main(keep=None):
                           "מוכן ל-mtDNA בלבד (החלק של Y-DNA צריך ספרייה - ראה בלשונית Y-DNA). ") + SUPPORTED, "red")
             return
         yda_gui.on_switch_language = relaunch
+        yda_gui.on_result = lambda: None if status.flow else update_home()
         status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
         yda_gui.build(parent=f_y_in)
         parts["y"] = yda_gui

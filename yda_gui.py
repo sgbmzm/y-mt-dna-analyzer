@@ -352,8 +352,13 @@ def load_reference(ref_path, lift_hg38_to_hg19=False):
         messagebox.showerror("load_reference Error", f"Failed to load reference: {tb_str}")
 
 
+preset_sample = None  # התוכנה המשולבת כבר שאלה איזו דגימה (אותה דגימה לשני הקווים)
+
+
 def ask_user_sample(sample_names):
     """פותח חלון עם Combobox לבחירת דגימה ומחזיר את הבחירה. מיועד ל VCF שיש בו כמה נדגמים"""
+    if preset_sample in sample_names:
+        return preset_sample
     selected_sample = {"name": None}  # dict כדי לשתף ערך בין הפונקציה והחלון
 
     def on_select():
@@ -604,7 +609,12 @@ def _run_calculate_clade(Final_clade_index = 0):
 
 
 # ---- השורה שבראש החלון המשותף (progress_bar): תמיד מראה את התוצאה של Y שמוצגת עכשיו, ומאיפה היא
+on_result = None  # התוכנה המשולבת: לעדכן את "התוצאות שלי" אחרי כל שינוי בתוצאה
+
+
 def report_y_result():
+    if on_result:
+        root.after(50, on_result)
     try:
         name = name_label.cget("text")
     except (NameError, tk.TclError):

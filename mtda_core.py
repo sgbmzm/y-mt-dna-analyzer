@@ -1164,10 +1164,14 @@ def process_fasta(text, rcrs, name):
     return s
 
 
+VCF_SAMPLE = None  # VCF של כמה דגימות: שם הדגימה שנבחרה (אותה דגימה לשני הקווים). None = הראשונה
+
+
 def process_vcf(text, rcrs, name, coverage="full"):
     s = Sample(name, "vcf", rcrs)
     s.full = False  # נקבע בסוף לפי coverage (בדרך כלל VCF הוא מרצף מלא, ואז כל מיקום אחר זהה לרפרנס)
     sample_name = None
+    sample_col = 9
     mt_len = None
     n = 0
     for line in text.splitlines():
@@ -1178,8 +1182,9 @@ def process_vcf(text, rcrs, name, coverage="full"):
             continue
         if line.startswith("#CHROM"):
             cols = line.rstrip("\n").split("\t")
-            if len(cols) > 9:
-                sample_name = cols[9]
+            sample_col = cols.index(VCF_SAMPLE) if VCF_SAMPLE in cols[9:] else 9
+            if len(cols) > sample_col:
+                sample_name = cols[sample_col]
             continue
         if not line or line.startswith("#"):
             continue
@@ -1190,9 +1195,9 @@ def process_vcf(text, rcrs, name, coverage="full"):
         if len(cols) > 6 and cols[6] not in ("PASS", ".", ""):
             continue
         gt_idx = 1
-        if len(cols) > 9:
+        if len(cols) > sample_col:
             fmt = cols[8].split(":")
-            vals = cols[9].split(":")
+            vals = cols[sample_col].split(":")
             if "GT" in fmt:
                 gt = re.split(r"[/|]", vals[fmt.index("GT")])
                 gts = [int(g) for g in gt if g.isdigit()]
