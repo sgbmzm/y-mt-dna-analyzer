@@ -82,19 +82,6 @@ def run_gui(state=None, parent=None, on_result=None):
     g = state or {"rcrs": None, "mtree": None, "sample": None, "results": [], "selected": None, "pop": None, "file_text": None}
 
     # ---------- פונקציות ----------
-    def set_status(text, color="black"):
-        # בחלון המשותף: ההודעה בפס ההתקדמות שבראש החלון (מקום אחד לכל ההודעות). כחול = עבודה שרצה
-        if progress_bar.active():
-            if color == "blue":
-                progress_bar.say(text)
-            elif color == "red":
-                progress_bar.fail(text, "mt")
-            else:  # סוף עבודה: השורה למעלה מראה את התוצאות הנוכחיות
-                progress_bar.idle()
-        else:
-            status_label.config(text=text, fg=color)
-        root.update()
-
     def set_box(box, text):
         """text: מחרוזת, או רשימה של (טקסט, סגנון) להדגשה.
         עברית: השבירה לשורות נעשית בקוד (insert_rtl) וכל שורה עוברת דרך tk_hebrew_fix, כי שבירה של Tk עצמו
@@ -229,10 +216,10 @@ def run_gui(state=None, parent=None, on_result=None):
                 update_required_files(restart=False)
                 files_dir = find_required_files_dir()
         if not files_dir:
-            set_status(L("!!! Required files are missing - connect to the internet and download them from the menu !!!",
-                         "!!! חסרים קבצים דרושים - התחבר לאינטרנט והורד אותם מהתפריט !!!"), "red")
+            progress_bar.fail(L("!!! Required files are missing - connect to the internet and download them from the menu !!!",
+                         "!!! חסרים קבצים דרושים - התחבר לאינטרנט והורד אותם מהתפריט !!!"), "mt")
             return
-        set_status(L("Loading the YFull MTree ...", "טוען את העץ של YFull ..."), "blue")
+        progress_bar.work(L("Loading the YFull MTree ...", "טוען את העץ של YFull ..."))
         try:
             g["rcrs"], g["mtree"] = load_base_data(files_dir)
             g["files_dir"] = files_dir
@@ -240,7 +227,7 @@ def run_gui(state=None, parent=None, on_result=None):
             g["pop"] = ui_wait.run(root, load_population_summary, files_dir, g["mtree"])
         except Exception:
             messagebox.showerror(L("Error", "שגיאה"), traceback.format_exc())
-            set_status(L("Failed loading the required files", "טעינת הקבצים הדרושים נכשלה"), "red")
+            progress_bar.fail(L("Failed loading the required files", "טעינת הקבצים הדרושים נכשלה"), "mt")
             return
         show_tree_label()
         # בדיקה ברשת אם יש עץ חדש יותר: ברקע (בלי זה החלון נתקע כמה שניות בפתיחה, ויותר כשהרשת איטית)
@@ -261,7 +248,7 @@ def run_gui(state=None, parent=None, on_result=None):
                 root.after(100, lambda: wait(n + 1))
         threading.Thread(target=check, daemon=True).start()
         root.after(100, wait)
-        set_status(L("Ready. Choose a DNA file, or type mutations manually.", "מוכן. בחר קובץ DNA, או הקלד מוטציות."), "green")
+        progress_bar.idle()
 
     def show_tree_label(latest=None):
         version = g["mtree"].version
@@ -320,7 +307,7 @@ def run_gui(state=None, parent=None, on_result=None):
         names = display or ", ".join(Path(x).name for x in paths)
         clear_display()  # קודם כל מנקים את התוצאות הקודמות, ורק אחר כך קוראים את הקובץ החדש
         g["source_name"] = names
-        set_status(L(f"Reading {names} ...", f"קורא את {names} ..."), "blue")
+        progress_bar.work(L(f"Reading {names} ...", f"קורא את {names} ..."))
         if vcf_cov is None and isinstance(path, str) and re.search(r"\.vcf(\.gz)?$", path, re.I):
             vcf_cov = "full"
             if not messagebox.askyesno(L("VCF file", "קובץ VCF"), L("Is this VCF from a FULL mitochondrial sequence (whole genome / full mtDNA test)?\n\n"
@@ -339,7 +326,7 @@ def run_gui(state=None, parent=None, on_result=None):
         except Exception as e:
             print(traceback.format_exc())
             messagebox.showerror(L("Error reading file", "שגיאה בקריאת הקובץ"), str(e))
-            set_status(L("Failed reading the file", "קריאת הקובץ נכשלה"), "red")
+            progress_bar.fail(L("Failed reading the file", "קריאת הקובץ נכשלה"), "mt")
             return
         g["sample"] = sample
         g["file_text"] = L(f"File: {names}   |   Sample: {sample.name}", f"קובץ: {names}   |   דגימה: {sample.name}")
@@ -444,12 +431,12 @@ def run_gui(state=None, parent=None, on_result=None):
     def unload():
         clear_display()
         progress_bar.clear_result("mt", L("none (cleared)", "אין (נוקה)"))
-        set_status(L("Ready.", "מוכן."), "green")
+        progress_bar.idle()
 
     def calculate():
         sample, mtree = g["sample"], g["mtree"]
         range_label.config(text=tested_range_text(sample) if sample else "")
-        set_status(L("Calculating haplogroup ...", "מחשב הפלוגרופ ..."), "blue")
+        progress_bar.work(L("Calculating haplogroup ...", "מחשב הפלוגרופ ..."))
         g["results"] = score_tree(mtree, sample, top_n=15)
         result_tree.delete(*result_tree.get_children())
         for i, r in enumerate(g["results"]):
@@ -467,7 +454,7 @@ def run_gui(state=None, parent=None, on_result=None):
             shown = deeper_shown(g["results"])  # ענף אפשרי עם סיכוי נמוך לא מוצג (כמעט ניחוש)
             extra_en = "" if not shown else f"   ({lvl_en}: {best}, {pct})"
             extra_he = "" if not shown else f"   ({lvl_he}: {best}, {pct})"
-            set_status(L(f"Haplogroup: {safe}{extra_en}", f"הפלוגרופ: {safe}{extra_he}"), "green")
+            progress_bar.idle()
             g["result_name"] = safe  # לשורת הסיכום בפס ההתקדמות
             progress_bar.set_result("mt", safe, g.get("source_name", ""))
             # התוצאה הגדולה היא תמיד הענף הוודאי. ענף עמוק יותר שאינו ודאי מוצג קטן ובסימן שאלה
@@ -490,21 +477,21 @@ def run_gui(state=None, parent=None, on_result=None):
             else:
                 set_box(pop_box, L("The population summary is not available.\n\n", "סיכום האוכלוסיות לא זמין.\n\n") + _core.POPULATION_LOAD_ERROR)
             root.update()
-            set_status(L("Comparing your sequence with the database (tab 'Your sequence') ...",
-                         "משווה את הרצף שלך למאגר (לשונית 'הרצף שלך') ..."), "blue")
+            progress_bar.work(L("Comparing your sequence with the database (tab 'Your sequence') ...",
+                         "משווה את הרצף שלך למאגר (לשונית 'הרצף שלך') ..."))
             try:
                 import ui_wait  # ההשוואה למאגר ארוכה (בעיקר בפעם הראשונה): בתהליך צדדי, והחלון ממשיך להתעדכן
                 set_box(own_box, ui_wait.run(root, private_segments, sample, g.get("files_dir")))
             except Exception as e:
                 set_box(own_box, str(e))
-            set_status(L(f"Haplogroup: {safe}", f"הפלוגרופ: {safe}"), "green")
+            progress_bar.idle()
             if on_result:
                 on_result()
             g["selected"] = None  # רק לחיצה של המשתמש על שורה ברשימה קובעת ענף לקישורים
             result_tree.selection_set("0")
         else:
             g["result_name"] = None
-            set_status(L("No result", "אין תוצאה"), "red")
+            progress_bar.fail(L("No result", "אין תוצאה"), "mt")
 
     def on_select(_event=None):
         sel = result_tree.selection()
@@ -677,7 +664,6 @@ def run_gui(state=None, parent=None, on_result=None):
     range_label.pack(fill="x")
     tree_label = tk.Label(info, text="", anchor="e" if he else "w")
     tree_label.pack(fill="x")
-    status_label = tk.Label(info, text="", anchor="e" if he else "w")  # ההודעות מוצגות בפס שבראש החלון
 
     mid = tk.PanedWindow(root, orient="horizontal")
     empty_label.pack(fill="x", pady=30, after=header)  # לפני שנפתח קובץ: רק ההודעה (mid נארז כשיש תוצאה)
@@ -774,7 +760,7 @@ def run_gui(state=None, parent=None, on_result=None):
     def start():
         if g["mtree"]:  # אחרי החלפת שפה: הנתונים כבר טעונים
             show_tree_label()
-            set_status(L("Ready.", "מוכן."), "green")
+            progress_bar.idle()
             if g["sample"]:
                 if g.get("file_text"):
                     file_label.config(text=g["file_text"], fg="green")

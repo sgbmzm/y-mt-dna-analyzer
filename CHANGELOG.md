@@ -32,6 +32,10 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - New Help (getting started, the tabs, Jewish groups, updates, how to report a problem).
 - Error messages in the language of the program, with the technical details in the error log.
 - No more freezes: data quality computed once; the mtDNA population summary and file reading run in the background.
+- Y-DNA "all details" is now in tabs under the result (Details / Candidate branches), like mtDNA, instead of a
+  separate window. The Tools menu opens the details of each line.
+- Internal: one way to report progress from every part (`progress_bar.work`), and one read-only text box
+  (`help_window.text_panel`) for Help and for the details tabs.
 - Internal: the window files are now `tab_y.py` and `tab_mt.py`; the Y and mtDNA parts no longer run on their own.
 - Results check (`tests/results_check.py`) runs on every push and confirms that results did not change.
 

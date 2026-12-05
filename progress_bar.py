@@ -169,6 +169,14 @@ def say(text, value=None, maximum=None, color="#0050c0"):
     _safe(lambda: panel.say(text, value, maximum, color))
 
 
+def work(text, value=None, maximum=None):
+    """הדרך היחידה להודיע על עבודה שרצה, מכל חלק של התוכנה: ההודעה בפס שבראש החלון, והחלון ממשיך להתעדכן"""
+    def go():
+        panel.say(text, value, maximum)
+        panel.winfo_toplevel().update()
+    _safe(go)
+
+
 def note(text, color="gray25"):
     """לפני שיש תוצאה כלשהי ההודעה של החלון הראשי (מוכן, אילו קבצים נתמכים) נשארת - לא מחליפים אותה"""
     if panel is not None and (panel.steps or panel.results):

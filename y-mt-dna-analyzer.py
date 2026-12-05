@@ -788,10 +788,10 @@ def main(keep=None):
         y_col, mt_col = (1, 0) if he else (0, 1)  # בעברית הקו האבהי מימין
         home_card(y_col, L("Paternal line · Y-DNA", "הקו האבהי · Y-DNA"), y,
                   L("Check membership in Jewish groups\non the direct paternal line (AB)", "בדיקת השתייכות לקבוצות יהודיות\nבקו האבהי הישיר (AB)"),
-                  lambda: parts["y"].show_avotaynu(), lambda: notebook.select(f_y))
+                  lambda: parts["y"].show_avotaynu(), lambda: (notebook.select(f_y), parts["y"].show_details()))
         home_card(mt_col, L("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mt,
                   L("Check membership in Jewish groups\non the direct maternal line (JewishDNA)", "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)"),
-                  lambda: parts["mt"]["groups"](), lambda: notebook.select(f_mt))
+                  lambda: parts["mt"]["groups"](), lambda: (notebook.select(f_mt), parts["mt"]["details"]()))
         tk.Label(f_home_in, text=L("Estimates only - see Help for what the result means.",
                                    "הערכה בלבד - מה המשמעות של התוצאה: ראה עזרה."), fg=ui_style.MUTED, font=ui_style.SMALL)\
             .grid(row=2, column=0, columnspan=2, pady=(0, 10))
@@ -1029,6 +1029,7 @@ def main(keep=None):
             "tools": [(L("Search the tree (mutation / position / branch)", "חיפוש בעץ (מוטציה / מיקום / ענף)"), check_snp),
                       None,
                       (L("mtDNA candidate branches table (experts)", "טבלת ענפים מועמדים mtDNA (למומחים)"), experts),
+                      (L("Y-DNA details (experts)", "פירוט Y-DNA (למומחים)"), lambda: (notebook.select(f_y), y("show_details")())),
                       (L("mtDNA details (experts)", "פירוט mtDNA (למומחים)"), lambda: (notebook.select(f_mt), mt("details")()))],
             "data": [(L("Check for updates", "בדיקת עדכונים"), lambda: check_updates(force=True)),
                      None,

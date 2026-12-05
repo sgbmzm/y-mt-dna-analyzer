@@ -313,11 +313,11 @@ def load_reference(ref_path, lift_hg38_to_hg19=False):
     current_reference = None
     reference_loaded = False
 
-    busy(reference_loading_label, L(f"Loading the reference {os.path.basename(ref_path)} ...", f"טוען את הרפרנס {os.path.basename(ref_path)} ..."))
+    progress_bar.work(L(f"Loading the reference {os.path.basename(ref_path)} ...", f"טוען את הרפרנס {os.path.basename(ref_path)} ..."))
 
     def progress(n_rows):
         if progress_bar.active():
-            busy(reference_loading_label, L(f"Preparing the reference {os.path.basename(ref_path)} (only the first time): {n_rows:,} rows ...",
+            progress_bar.work(L(f"Preparing the reference {os.path.basename(ref_path)} (only the first time): {n_rows:,} rows ...",
                                             f"מכין את הרפרנס {os.path.basename(ref_path)} (רק בפעם הראשונה): {n_rows:,} שורות ..."))
             return
         reference_loading_label.config(text=L(f"Indexing reference {os.path.basename(ref_path)} ...\n{n_rows:,} rows\n(only the first time)", f"מכין אינדקס לרפרנס {os.path.basename(ref_path)} ...\n{n_rows:,} שורות\n(רק בפעם הראשונה)"), fg="green")
@@ -415,8 +415,8 @@ def _load_user_dna_file(file_path=None):
         reference_loaded = False
 
     if not reference_loaded:
-        busy(dna_loading_label, L("Waiting for Loading reference for this file ..."))
-        busy(yclade_label, L("Waiting for Loading reference & DNA-file ..."))
+        progress_bar.work(L("Waiting for Loading reference for this file ..."))
+        progress_bar.work(L("Waiting for Loading reference & DNA-file ..."))
         # טעינת הרפרנס הנבחר
         load_reference(ref_path, lift_hg38_to_hg19=lift_hg38_to_hg19)
 
@@ -432,16 +432,16 @@ def _load_user_dna_file(file_path=None):
     last_positive_snp_string = ""
     last_dna_file = file_path
 
-    busy(dna_loading_label, L(f"Reading the file for Y-DNA: {os.path.basename(file_path)} ...", f"קורא את הקובץ ל-Y-DNA: {os.path.basename(file_path)} ..."))
+    progress_bar.work(L(f"Reading the file for Y-DNA: {os.path.basename(file_path)} ...", f"קורא את הקובץ ל-Y-DNA: {os.path.basename(file_path)} ..."))
 
     user_snps_dict = {}
 
     def progress(n, stage="reads", total=None):
         if stage == "positions":
-            busy(dna_loading_label, L(f"Checking the BAM positions: {n:,}" + (f" of {total:,}" if total else "") + " ...",
+            progress_bar.work(L(f"Checking the BAM positions: {n:,}" + (f" of {total:,}" if total else "") + " ...",
                                       f"בודק את המיקומים ב-BAM: {n:,}" + (f" מתוך {total:,}" if total else "") + " ..."), n, total)
         else:
-            busy(dna_loading_label, L(f"Reading the BAM: {n:,} Y-reads ...", f"קורא את ה-BAM: {n:,} קריאות של Y ..."))
+            progress_bar.work(L(f"Reading the BAM: {n:,} Y-reads ...", f"קורא את ה-BAM: {n:,} קריאות של Y ..."))
 
     try:
         # קריאת הקובץ. אם זה VCF עם כמה נדגמים פותחים חלון לבחירת נדגם
@@ -449,7 +449,7 @@ def _load_user_dna_file(file_path=None):
                                   choose_sample=lambda names: ask_user_sample(names), progress=progress)
         user_snps_dict = user.user_snps_dict
         last_positive_snp_string = user.positive_snp_string
-        busy(dna_loading_label, L("Preparing the Y-DNA result ...", "מכין את התוצאה של Y-DNA ..."))
+        progress_bar.work(L("Preparing the Y-DNA result ...", "מכין את התוצאה של Y-DNA ..."))
         # הווריאנטים החיוביים והשליליים בשמות של עץ YFull, לבדיקת התוצאה (לא משתתפים בחישוב הענף)
         global user_evidence
         import ui_wait  # בקובץ BAM יש מיליוני שמות: החישוב בתהליך צדדי, והחלון ממשיך להתעדכן
@@ -515,7 +515,7 @@ def _run_calculate_clade(Final_clade_index = 0):
         return
 
     try:
-        busy(yclade_label, L("Calculating the Y-DNA branch ...", "מחשב את הענף של Y-DNA ..."))
+        progress_bar.work(L("Calculating the Y-DNA branch ...", "מחשב את הענף של Y-DNA ..."))
         root.update()
 
         # קריאה ל־yclade עם מחרוזת אחת
@@ -587,6 +587,9 @@ def _run_calculate_clade(Final_clade_index = 0):
                     level="red" if conflict else result.get("warning_level", "red"), evidence=result.get("evidence", ""))
         result_var.set(result["details"])
         header.set_age(result.get("formed"), result.get("tmrca"))
+        set_details_text(last_full_details)
+        set_branches_text(clades_report_text(last_dna_file, last_reference_file, last_positive_snp_string, last_clades,
+                                             getattr(yfull_tree_data, "version", "")))
 
         #######################################################################################
         # הצבת כפתורים שרלוונטיים לתוצאות
@@ -719,16 +722,6 @@ def open_result_links(kind):
 VERDICT_COLORS = {"in": "dark green", "maybe": "#c06000", "old": "gray30", "between": "gray30", "above": "gray30", None: "gray30"}
 
 
-def busy(label, text, value=None, maximum=None):
-    """הודעה על עבודה שרצה. בחלון המשותף - בפס ההתקדמות שבראש החלון (והתווית המקומית ריקה), אחרת - בתווית"""
-    if progress_bar.active():
-        label.config(text="")
-        progress_bar.say(text, value, maximum)
-    else:
-        label.config(text=text, fg="green")
-    root.update()
-
-
 def show_tree_version():
     """גרסת העץ - באותו מקום ובאותו ניסוח כמו בלשונית mtDNA"""
     t = yfull_tree_data
@@ -746,14 +739,24 @@ def show_reference_info(ref_path, info):
         f"קובץ: {os.path.basename(ref_path)}\nמספר ווריאנטים: {len(reference_positions_dict):,}\nסוג: {info['ref']}\nתאריך: {info['creation_date']}"))
 
 
+def show_details():
+    """"כל הפרטים": הלשונית הפנימית של הפירוט (כמו בלשונית mtDNA)"""
+    try:
+        details_nb.select(0)
+    except (NameError, tk.TclError):
+        pass
+
+
 def show_result_buttons():
     """שורות הכפתורים מתחת לתוצאה (באותו סדר כמו בלשונית mtDNA): הקבוצות צמוד לתוצאה"""
     header.show_buttons((btn_ab, btn_details), (btn_yfull, btn_ftdna, btn_save_results))
+    details_nb.pack(fill="both", expand=True, pady=(10, 0))
 
 
 def hide_result_buttons():
     try:
         header.hide_buttons((btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results))
+        details_nb.pack_forget()
     except NameError:
         pass
 
@@ -981,9 +984,14 @@ def build(parent):
     GROUPS_BUTTON = L("Check membership in Jewish groups\non the direct paternal line (AB)",
                       "בדיקת השתייכות לקבוצות יהודיות\nבקו האבהי הישיר (AB)")
     btn_ab = tk.Button(root, text=GROUPS_BUTTON, command=show_avotaynu)
-    btn_details = tk.Button(root, text=L("All details of the result", "כל הפרטים של התוצאה"),
-                            command=lambda: help_window.show_help(root.winfo_toplevel(), he, [("", last_full_details)],
-                                                                  title=L("Y-DNA result - all details", "תוצאת Y-DNA - כל הפרטים")))
+    btn_details = tk.Button(root, text=L("Details (for experts)", "פירוט (למומחים)"), command=show_details)
+    # "כל הפרטים" - בלשוניות פנימיות מתחת לתוצאה, באותה צורה כמו בלשונית mtDNA (מוצגות רק כשיש תוצאה)
+    global details_nb, set_details_text, set_branches_text
+    details_nb = ttk.Notebook(main_col)
+    f_details, set_details_text = help_window.text_panel(details_nb, he)
+    f_branches, set_branches_text = help_window.text_panel(details_nb, he)
+    details_nb.add(f_details, text=L("  Details (for experts)  ", "  פירוט (למומחים)  "))
+    details_nb.add(f_branches, text=L("  Candidate branches (experts)  ", "  ענפים מועמדים (למומחים)  "))
     btn_yfull = tk.Button(root, text=L("Open in YFull", "פתח ב־YFull"), command=lambda: open_result_links(1))
     btn_ftdna = tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=lambda: open_result_links(2))
     btn_save_results = tk.Button(root, text=L("Save branches to TXT", "שמור ענפים לקובץ TXT"), command=save_clades_to_file)

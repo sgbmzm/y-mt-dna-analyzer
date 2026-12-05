@@ -98,6 +98,34 @@ def groups_window(master, he, title, state, headline, meaning, link_text, link_c
     return win
 
 
+def text_panel(parent, he):
+    """תיבת טקסט לקריאה בלבד עם גלילה, שמסדרת עברית מחדש כשהרוחב משתנה. מחזיר (מסגרת, פונקציה להחלפת הטקסט).
+    משמשת גם בחלון העזרה וגם בלשוניות "כל הפרטים" - צורה אחת לכל טקסט ארוך בתוכנה"""
+    frame = tk.Frame(parent)
+    # גובה קטן: הלשונית מתרחבת למקום הפנוי, ולא דוחפת את החלון לגלילה
+    t = tk.Text(frame, wrap="none" if he else "word", font=FONT, padx=10, pady=8, height=8)
+    sb = ttk.Scrollbar(frame, orient="vertical", command=t.yview)
+    t.config(yscrollcommand=sb.set)
+    sb.pack(side="right", fill="y")
+    t.pack(fill="both", expand=True)
+    t.tag_configure("rtl", justify="right")
+    hebrew_ui.text_box(t, he)
+    t._last_w = 0
+    t._text = ""
+
+    def on_resize(_e=None):
+        if t.winfo_width() > 1 and t.winfo_width() != t._last_w:
+            t._last_w = t.winfo_width()
+            _fill(t, t._text, he)
+
+    def set_text(text):
+        t._text = text or ""
+        _fill(t, t._text, he)
+
+    t.bind("<Configure>", lambda e: t.after(100, on_resize), add="+")
+    return frame, set_text
+
+
 def show_help(master, he, sections, select=0, title=None):
     """sections: רשימה של (כותרת, טקסט). כמה חלקים - כל אחד בלשונית"""
     win = tk.Toplevel(master)
@@ -106,23 +134,8 @@ def show_help(master, he, sections, select=0, title=None):
     tk.Button(win, text="סגור" if he else "Close", command=win.destroy).pack(side="bottom", pady=6)
     nb = ttk.Notebook(win) if len(sections) > 1 else None
     for title, text in sections:
-        frame = tk.Frame(nb if nb else win)
-        t = tk.Text(frame, wrap="none" if he else "word", font=FONT, padx=10, pady=8)
-        sb = ttk.Scrollbar(frame, orient="vertical", command=t.yview)
-        t.config(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        t.pack(fill="both", expand=True)
-        t.tag_configure("rtl", justify="right")
-        hebrew_ui.text_box(t, he)
-        t._last_w = 0
-
-        def on_resize(_e=None, t=t, text=text):
-            if t.winfo_width() > 1 and t.winfo_width() != t._last_w:
-                t._last_w = t.winfo_width()
-                _fill(t, text, he)
-
-        t.bind("<Configure>", lambda e, f=on_resize: t.after(100, f), add="+")
-        _fill(t, text, he)
+        frame, set_text = text_panel(nb if nb else win, he)
+        set_text(text)
         if nb:
             nb.add(frame, text=title)
         else:
