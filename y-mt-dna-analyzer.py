@@ -182,12 +182,15 @@ def main(keep=None):
     f_home, f_home_in = scroll_tab()
     f_y, f_y_in = scroll_tab()
     f_mt, f_mt_in = scroll_tab()
+    f_search, f_search_in = scroll_tab()
     notebook.add(f_home, text=L("  My results  ", "  התוצאות שלי  "))
     notebook.add(f_y, text=L("  Y-DNA (paternal line)  ", "  Y-DNA (הקו האבהי)  "))
     notebook.add(f_mt, text=L("  mtDNA (maternal line)  ", "  mtDNA (הקו האימהי)  "))
+    notebook.add(f_search, text=L("  Search the tree  ", "  חיפוש בעץ  "))
     if he:  # בעברית הלשוניות מימין לשמאל
         notebook.insert(0, f_y)
         notebook.insert(0, f_mt)
+        notebook.insert(0, f_search)
 
     parts = {}
 
@@ -775,6 +778,8 @@ def main(keep=None):
                                  "מתוך קובץ הדנ״א של חברת הבדיקה."), font=(ui_style.FONT, 12), justify="center").pack(pady=(0, 18))
             tk.Button(box, text=L("Open DNA file", "פתח קובץ דנ״א"), command=open_file, **ui_style.PRIMARY_BUTTON).pack(pady=(0, 16))
             tk.Label(box, text=SUPPORTED, fg=ui_style.MUTED, justify="center").pack(pady=(0, 10))
+            tk.Label(box, text=L("Only want to check a mutation or a branch? Use the 'Search the tree' tab.",
+                                 "רוצה רק לבדוק מוטציה או ענף? לשונית 'חיפוש בעץ'."), fg=ui_style.BLUE).pack(pady=(0, 8))
             tk.Label(box, text=L("Everything is calculated on your computer. Nothing from your DNA file is sent anywhere.",
                                  "הכל מחושב במחשב שלך. שום מידע מקובץ הדנ״א שלך לא נשלח לשום מקום."),
                      fg=ui_style.GREEN, font=ui_style.BODY_BOLD).pack()
@@ -791,6 +796,57 @@ def main(keep=None):
         tk.Label(f_home_in, text=L("Estimates only - see Help for what the result means.",
                                    "הערכה בלבד - מה המשמעות של התוצאה: ראה עזרה."), fg=ui_style.MUTED, font=ui_style.SMALL)\
             .grid(row=2, column=0, columnspan=2, pady=(0, 10))
+
+    # ---------- "חיפוש בעץ": לאיזה ענף שייכת מוטציה, האם הוא יהודי, ומה בקובץ שלך ----------
+    def build_search():
+        box = tk.Frame(f_search_in, padx=16, pady=12)
+        box.pack(fill="both", expand=True)
+        anchor, justify, side = ("e", "right", "right") if he else ("w", "left", "left")
+        tk.Label(box, text=L("Search the tree", "חיפוש בעץ"), font=ui_style.TITLE, fg=ui_style.BLUE).pack(anchor=anchor)
+        tk.Label(box, text=L("Which branch does a mutation belong to, is it a Jewish branch, and - if a file is open - "
+                             "do you have it. Works without a DNA file too.",
+                             "לאיזה ענף שייכת מוטציה, האם זה ענף יהודי, ואם פתוח קובץ – האם יש לך אותה. עובד גם בלי קובץ דנ״א."),
+                 fg=ui_style.MUTED, wraplength=900, justify=justify).pack(anchor=anchor, pady=(2, 10))
+        row = tk.Frame(box)
+        row.pack(anchor=anchor)
+        line = tk.StringVar(value="y")
+        for value, text in (("y", L("Paternal line (Y-DNA)", "קו אבהי (Y-DNA)")), ("mt", L("Maternal line (mtDNA)", "קו אימהי (mtDNA)"))):
+            tk.Radiobutton(row, text=text, variable=line, value=value).pack(side=side, padx=6)
+        row2 = tk.Frame(box)
+        row2.pack(anchor=anchor, pady=6)
+        entry = hebrew_ui.entry(tk.Entry(row2, width=28, font=(ui_style.FONT, 12)), he)
+        entry.pack(side=side, padx=4)
+        tk.Label(row2, text=L("mutation, position or branch, for example Y3088 / J-FT245638 / T152C / K1a",
+                              "מוטציה, מיקום או ענף, למשל Y3088 / J-FT245638 / T152C / K1a"), fg=ui_style.MUTED).pack(side=side, padx=6)
+        links = tk.Frame(box)
+        result = tk.Label(box, text="", justify=justify, anchor=anchor, wraplength=900, font=(ui_style.FONT, 11))
+
+        def search(_event=None):
+            import tk_hebrew_fix as htk
+            q = htk.entry_get(entry).strip()
+            if not q:
+                return
+            for w in links.winfo_children():
+                w.destroy()
+            if line.get() == "y":
+                if "y" not in parts:
+                    return
+                text, found = parts["y"].search_lookup(q)
+            else:
+                text, found = (parts["mt"]["search_text"](q) if "mt" in parts else ""), []
+            result.config(text=text)
+            import webbrowser
+            for label, url in found:
+                tk.Button(links, text=label, command=lambda u=url: webbrowser.open_new(u)).pack(side=side, padx=4)
+
+        tk.Button(row2, text=L("Search", "חפש"), command=search, **{**ui_style.PRIMARY_BUTTON, "font": ui_style.BODY_BOLD,
+                                                                   "pady": 3}).pack(side=side, padx=4)
+        entry.bind("<Return>", search)
+        result.pack(fill="x", pady=(14, 8))
+        links.pack(anchor=anchor)
+        f_search.focus_entry = entry
+
+    build_search()
 
     def show_about():
         import help_window
@@ -836,9 +892,8 @@ def main(keep=None):
             notebook.select(f_home)
 
         def check_snp():
-            notebook.select(f_y)
-            if "y" in parts:
-                parts["y"].entry_search.focus_set()
+            notebook.select(f_search)
+            f_search.focus_entry.focus_set()
 
         def experts():
             notebook.select(f_mt)
@@ -862,7 +917,7 @@ def main(keep=None):
                      None,
                      (L("Clear the sample", "נקה את הדגימה"), clear_sample),
                      (L("Exit", "יציאה"), root.destroy)],
-            "tools": [(L("Check a Y-SNP (name / position)", "בדיקת ווריאנט Y (שם / מיקום)"), check_snp),
+            "tools": [(L("Search the tree (mutation / position / branch)", "חיפוש בעץ (מוטציה / מיקום / ענף)"), check_snp),
                       (L("Common ancestor (MRCA) of several Y branches...", "אב משותף (MRCA) לכמה ענפי Y..."), y("searc_lca")),
                       None,
                       (L("mtDNA candidate branches table (experts)", "טבלת ענפים מועמדים mtDNA (למומחים)"), experts),

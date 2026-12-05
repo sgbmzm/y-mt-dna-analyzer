@@ -212,9 +212,25 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
         box.tag_configure("hint", font=(family, size, "bold"), foreground="#1f4fa0")
         box.tag_configure("rtl", justify="right")
 
+    capture = []
+
     def show_text(text):
+        if capture:
+            capture[-1].append(text)
+            return
         set_box(details, text)
         notebook.select(f_details)
+
+    def search_text(q):
+        """לשונית "חיפוש בעץ": הטקסט של החיפוש, בלי לשנות את התוצאה או את הלשונית"""
+        selected = g.get("selected")
+        capture.append([])
+        try:
+            check_search(q)
+        finally:
+            found = capture.pop()
+            g["selected"] = selected
+        return "\n".join(found)
 
     def load_required(ask=True):
         files_dir = find_required_files_dir()
@@ -505,8 +521,8 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
         if int(sel[0]) != 0:  # בחירה של ענף אחר מהרשימה - מעבר ללשונית הפירוט
             notebook.select(f_details)
 
-    def check_search():
-        q = htk.entry_get(entry_search).strip()
+    def check_search(q=None):
+        q = (q or htk.entry_get(entry_search)).strip()
         if not q or not g["mtree"]:
             return
         mtree = g["mtree"]
@@ -828,7 +844,7 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
             on_result()
 
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
-           "no_data": no_data, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,
+           "no_data": no_data, "search_text": search_text, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,
            "manual_input": manual_input, "toggle_experts": toggle_experts, "save_report": save_report,
            "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir, "edit_groups": edit_groups,
            "update_files": update_required_files, "details": lambda: notebook.select(f_details),

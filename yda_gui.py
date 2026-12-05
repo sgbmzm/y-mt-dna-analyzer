@@ -841,6 +841,97 @@ def _check_search_input(ref_search = True):
 
 
 # פונקצייה להדבקה מהלוח
+_snp_to_clade = {}
+
+
+def search_lookup(query):
+    """חיפוש בעץ (לשונית "חיפוש בעץ"): לאיזה ענף שייכת מוטציה / מיקום / שם ענף, האם יהודי, ומה בקובץ שלך.
+    לא משנה את התוצאה של המשתמש. מחזיר (טקסט, [(שם קישור, כתובת)])"""
+    q = query.strip().upper()[:40]
+    t = yfull_tree_data
+    if not q or t is None:
+        return L("The Y-DNA tree is not loaded yet.", "העץ של Y-DNA עדיין לא נטען."), []
+    if not _snp_to_clade:
+        for clade, snps in t.clade_snps.items():
+            for s in snps:
+                _snp_to_clade[s] = clade
+    fields = None
+    if reference_loaded:
+        fields, _ = lookup_snp(q, reference_positions_dict, reference_names_dict, {}, False)
+    clade, snp = (q, None) if q in t.graph else (None, None)
+    for name in [q] + [f["name"] for f in (fields or []) if isinstance(f, dict) and f.get("name")]:
+        if clade:
+            break
+        canon = t.snp_aliases.get(name, name)
+        if canon in _snp_to_clade:
+            clade, snp = _snp_to_clade[canon], name
+    if not clade:
+        return L(f"'{q}' was not found in the YFull tree. Type a SNP name (for example Y3088), a position, or a branch "
+                 "(for example J-FT245638).",
+                 f"'{q}' לא נמצא בעץ של YFull. אפשר להקליד שם של מוטציה (למשל Y3088), מיקום, או שם של ענף (למשל J-FT245638)."), []
+    path, node = [], clade
+    while node is not None:
+        path.append(node)
+        node = next(iter(t.graph.predecessors(node)), None)
+    path.reverse()
+    lines = [L(f"{snp} defines the branch {clade}", f"{snp} מגדיר את הענף {clade}") if snp else
+             L(f"The branch {clade}", f"הענף {clade}")]
+    shown = path[1:] if len(path) <= 9 else path[1:4] + ["…"] + path[-4:]
+    lines.append(L("Path in the tree: ", "המסלול בעץ: ") + " ← ".join(shown))
+    age = t.clade_age_infos.get(clade)
+    if age:
+        lines.append(L(f"Formed about {age.formed:,} years ago; common ancestor about {age.most_recent_common_ancestor:,} years ago",
+                       f"נוצר לפני כ־{age.formed:,} שנה; אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
+    links = [(L("Open in YFull", "פתח ב־YFull"), f"https://www.yfull.com/tree/{clade}/"),
+             (L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), f"https://discover.familytreedna.com/y-dna/{clade}/tree/")]
+    try:
+        if last_ab_data is None:
+            get_ab_data()
+        verdict, ab_link = _core.ab_verdict(clade, last_ab_data, t)
+        lines.append(L("Jewish groups on the direct paternal line: ", "קבוצות יהודיות בקו האבהי הישיר: ") + verdict)
+        if ab_link:
+            links.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), ab_link))
+    except Exception:
+        pass
+    if user_loaded and reference_loaded:  # יש קובץ: מה יש בו, ומה הקשר לענף של המשתמש
+        names = [q] + (snp.split("/") if snp else [])
+        user_row = next((u for u in (lookup_snp(n, reference_positions_dict, reference_names_dict, user_snps_dict, True)[1]
+                                     for n in names) if u), None)
+        lines.append("")
+        if user_row:
+            reads = sum(int(x.split(":")[1]) for x in str(user_row.get("reads", "")).split() if ":" in x)
+            strength = "" if not user_row.get("reads") else (
+                L(" - strong evidence", " – ראיה חזקה") if reads >= 10 else L(" - fair evidence", " – ראיה סבירה") if reads >= 3
+                else L(f" - only {reads} read(s), weak evidence", f" – רק {reads} קריאות, ראיה חלשה"))
+            if user_row.get("is_positive") == "Yes":
+                lines.append(L(f"In your file: ✓ you have it{strength}", f"בקובץ שלך: ✓ יש לך את המוטציה הזו{strength}"))
+            elif user_row.get("is_positive") == "No":
+                lines.append(L(f"In your file: ✗ you do not have it (the original letter was found){strength}",
+                               f"בקובץ שלך: ✗ אין לך את המוטציה הזו (נמצאה האות המקורית){strength}"))
+            else:
+                lines.append(L("In your file: not clear (not enough reads)", "בקובץ שלך: לא ברור (אין מספיק קריאות)"))
+        else:
+            lines.append(L("In your file: this position was not tested", "בקובץ שלך: המיקום הזה לא נבדק"))
+        mine = (last_home.get("name") or "").rstrip("*")
+        if mine in t.graph:
+            mine_path = set()
+            node = mine
+            while node is not None:
+                mine_path.add(node)
+                node = next(iter(t.graph.predecessors(node)), None)
+            if clade in mine_path:
+                rel = L(f"{clade} is on the path to your branch ({mine}) - you are expected to have it.",
+                        f"{clade} נמצא במסלול לענף שלך ({mine}) – צפוי שיהיה לך.")
+            elif mine in path:
+                rel = L(f"{clade} is a younger sub-branch under your branch ({mine}).",
+                        f"{clade} הוא תת־ענף צעיר יותר מתחת לענף שלך ({mine}).")
+            else:
+                rel = L(f"{clade} is on another branch of the tree, not on the line of your branch ({mine}).",
+                        f"{clade} נמצא בענף אחר של העץ, לא בקו של הענף שלך ({mine}).")
+            lines.append(L("Link to your branch: ", "הקשר לענף שלך: ") + rel)
+    return "\n".join(lines), links
+
+
 def paste_from_clipboard():
     clipboard_text = root.clipboard_get().strip()[:30]
     entry_search.delete(0, tk.END)
@@ -1002,6 +1093,10 @@ def build(parent=None):
     user_result_label.grid(row=11, column=0, sticky="e" if he else "w")
     tk.Label(side_col, text=L("NOTE: Each reference has different positions"), fg="gray40", font=("Arial", 8),
              wraplength=SIDE_WRAP).grid(row=12, column=0, sticky="e" if he else "w")
+    if COMBINED:  # בתוכנה המשולבת בדיקת וריאנט נמצאת בלשונית "חיפוש בעץ"
+        for w in side_col.grid_slaves():
+            if int(w.grid_info().get("row", 0)) >= 6 and int(w.grid_info().get("row", 0)) <= 12:
+                w.grid_remove()
     side_col.grid_rowconfigure(13, weight=1)
 
     # תפריט לחצנים נוספים לאפשרויות נוספות
