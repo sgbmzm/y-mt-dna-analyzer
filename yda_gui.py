@@ -659,7 +659,8 @@ def show_avotaynu():
     if last_alternatives:  # סתירה: שתי האפשרויות
         technical += "".join(f"\n{name}: {_core.ab_verdict(name, last_ab_data, yfull_tree_data)[0]}" for name, *_ in last_alternatives)
     link = (lambda: open_result_links(3)) if (last_ab_link or any(a[3] for a in last_alternatives)) else None
-    help_window.groups_window(root.winfo_toplevel(), _core.LANG == "he", GROUPS_BUTTON, state, headline, meaning,
+    help_window.groups_window(root.winfo_toplevel(), _core.LANG == "he",
+                              L("Jewish groups - the direct paternal line", "קבוצות יהודיות – הקו האבהי הישיר"), state, headline, meaning,
                               L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), link, technical,
                               L(f"Your branch on the direct paternal line: {last_home.get('name', '')}",
                                 f"הענף שלך בקו האבהי הישיר: {last_home.get('name', '')}"))

@@ -617,19 +617,6 @@ def run_gui(state=None, parent=None, on_result=None):
             subprocess.run(["open" if platform.system() == "Darwin" else "xdg-open", mtda_dir_path])
 
     # ---------- בניית החלון ----------
-    def edit_groups():
-        path = os.path.join(mtda_dir_path, MB_GROUPS_FILE)
-        if not os.path.exists(path):
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(MB_GROUPS_DEFAULT)
-        messagebox.showinfo(L("Jewish groups file", "קובץ הקבוצות היהודיות"), L(
-            f"The list of the Jewish mtDNA groups is in this file:\n{path}\n\n"
-            "You can edit it (columns separated by ;). Delete the file to return to the built-in list.\n"
-            f"Source: {MB_GROUPS_URL}",
-            f"רשימת הקבוצות היהודיות נמצאת בקובץ הזה:\n{path}\n\n"
-            "אפשר לערוך אותו (העמודות מופרדות ב-;). מחיקת הקובץ מחזירה את הרשימה המובנית.\n"
-            f"מקור: {MB_GROUPS_URL}"))
-        open_dir()
 
     import ui_parts
     header = ui_parts.ResultHeader(root, he)
@@ -643,7 +630,8 @@ def run_gui(state=None, parent=None, on_result=None):
         if not g.get("results"):
             return
         state, headline, meaning, technical = _core.mb_groups_window(g["mtree"], g["sample"], g["results"])
-        help_window.groups_window(root.winfo_toplevel(), he, GROUPS_BUTTON.replace("\n", " "), state, headline, meaning,
+        help_window.groups_window(root.winfo_toplevel(), he, L("Jewish groups - the direct maternal line", "קבוצות יהודיות – הקו האימהי הישיר"),
+                                  state, headline, meaning,
                                   L("Open the maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
                                   lambda: webbrowser.open_new(MB_GROUPS_URL), technical,
                                   L(f"Your branch on the direct maternal line: {g.get('result_name') or ''}",
@@ -792,7 +780,7 @@ def run_gui(state=None, parent=None, on_result=None):
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
            "no_data": no_data, "search_text": search_text, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,
            "manual_input": manual_input, "toggle_experts": toggle_experts, "save_report": save_report,
-           "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir, "edit_groups": edit_groups,
+           "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir,
            "update_files": update_required_files, "details": lambda: notebook.select(f_details),
            "result": lambda: g.get("result_name")}
     return api

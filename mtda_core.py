@@ -2229,17 +2229,26 @@ def uncertain_relevance(mtree, sample, results):
 # ענף שבו רוב מוחלט (80% לפחות, ולפחות 10 אנשים בענף) שייכים לקבוצה היהודית נחשב "ענף יהודי מאומת"
 MB_VERIFIED_RATIO = 0.8
 MB_MIN_FTDNA = 10
-MB_GROUPS_FILE = "mtda_mb_groups.csv"
+MB_GROUPS_FILE = "mb_groups.csv"
 MB_GROUPS_URL = "https://jewishdna.net/Mtdna.html"
-MB_GROUPS_DEFAULT = """group;haplogroup;yfull;markers;notes;persons;ftdna;age
-"""
+# רשימת קבוצות אמותינו נמצאת בקובץ required_files/mb_groups.csv (מקור אחד; מתעדכן גם דרך "בדיקת עדכונים").
+# המשתמש לא עורך אותה: קובץ ישן mtda_mb_groups.csv בתיקיית הנתונים כבר לא נקרא
+
+
+def mb_groups_path():
+    """הקובץ של קבוצות אמותינו שבשימוש: קודם עדכון שהורד (בתיקיית הנתונים), אחר כך הקובץ שמצורף לתוכנה"""
+    for d in (mtda_dir_path, resource_path(""), resource_path("required_files"), find_required_files_dir() or "",
+              os.path.join(os.path.dirname(os.path.abspath(__file__)), "required_files")):
+        if d and os.path.exists(os.path.join(d, MB_GROUPS_FILE)):
+            return os.path.join(d, MB_GROUPS_FILE)
+    return None
 
 
 def load_mb_groups():
     """טוען את קבוצות אמותינו. מחזיר רשימה של מילונים"""
-    path = os.path.join(mtda_dir_path, MB_GROUPS_FILE)
-    text = MB_GROUPS_DEFAULT
-    if os.path.exists(path):
+    text = ""
+    path = mb_groups_path()
+    if path:
         try:
             with open(path, "r", encoding="utf-8-sig") as f:
                 text = f.read()

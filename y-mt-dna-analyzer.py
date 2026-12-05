@@ -100,6 +100,12 @@ def main(keep=None):
         button.pack(side="right" if he else "left")
         menus[key] = button.menu
 
+    # שורת עדכונים (מוצגת רק כשיש עדכון)
+    update_bar = tk.Frame(root, bg="#e3f2fd")
+    update_text = tk.Label(update_bar, bg="#e3f2fd", fg=ui_style.BLUE, font=ui_style.BODY_BOLD)
+    update_action = tk.Button(update_bar)
+    update_close = tk.Button(update_bar, text="✕", relief="flat", bg="#e3f2fd", command=lambda: update_bar.pack_forget())
+
     import hebrew_ui
     notice = hebrew_ui.DisplayVar(root)
     notice.set(L("Use this software at your own risk. The developer is not responsible for the results.",
@@ -856,22 +862,86 @@ def main(keep=None):
 
     build_search()
 
+    def check_updates(force=False):
+        """פעם ביום, ברקע: עץ Y, עץ mtDNA, רשימות הקבוצות והתוכנה. אם יש משהו חדש - שורה אחת בראש החלון"""
+        import threading
+        import updates
+        import mtda_core
+        if not force and not updates.due(DATA_DIR):
+            return
+        if "y" not in parts or not parts["mt"]["is_ready"]() or parts["y"].yfull_tree_data is None:
+            root.after(5000, lambda: check_updates(force))
+            return
+        args = (DATA_DIR, APP_VERSION, parts["y"].yfull_tree_data.version, parts["mt"]["state"]["mtree"].version,
+                {"ab_groups_snp.csv": parts["y"].ab_groups_snp_path, "mb_groups.csv": mtda_core.mb_groups_path()})
+        box = {}
+        threading.Thread(target=lambda: box.update(found=updates.check(*args)), daemon=True).start()
+
+        def done():
+            if "found" not in box:
+                root.after(500, done)
+                return
+            show_updates(box["found"], force)
+        done()
+
+    def show_updates(found, told=False):
+        import updates
+        import webbrowser
+        side = "right" if he else "left"
+        for w in (update_text, update_action, update_close):
+            w.pack_forget()
+        if found.get("app"):
+            update_text.config(text=L(f"A new version of the program is available ({found['app']}).",
+                                      f"יש גרסה חדשה של התוכנה ({found['app']})."))
+            update_action.config(text=L("To the download page", "לעמוד ההורדה"), command=lambda: webbrowser.open_new(updates.DOWNLOAD_PAGE))
+        elif found.get("y") or found.get("mt") or found.get("lists"):
+            what = []
+            if found.get("y") or "ab_groups_snp.csv" in found.get("lists", []):
+                what.append(L("the Y-DNA tree / paternal groups", "עץ ה־Y / קבוצות אבותינו"))
+            if found.get("mt") or "mb_groups.csv" in found.get("lists", []):
+                what.append(L("the mtDNA tree / maternal groups", "עץ ה־mtDNA / קבוצות אמותינו"))
+            update_text.config(text=L("An update is available: ", "יש עדכון: ") + L(" and ", " ו") .join(what))
+
+            def apply():
+                update_bar.pack_forget()
+                if "mb_groups.csv" in found.get("lists", []):
+                    import mtda_core
+                    try:
+                        updates.download_lists(["mb_groups.csv"], {"mb_groups.csv": mtda_core.mtda_dir_path})
+                    except Exception as e:
+                        messagebox.showerror(L("Update", "עדכון"), str(e), parent=root)
+                if found.get("y") or "ab_groups_snp.csv" in found.get("lists", []):
+                    parts["y"].update_required_files()
+                if found.get("mt"):
+                    parts["mt"]["update_files"]()
+            update_action.config(text=L("Update now", "עדכן עכשיו"), command=apply)
+        else:
+            if told:
+                messagebox.showinfo(L("Updates", "עדכונים"), L("Everything is up to date.", "הכל מעודכן."), parent=root)
+            return
+        update_close.pack(side="left" if he else "right", padx=4)
+        update_text.pack(side=side, padx=8, pady=3)
+        update_action.pack(side=side, padx=4, pady=2)
+        update_bar.pack(fill="x", after=menubar)
+
     def show_about():
         import help_window
         bin_dir = Path(__file__).resolve().parent / "cram_assets" / "bin"
         text = L(
             f"{DISPLAY_NAME} {APP_VERSION} ({build_kind(L)})\nBy Dr. Simcha-Gershon Bohrer (PhD)\n\n"
             "Finds the branch of the direct paternal line (Y-DNA) and of the direct maternal line (mtDNA) from a DNA file.\n\n"
-            "Privacy: everything is calculated on your computer. The program uses the internet only to check for a newer "
-            "tree version, and - only after you agree - to download a missing reference sequence for a CRAM file "
-            "(only its MD5 identifier is sent).\n\n"
+            "Privacy: everything is calculated on your computer. The program uses the internet only to check once a day "
+            "for updates (version numbers and the public group lists), to download updates when you ask, and - only after "
+            "you agree - to download a missing reference sequence for a CRAM file (only its MD5 identifier is sent). "
+            "Nothing from your DNA file is sent.\n\n"
             "Data: YFull YTree and MTree, FTDNA Discover, the Jewish groups lists of JewishDNA (jewishdna.net) and Avotaynu Online.\n\n"
             f"Components: samtools and HTSlib (MIT/Expat license; license texts in {bin_dir}), yclade, networkx, tk-hebrew-fix.\n\n"
             "The results are estimates only. Use at your own risk.",
             f"{DISPLAY_NAME} {APP_VERSION} ({build_kind(L)})\nמאת ד\"ר שמחה־גרשון בורר\n\n"
             "התוכנה מוצאת את הענף בקו האבהי הישיר (Y-DNA) ובקו האימהי הישיר (mtDNA) מתוך קובץ דנ״א.\n\n"
-            "פרטיות: הכל מחושב במחשב שלך. התוכנה משתמשת באינטרנט רק כדי לבדוק אם יש גרסה חדשה של העץ, "
-            "ורק באישורך - כדי להוריד רצף ייחוס חסר לקובץ CRAM (נשלח רק המזהה MD5 שלו).\n\n"
+            "פרטיות: הכל מחושב במחשב שלך. התוכנה משתמשת באינטרנט רק כדי לבדוק פעם ביום אם יש עדכונים (מספרי גרסה "
+            "ורשימות הקבוצות הציבוריות), כדי להוריד עדכון כשתבקש, ורק באישורך – כדי להוריד רצף ייחוס חסר לקובץ CRAM "
+            "(נשלח רק המזהה MD5 שלו). שום מידע מקובץ הדנ״א שלך לא נשלח.\n\n"
             "נתונים: העצים של YFull ‏(YTree ו־MTree), FTDNA Discover, רשימות הקבוצות היהודיות של JewishDNA ‏(jewishdna.net) ושל Avotaynu Online.\n\n"
             f"רכיבים: samtools ו־HTSlib (רישיון MIT/Expat; נוסח הרישיון בתיקייה {bin_dir}), yclade, networkx, tk-hebrew-fix.\n\n"
             "התוצאות הן הערכה בלבד. השימוש באחריות המשתמש.")
@@ -929,9 +999,10 @@ def main(keep=None):
                       None,
                       (L("mtDNA candidate branches table (experts)", "טבלת ענפים מועמדים mtDNA (למומחים)"), experts),
                       (L("mtDNA details (experts)", "פירוט mtDNA (למומחים)"), lambda: (notebook.select(f_mt), mt("details")()))],
-            "data": [(L("Update the Y-DNA tree and files", "עדכון העץ והקבצים של Y-DNA"), y("update_required_files")),
+            "data": [(L("Check for updates", "בדיקת עדכונים"), lambda: check_updates(force=True)),
+                     None,
+                     (L("Update the Y-DNA tree and files", "עדכון העץ והקבצים של Y-DNA"), y("update_required_files")),
                      (L("Update the mtDNA tree and files", "עדכון העץ והקבצים של mtDNA"), mt("update_files")),
-                     (L("Edit the Jewish maternal groups list...", "עריכת רשימת קבוצות אמותינו..."), mt("edit_groups")),
                      None,
                      (L("Open the data folder", "פתיחת תיקיית הנתונים"), lambda: open_path(DATA_DIR)),
                      (L("Slowdown log (to send to the developer)", "יומן האטות (לשליחה למפתח)"), lambda: freeze_log.open_log(root, he)),
@@ -980,6 +1051,7 @@ def main(keep=None):
         parts["y"] = yda_gui
         fill_menus()
         root.after(1500, update_home)
+        root.after(8000, check_updates)
 
         def ready(n=0):
             # מוכן כששני החלקים סיימו להיטען (העץ של mtDNA נטען אחרי שהחלון נבנה)

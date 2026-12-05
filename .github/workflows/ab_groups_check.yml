@@ -1,0 +1,25 @@
+name: Avotaynu groups vs. YFull tree
+# אחרי העדכון החודשי של העץ (ב-1 בחודש): כל קבוצה צריכה להימצא בעץ החדש. אם לא - הבדיקה נכשלת ומציגה רשימה
+on:
+  schedule:
+    - cron: '0 6 3 * *'
+  push:
+    branches: [main]
+    paths: ["required_files/ab_groups_snp.csv", "tests/check_ab_groups.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Data files (the newest tree)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/get_release_data.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install yclade networkx
+      - run: python tests/check_ab_groups.py

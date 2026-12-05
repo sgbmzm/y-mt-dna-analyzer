@@ -135,6 +135,7 @@ jobs:
           --add-data required_files/yda_yfull_tree.json:. \
           --add-data required_files/yda_yfull_tree_version.txt:. \
           --add-data required_files/ab_groups_snp.csv:. \
+          --add-data required_files/mb_groups.csv:. \
           --add-data required_files/Msnps_hg19.vcf.gz:. \
           --add-data required_files/Msnps_hg38.vcf.gz:. \
           --add-data cram_assets:cram_assets \
@@ -166,6 +167,7 @@ jobs:
         --add-data required_files/yda_yfull_tree.json${{ matrix.sep }}. \
         --add-data required_files/yda_yfull_tree_version.txt${{ matrix.sep }}. \
         --add-data required_files/ab_groups_snp.csv${{ matrix.sep }}. \
+        --add-data required_files/mb_groups.csv${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
         --add-data cram_assets${{ matrix.sep }}cram_assets \
@@ -282,6 +284,7 @@ jobs:
         --add-data required_files/yda_yfull_tree.json${{ matrix.sep }}. \
         --add-data required_files/yda_yfull_tree_version.txt${{ matrix.sep }}. \
         --add-data required_files/ab_groups_snp.csv${{ matrix.sep }}. \
+        --add-data required_files/mb_groups.csv${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
         --add-data cram_assets${{ matrix.sep }}cram_assets \

@@ -77,7 +77,7 @@ The HG38 reference file is updated every day with new variant names.
 You can re-download and update all files needed for the software, including the references, through the menu.
 
 The Yclade column also contains information for the "Avotaynu" branch, i.e. the AB where the corresponding branch is located, or information about ABs that are below the corresponding branch in the case that the corresponding branch is an ancient branch.
-If (A) appears next to AB, this means that there are Ashkenazim in this branch (but maybe others too).
+Next to each AB the communities of its members are shown (Ashkenazi, Sephardic, Mizrahi...), as in the table of jewishdna.net. No community means it was not reported.
 
 How "in AB" is decided:
 The Jewish branch of each AB is the most specific branch known for it. On jewishdna.net the branch appears both in the group name and in the links to the YFull tree; when the SNP in the group name is below the linked branch, the branch of the name is used.
@@ -158,7 +158,7 @@ https://github.com/sgbmzm/y-mt-dna-analyzer/tree/main
 אפשר להוריד מחדש ולעדכן את כל הקבצים שהתוכנה צריכה, כולל הרפרנסים, דרך התפריט.
 
 בעמודה Yclade יש גם מידע על קבוצת "אבותינו" (AB): באיזו AB נמצא הענף, או אילו AB נמצאות בתתי-הענפים שלו, כשהענף עתיק.
-אם מופיע (A) ליד AB, יש בענף הזה אשכנזים (ואולי גם אחרים).
+ליד כל AB מופיעות העדות של חבריה (אשכנזים, ספרדים, מזרחיים...), כמו בטבלה של jewishdna.net. אם לא מופיעה עדה - היא לא צוינה.
 
 איך נקבע "בתוך AB":
 הענף היהודי של כל AB הוא הענף המדויק ביותר שידוע לה. באתר jewishdna.net הענף מופיע גם בשם הקבוצה וגם בקישורים לעץ של YFull. כשה-SNP שבשם הקבוצה נמצא מתחת לענף שבקישור, משתמשים בענף שבשם.
@@ -645,9 +645,9 @@ def get_ab_from_clade(clade: str, ab_data, yfull_tree_data):
         elif any(c in final_clean for c in clade_sub_clades):
             found["above"].append(row)
     
-    # A אומרת שיש בקבוצה הזו אשכנזים
+    # העדות של כל קבוצה במילים (בלי פסיקים בתוך שם - split_ab_string מפצל לפי פסיקים)
     def names(rows, with_age=False):
-        return ", ".join(f"{r['AB-Group']}{'(A)' if 'A' in r['Communities'] else ''}"
+        return ", ".join(f"{r['AB-Group']}{communities_text(r['Communities'])}"
                          + (f" ~{r['jewish_age']}y" if with_age and r.get('jewish_age') is not None else "") for r in rows)
     
     # הקטגוריה שמוצגת והקבוצות שלה (עבור שורת הסיכום וההערות)
@@ -1045,6 +1045,7 @@ def ab_window(name, category, verdict, technical_lines):
     """חלון הקבוצות של הקו האבהי: (מצב, כותרת, מה זה אומר, פרטים טכניים) - בשפה פשוטה"""
     state = {"in": "in", "maybe": "maybe", "between": "unknown", "above": "unknown"}.get(category, "none")
     headline = verdict[:1].upper() + verdict[1:]
+    meaning = {"above": "unknown", "between": "unknown"}.get(category, category)
     meaning = {
         "in": T("Avotaynu groups are groups of Jewish families whose direct paternal line goes back to a common ancestor. "
                 "Your branch is inside one of them, so your direct paternal line probably belongs to it too.",
@@ -1059,12 +1060,27 @@ def ab_window(name, category, verdict, technical_lines):
                  "ancestry - only that your direct paternal line is not in a known Jewish group.",
                  "הענף שלך ישן יותר, והקבוצה היהודית התפצלה ממנו מאוחר יותר. זה לא שולל מוצא יהודי – רק שהקו האבהי הישיר שלך "
                  "לא נמצא בקבוצה יהודית מוכרת."),
-    }.get(category, T("No Jewish group is known for your branch. This does not rule out Jewish ancestry - only that there "
+    }.get(meaning, T("No Jewish group is known for your branch. This does not rule out Jewish ancestry - only that there "
                       "is no known group for this branch.",
                       "לענף שלך לא ידועה קבוצה יהודית. זה לא שולל מוצא יהודי – רק שאין קבוצה מוכרת לענף הזה."))
     technical = "\n".join(technical_lines + [T("Data of JewishDNA (jewishdna.net), with Avotaynu Online",
                                                "הנתונים: JewishDNA ‏(jewishdna.net), עם Avotaynu Online")])
     return state, headline, meaning, technical
+
+
+# האותיות בעמודה Communities, לפי המקרא של jewishdna.net (Jewishtable.html). Y - לפי הטבלה הנפרדת של יהודי תימן.
+# K - לא מופיעה במקרא, ולכן לא מוצגת כעדה
+COMMUNITIES = {
+    "A": ("Ashkenazi", "אשכנזים"), "S": ("Sephardic", "ספרדים"), "M": ("Mizrahi", "מזרחיים"), "Y": ("Yemenite", "תימנים"),
+    "I": ("Iberian descendants", "צאצאים בחצי האי האיברי"), "R": ("Romaniote", "רומניוטים"), "J": ("Indian Jews", "יהודי הודו"),
+    "B": ("Bukharian", "בוכרים"), "C": ("Mountain Jews", "יהודי ההרים"), "G": ("Samaritans", "שומרונים"),
+}
+
+
+def communities_text(codes):
+    """' (אשכנזים / ספרדים)' לפי קודי העדות, או '' אם לא צוינו"""
+    words = [T(*COMMUNITIES[c]) for c in (x.strip() for x in str(codes or "").split(",")) if c in COMMUNITIES]
+    return f" ({' / '.join(words)})" if words else ""
 
 
 AB_SUMMARY = {

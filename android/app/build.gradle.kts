@@ -72,7 +72,7 @@ val copyCore by tasks.registering(Copy::class) {
 val copyData by tasks.registering(Copy::class) {
     from("../../required_files") {
         include("yda_yfull_tree.json", "yda_yfull_tree_version.txt", "ab_groups_snp.csv", "Msnps_hg19.vcf.gz", "Msnps_hg38.vcf.gz",
-                "mtda_mtree.json", "mtda_mtree_version.txt", "mtda_population_summary.csv")
+                "mtda_mtree.json", "mtda_mtree_version.txt", "mtda_population_summary.csv", "mb_groups.csv")
     }
     // כלי האריזה של אנדרואיד פותח קבצי gz. ומוחק את הסיומת. לכן מוסיפים להם סיומת dat., והאפליקציה מורידה אותה בהעתקה
     rename("(.*\\.gz)$", "$1.dat")

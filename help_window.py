@@ -77,12 +77,12 @@ def groups_window(master, he, title, state, headline, meaning, link_text, link_c
         shown[0] = not shown[0]
         if shown[0]:
             details.pack(fill="both", expand=True, pady=(10, 0))
-            more.config(text="הסתר פרטים טכניים" if he else "Hide technical details")
+            more.config(text="הסתר פרטים נוספים" if he else "Hide more details")
         else:
             details.pack_forget()
-            more.config(text="פרטים טכניים (למומחים)" if he else "Technical details (experts)")
+            more.config(text="פרטים נוספים (למומחים)" if he else "More details (experts)")
 
-    more = tk.Button(row, text="פרטים טכניים (למומחים)" if he else "Technical details (experts)", command=toggle)
+    more = tk.Button(row, text="פרטים נוספים (למומחים)" if he else "More details (experts)", command=toggle)
     if technical.strip():
         more.pack(side=side, padx=6)
     t = tk.Text(details, height=10, wrap="none" if he else "word", font=FONT, padx=8, pady=6)
