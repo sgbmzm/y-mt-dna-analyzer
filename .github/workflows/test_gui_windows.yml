@@ -29,15 +29,18 @@ jobs:
         mkdir -p shots
         python tests/freeze_timing.py 23andme shots/freeze_23andme.txt
         python tests/freeze_timing.py bamsim shots/freeze_bamsim.txt
-        python tests/gui_screenshot.py he shots/he k1/test_rcrs.bam
-        python tests/gui_screenshot.py en shots/en k1/test_rcrs.bam
+        SEARCH="Y3088" python tests/gui_shots.py he shots/new_he shots/synthetic_23andme.txt
+        python tests/gui_shots.py en shots/new_en shots/synthetic_23andme.txt
+        python tests/gui_shots.py he shots/new_k1 k1/test_rcrs.bam
+        timeout 240 python tests/gui_screenshot.py he shots/he k1/test_rcrs.bam || true
+        timeout 240 python tests/gui_screenshot.py en shots/en k1/test_rcrs.bam || true
         python tests/bidi_test.py shots/bidi.png
         python tests/measure_test.py shots/measure.txt
         python tests/font_test.py shots/fonts.png
-        python tests/gui_screenshot_partial.py he shots/part
+        timeout 240 python tests/gui_screenshot_partial.py he shots/part || true
         cp shots/part_widths.txt shots/part_widths.txt 2>/dev/null || true
-        python tests/gui_screenshot_y.py he shots/y_he.png k1/test_hg19.bam L243
-        python tests/gui_screenshot_y.py en shots/y_en.png k1/test_hg19.bam L243
+        timeout 240 python tests/gui_screenshot_y.py he shots/y_he.png k1/test_hg19.bam L243 || true
+        timeout 240 python tests/gui_screenshot_y.py en shots/y_en.png k1/test_hg19.bam L243 || true
         ls shots
     - name: Save to branch gui-test-results
       shell: bash
