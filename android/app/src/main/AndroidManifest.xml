@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- אין הרשאת אינטרנט: הכל מחושב בטלפון ושום מידע לא נשלח. הקישורים נפתחים בדפדפן -->
+    <!-- הכל מחושב בטלפון ושום מידע מהדגימה לא נשלח. האינטרנט משמש רק להורדת רצף ייחוס חסר ל-CRAM מ-EBI,
+         אחרי הודעה ואישור של המשתמש (נשלח רק ה-MD5 של הרצף). הקישורים נפתחים בדפדפן -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Y-mt DNA Analyzer"
         android:icon="@android:drawable/ic_menu_search"

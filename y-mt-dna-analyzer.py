@@ -194,7 +194,8 @@ def main(keep=None):
         def poll():
             try:
                 while True:
-                    phase.config(text=stages[updates.get_nowait()])
+                    message = updates.get_nowait()
+                    phase.config(text=stages.get(message, message))
             except Empty:
                 pass
             timer.config(text=elapsed_label(started))
@@ -324,7 +325,45 @@ def main(keep=None):
                      "אין מקום בכונן הקבצים הזמניים. פנה מקום ל־BAM המחולץ ולקובצי הייחוס.")
         return str(error)
 
-    def open_cram(path, reference=None):
+    ref_cache = Path(DATA_DIR) / "cram_reference_cache"  # רצפי ייחוס שהורדו מ-EBI (נשמרים לפעם הבאה)
+
+    def offer_download(path, missing, reference):
+        """רצפי ייחוס חסרים: הודעה, ורק באישור המשתמש - הורדה מהשרת הציבורי של EBI"""
+        size = sum(m["LN"] for m in missing) / 1e6
+        names = ", ".join(m["SN"] for m in missing)
+        if not messagebox.askyesno("CRAM", L(
+                f"To read this CRAM, reference sequences that are not in the program are needed: {names} "
+                f"(about {size:,.0f} MB).\n\nDownload them now from the public reference server of EBI (ebi.ac.uk)?\n"
+                "Only the identifier (MD5) of each reference sequence is sent - nothing from your DNA file. "
+                "Each sequence is checked by its MD5 and kept for next time.",
+                f"כדי לקרוא את ה־CRAM הזה צריך רצפי ייחוס שאינם בתוכנה: {names} (בערך {size:,.0f} MB).\n\n"
+                "להוריד אותם עכשיו מהשרת הציבורי של EBI (ebi.ac.uk)?\n"
+                "נשלח רק המזהה (MD5) של כל רצף ייחוס - שום דבר מקובץ הדנ״א שלך. "
+                "כל רצף נבדק לפי ה־MD5 שלו ונשמר לפעם הבאה."), parent=root):
+            return False
+        cancelled = Event()
+
+        def task(progress):
+            for number, item in enumerate(missing, 1):
+                progress(L(f"Downloading reference {number} of {len(missing)} from EBI: {item['SN']}",
+                           f"מוריד רצף ייחוס {number} מתוך {len(missing)} מ־EBI: {item['SN']}"))
+                cram_import.fetch_reference(item["M5"], ref_cache, cancelled)
+
+        def done(future, started):
+            try:
+                future.result()
+            except CancelledError:
+                status.note(L("Download cancelled.", "ההורדה בוטלה."))
+                return
+            except Exception as error:
+                messagebox.showerror("EBI", L("The download failed: ", "ההורדה נכשלה: ") + str(error), parent=root)
+                return
+            open_cram(path, reference, downloaded=True)
+
+        file_operation("EBI", path, task, done, cancelled=cancelled)
+        return True
+
+    def open_cram(path, reference=None, downloaded=False):
         base = Path(__file__).resolve().parent / "cram_assets"
         executable = cram_executable()
         if not executable.is_file():
@@ -342,6 +381,14 @@ def main(keep=None):
                 temporary.cleanup()
                 status.file_label.config(text=Path(path).name)
                 status.note(L("CRAM import cancelled.", "טעינת ה־CRAM בוטלה."))
+                return
+            except cram_import.MissingReference as error:
+                temporary.cleanup()
+                if not downloaded and offer_download(path, error.missing, reference):
+                    return
+                if reference is None and offer_reference(path, str(error)):
+                    return
+                messagebox.showerror("CRAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
             except Exception as error:
                 temporary.cleanup()
@@ -361,7 +408,10 @@ def main(keep=None):
             details = (result["build"] or L("Genome build unknown", "הרכבת הגנום לא זוהתה")) + "\n" + details
             details += "".join(f"\n{key}: {item['verification']}" for key, item in result["status"].items()
                                if item.get("verification") and key in ("Y", "MT"))
-            if reference is None and any(result["status"][key]["state"] == "reference" for key in ("Y", "MT")):
+            if result.get("missing") and not downloaded and offer_download(path, result["missing"], reference):
+                temporary.cleanup()
+                return
+            if reference is None and any(result["status"][key].get("state") == "reference" for key in ("Y", "MT")):
                 if offer_reference(path, details):
                     temporary.cleanup()
                     return
@@ -378,7 +428,7 @@ def main(keep=None):
 
         file_operation("CRAM", path, lambda progress: cram_import.extract(
             path, temporary.name, base / "ref", executable, progress, local_reference=reference,
-            cancelled=cancelled), finish, cancelled=cancelled)
+            cancelled=cancelled, downloaded=ref_cache), finish, cancelled=cancelled)
 
     def offer_reference(path, details):
         if not messagebox.askyesno("CRAM", details + "\n\n" +

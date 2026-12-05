@@ -89,7 +89,7 @@ jobs:
     - name: Install mtda common dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install platformdirs yclade networkx "tk-hebrew-fix>=0.5.2"
+        pip install platformdirs yclade networkx "tk-hebrew-fix>=0.5.2" certifi
 
     - name: Install pillow and pyinstaller
       run: |
@@ -118,6 +118,8 @@ jobs:
 
     - name: CRAM import test
       shell: bash
+      env:
+        CRAM_NETWORK_TEST: "1"
       run: python tests/cram_plus_smoke.py
 
     # ---- Mac: אפליקציה רגילה (.app) ----

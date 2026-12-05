@@ -21,7 +21,11 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - mtDNA: coverage line with depth at 1x / 5x / 10x / 30x. Y-DNA (BAM): number of target positions with reads / calls.
 - Jewish groups (Avotaynu / maternal) moved to their own window, opened by a button under the result.
 - The terms-of-use window at startup was replaced by a short notice at the top of the main window.
-- Android: no copy of a CRAM that does not fit in the free storage (clear message instead).
+- Android: the CRAM (and its CRAI, which can be chosen together with it) is read directly, without copying it to the
+  phone. Only when that is not possible (for example a file in the cloud) is it copied, after a free-space check.
+- Missing reference sequences for a CRAM: after a message and the user's approval, they are downloaded from the public
+  EBI reference server (only the MD5 of each sequence is sent), checked by MD5 and kept for next time. Android now has
+  the internet permission for this only.
 - Android, Y-DNA result like the desktop: the Jewish-group headline with the new wording (branch too old / younger
   sub-branches, no more "Above N Jewish groups"), a green line when the SNPs support the branch, a red warning only for
   a real contradiction, the two possibilities when the negatives disagree (the links open the common branch and ask

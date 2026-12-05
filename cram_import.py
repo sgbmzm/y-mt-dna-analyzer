@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from concurrent.futures import CancelledError
@@ -41,7 +42,76 @@ def genome_build(sequences):
     return next(iter(builds)) if len(builds) == 1 else None
 
 
-def run_samtools(executable, *args, cwd=None, env=None, cancelled=None):
+EBI_URL = "https://www.ebi.ac.uk/ena/cram/md5/"
+
+
+class MissingReference(RuntimeError):
+    """The CRAM needs reference sequences that are not here. missing: [{"SN", "LN", "M5"}]"""
+    def __init__(self, message, missing):
+        super().__init__(message)
+        self.missing = missing
+
+
+def is_fd_path(path):
+    """/proc/self/fd/N (Android: a file opened by the system picker, read without copying)"""
+    return str(path).startswith("/proc/self/fd/")
+
+
+def absolute(path):
+    path = Path(path)
+    return path if is_fd_path(path) else path.resolve()
+
+
+def store_reference(stream, md5, cache, cancelled=None):
+    """Store one reference sequence (from EBI or another stream) only if its MD5 matches. Returns the file."""
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    target = cache / md5
+    if target.is_file():
+        return target
+    partial = cache / (md5 + ".part")
+    digest = hashlib.md5()
+    try:
+        with partial.open("wb") as out:
+            while chunk := stream.read(1 << 20):
+                if cancelled is not None and cancelled.is_set():
+                    raise CancelledError()
+                chunk = chunk.translate(None, b" \t\r\n").upper()
+                digest.update(chunk)
+                out.write(chunk)
+        if digest.hexdigest() != md5:
+            raise ValueError("The downloaded reference does not match its MD5: " + md5)
+        os.replace(partial, target)
+    finally:
+        partial.unlink(missing_ok=True)
+    return target
+
+
+def store_reference_file(path, md5, cache):
+    with open(path, "rb") as stream:
+        return str(store_reference(stream, md5, cache))
+
+
+def fetch_reference(md5, cache, cancelled=None):
+    """Download one sequence from the public EBI reference server. Only the MD5 of the reference is sent."""
+    import ssl
+    from urllib.request import urlopen
+    try:
+        import certifi
+        context = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        context = ssl.create_default_context()
+    last = None
+    for attempt in range(3):
+        try:
+            with urlopen(EBI_URL + md5, timeout=60, context=context) as response:
+                return store_reference(response, md5, cache, cancelled)
+        except (OSError, ValueError) as error:  # URLError is an OSError
+            last = error
+    raise last
+
+
+def run_samtools(executable, *args, cwd=None, env=None, cancelled=None, pass_fds=()):
     env = dict(os.environ if env is None else env)
     if "LD_LIBRARY_PATH_ORIG" in env:
         env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
@@ -50,7 +120,7 @@ def run_samtools(executable, *args, cwd=None, env=None, cancelled=None):
     command = [str(executable), *map(str, args)]
     with subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                          errors="replace",
+                          errors="replace", pass_fds=tuple(pass_fds),
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as process:
         while True:
             if cancelled is not None and cancelled.is_set():
@@ -184,13 +254,20 @@ def android_stage():
 def inspect_bam_android(path, executable):
     return json.dumps(inspect_bam(path, executable, set_android_stage))
 
-def extract(source, work, assets, executable, progress=lambda message: None, local_reference=None, cancelled=None):
-    source, work, assets = map(lambda p: Path(p).resolve(), (source, work, assets))
+def extract(source, work, assets, executable, progress=lambda message: None, local_reference=None, cancelled=None,
+            index=None, downloaded=None, pass_fds=()):
+    """index: the CRAI when it is not next to the CRAM (Android). downloaded: folder of references saved from EBI."""
+    source = absolute(source)
+    work, assets = map(lambda p: Path(p).resolve(), (work, assets))
     executable = Path(executable).resolve()
     with source.open("rb") as stream:
         if stream.read(4) != b"CRAM":
             raise ValueError("The selected file is not a CRAM file.")
-    source, index = stage_windows_input(source, work, ".cram", ".crai")
+    if is_fd_path(source):
+        index = absolute(index) if index else None
+    else:
+        source, found = stage_windows_input(source, work, ".cram", ".crai")
+        index = absolute(index) if index else found
     ref_dir = work / "ref"
     ref_dir.mkdir()
     env = dict(os.environ, REF_PATH=str(Path("ref") / "%s"),
@@ -198,11 +275,19 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
     def run(*args):
         relative = [arg.relative_to(work) if isinstance(arg, Path) and arg.is_relative_to(work) else arg
                     for arg in args]
-        return run_samtools(executable, *relative, cwd=work, env=env, cancelled=cancelled)
+        return run_samtools(executable, *relative, cwd=work, env=env, cancelled=cancelled, pass_fds=pass_fds)
 
     progress("header")
     header = run("view", "-H", source)
     sequences = sequence_dictionary(header)
+    # references downloaded earlier (EBI): every sequence of the header that is in the folder, checked by its name = MD5
+    available = set()
+    if downloaded and Path(downloaded).is_dir():
+        for tags in sequences:
+            md5 = tags.get("M5", "").lower()
+            if md5 and (Path(downloaded) / md5).is_file():
+                link_or_copy(Path(downloaded) / md5, ref_dir / md5)
+                available.add(md5)
     names, status = {}, {}
     build = genome_build(sequences)
     fallback = None
@@ -238,6 +323,10 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
             continue
         tags = matches[0]
         md5 = tags.get("M5", "").lower()
+        if md5 in available:
+            names[label] = tags["SN"]
+            status[label] = {"verification": "EBI · MD5 " + md5}
+            continue
         candidates = [variant for variant in variants if str(variant[1]) == tags.get("LN")
                       and (not md5 or variant[2] == md5)]
         if fallback and tags["SN"] not in reference_sequences and len(candidates) != 1:
@@ -263,8 +352,15 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
         names[label] = tags["SN"]
         status[label] = {"verification": verification}
 
+    def missing_entry(tags):
+        return {"SN": tags["SN"], "LN": int(tags.get("LN", 0)), "M5": tags["M5"].lower()}
+
+    missing = [missing_entry(tags) for label, tags in
+               ((label, next((t for t in sequences if t.get("M5", "").lower() == item.get("md5")), None))
+                for label, item in status.items() if item.get("state") == "reference" and item.get("md5", "—") != "—")
+               if tags]
     if not names:
-        return {"status": status, "bam": None, "build": build}
+        return {"status": status, "bam": None, "build": build, "missing": missing}
 
     temporary_index = work / "source.crai"
     def make_index():
@@ -291,6 +387,15 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
         if index != temporary_index and "index" in str(error).lower():
             decode(make_index())
         else:
+            # which sequences the decoder could not find (CRAM slices with several chromosomes)
+            ids = {int(i) for i in re.findall(r"reference (?:found )?for id (\d+)", str(error))}
+            names_needed = set(re.findall(r'Unable to fetch reference (\S+?):\d+-\d+|populate reference "([^"]+)"', str(error)))
+            names_needed = {name for pair in names_needed for name in pair if name}
+            needed = [tags for i, tags in enumerate(sequences) if i in ids or tags.get("SN") in names_needed]
+            needed = [missing_entry(tags) for tags in needed
+                      if tags.get("M5") and tags["M5"].lower() not in available]
+            if needed and fallback is None:
+                raise MissingReference(str(error), needed) from error
             raise RuntimeError(f"{error}\nAn exact local reference FASTA may be required, "
                                "including for CRAM slices containing other chromosomes.") from error
     progress("output-index")
@@ -298,11 +403,17 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
     counts = idxstats(run("idxstats", bam))
     for label, name in names.items():
         status[label].update(state="count", count=counts[name])
-    return {"status": status, "bam": str(bam) if any(counts[name] for name in names.values()) else None, "build": build}
+    return {"status": status, "bam": str(bam) if any(counts[name] for name in names.values()) else None, "build": build,
+            "missing": missing}
 
 
-def extract_android(source, work, assets, executable, local_reference=None):
-    return json.dumps(extract(source, work, assets, executable, set_android_stage, local_reference))
+def extract_android(source, work, assets, executable, local_reference=None, index=None, downloaded=None, fds=""):
+    pass_fds = tuple(int(fd) for fd in fds.split(",") if fd)
+    try:
+        return json.dumps(extract(source, work, assets, executable, set_android_stage, local_reference,
+                                  index=index, downloaded=downloaded, pass_fds=pass_fds))
+    except MissingReference as error:
+        return json.dumps({"status": {}, "bam": None, "build": None, "missing": error.missing, "error": str(error)})
 
 
 def save_bam(source, destination):
