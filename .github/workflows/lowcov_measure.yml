@@ -1,0 +1,59 @@
+name: Low-coverage Y measurement (public 1000 Genomes data)
+# מדידה בלבד - לא משנה את התוכנה. מוריד רק את chrY של גברים מ-1000 Genomes (כיסוי 30x, GRCh38),
+# מחליש לכמה אחוזים, ובודק כמה עמוק ונכון מגיע הניתוח הנוכחי. התוצאה: בסיכום ההרצה ובענף lowcov-results
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: "1000 Genomes samples (the women are skipped)"
+        default: "HG00096 HG00101 NA19239 NA18486 NA18939 HG01112 HG03006 NA20502"
+permissions:
+  contents: write
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - name: Data files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/get_release_data.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq samtools
+          pip install platformdirs yclade networkx certifi
+      - name: Download chrY of the samples (only chrY, streamed from EBI)
+        run: |
+          set -x
+          mkdir -p bams
+          base=https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage
+          curl -sfL $base/1000G_2504_high_coverage.sequence.index -o idx1.txt || true
+          curl -sfL $base/additional_698_related/1000G_698_related_high_coverage.sequence.index -o idx2.txt || true
+          wc -l idx1.txt idx2.txt || true
+          for s in ${{ github.event.inputs.samples }}; do
+            url=$(grep -h -P "\t$s\t" idx1.txt idx2.txt | head -1 | cut -f1 | sed 's#^ftp://#https://#')
+            if [ -z "$url" ]; then echo "no CRAM for $s"; continue; fi
+            echo "$s -> $url"
+            samtools view -b -F 0x904 -o bams/$s.bam "$url" chrY || { echo "failed $s"; continue; }
+            n=$(samtools view -c bams/$s.bam)
+            echo "$s chrY reads: $n"
+            if [ "$n" -lt 200000 ]; then echo "$s: too few Y reads (a woman) - skipped"; rm -f bams/$s.bam; continue; fi
+            samtools index bams/$s.bam
+          done
+          ls -la bams
+      - name: Measure
+        run: python tests/lowcov_measure.py lowcov_results.md bams/*.bam
+      - name: Results
+        if: always()
+        run: |
+          [ -f lowcov_results.md ] && cat lowcov_results.md >> $GITHUB_STEP_SUMMARY
+          cp lowcov_results.md "$RUNNER_TEMP"/ 2>/dev/null || exit 0
+          git checkout --orphan lowcov-results
+          git rm -rqf . > /dev/null
+          cp "$RUNNER_TEMP"/lowcov_results.md .
+          git add lowcov_results.md
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Low-coverage measurement"
+          git push -f origin HEAD:lowcov-results
