@@ -240,6 +240,8 @@ last_ab_data = None # מחזיק את הנתונים עבור כל קבוצות 
 def reset_user():
     global last_clades, last_positive_snp_string, last_dna_file, last_dna_file_info, user_loaded
     global user_snps_dict, last_yfull_link, last_ftdna_link, last_ab_link, user_evidence
+    global last_quality
+    last_quality = None
     last_clades = []
     user_evidence = None
     user_snps_dict = {}
@@ -465,7 +467,8 @@ def _load_user_dna_file(file_path=None):
                                                    canonical_snps(user.negative_snps, yfull_tree_data)))
 
         user.display_name = display_name
-        global last_dna_display
+        global last_dna_display, last_quality
+        last_quality = user.quality()
         last_dna_display = display_name
         dna_loading_label.config(fg="blue", text=L(user.summary_text(), user.summary_text()))
         user_loaded = True
@@ -577,6 +580,8 @@ def _run_calculate_clade(Final_clade_index = 0):
         # פרגרופ (כל תתי-הענפים שנבדקו שליליים): כוכבית אחרי השם, כמו ב-Clade Finder. הקישורים - לענף עצמו
         global last_full_details, last_group_details
         last_group_details = result["group_details"]
+        global last_group_window
+        last_group_window = result.get("group_window")
         if conflict:
             for name, _y, _f, _ab in last_alternatives:
                 verdict, _ = _core.ab_verdict(name, last_ab_data, yfull_tree_data)
@@ -679,17 +684,22 @@ last_group_details = ""
 
 
 def show_avotaynu():
-    title = L("Avotaynu groups", "קבוצות אבותינו")
-    window = help_window.show_help(root.winfo_toplevel(), _core.LANG == "he",
-                                   [("", last_group_details)], title=title)
-    window.transient(root.winfo_toplevel())
-    window.grab_set()
-    if last_ab_link or any(a[3] for a in last_alternatives):
-        tk.Button(window, text=L("open AB in JewishDNA website"),
-                  command=lambda: open_result_links(3)).pack(side="bottom", pady=4)
+    if not last_group_window:
+        return
+    state, headline, meaning, technical = last_group_window
+    if last_alternatives:  # סתירה: שתי האפשרויות
+        technical += "".join(f"\n{name}: {_core.ab_verdict(name, last_ab_data, yfull_tree_data)[0]}" for name, *_ in last_alternatives)
+    link = (lambda: open_result_links(3)) if (last_ab_link or any(a[3] for a in last_alternatives)) else None
+    help_window.groups_window(root.winfo_toplevel(), _core.LANG == "he", GROUPS_BUTTON, state, headline, meaning,
+                              L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), link, technical)
+
+
+GROUPS_BUTTON = ""
+last_group_window = None
 
 
 last_dna_display = None
+last_quality = None
 last_home = {}
 COMBINED = False
 display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
@@ -957,7 +967,10 @@ def build(parent=None):
     # כפתורי לינקיף לעצים של y-dna. ולאתר גואיש דנא, וכפתור לשמירת תוצאות מלאות של yclade. # הגריד שלהם נמצא בפונקציית חישוב הקלייד
     btn_yfull = tk.Button(root, text=L("Open in YFull", "פתח ב־YFull"), command= lambda: open_result_links(1))
     btn_ftdna = tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command= lambda: open_result_links(2))
-    btn_ab = tk.Button(root, text=L("Avotaynu groups", "קבוצות אבותינו"), command=show_avotaynu)
+    global GROUPS_BUTTON
+    GROUPS_BUTTON = L("Check membership in Jewish groups\non the direct paternal line (AB)",
+                      "בדיקת השתייכות לקבוצות יהודיות\nבקו האבהי הישיר (AB)")
+    btn_ab = tk.Button(root, text=GROUPS_BUTTON, command=show_avotaynu)
     btn_save_results = tk.Button(root, text=L("Save branches to TXT", "שמור ענפים לקובץ TXT"), command=save_clades_to_file)
     # כל הפרטים של התוצאה בחלון נפרד (במסך הראשי רק התמצית)
     btn_details = tk.Button(root, text=L("All details of the result", "כל הפרטים של התוצאה"),

@@ -39,6 +39,58 @@ def _fill(t, text, he):
     t.config(state="disabled")
 
 
+GROUP_STATES = {  # סימן וצבע לכל מצב (אחיד בשני הקווים)
+    "in": ("✓", "#1b7f3b"), "maybe": ("?", "#1f4fa0"), "unknown": ("⚠", "#c05800"), "none": ("•", "gray30"),
+}
+
+
+def groups_window(master, he, title, state, headline, meaning, link_text, link_command, technical):
+    """חלון הקבוצות היהודיות: תשובה, מה זה אומר, הסתייגות, קישור, ולמטה פרטים טכניים (למומחים)"""
+    import ui_style
+    icon, color = GROUP_STATES.get(state, GROUP_STATES["none"])
+    win = tk.Toplevel(master)
+    win.title(title)
+    win.transient(master)
+    anchor, justify = ("e", "right") if he else ("w", "left")
+    body = tk.Frame(win, padx=18, pady=14)
+    body.pack(fill="both", expand=True)
+    tk.Label(body, text=f"{icon} {headline}", font=(ui_style.FONT, 13, "bold"), fg=color, wraplength=620,
+             justify=justify, anchor=anchor).pack(fill="x", pady=(0, 10))
+    tk.Label(body, text=meaning, wraplength=620, justify=justify, anchor=anchor).pack(fill="x")
+    tk.Label(body, text="זו הערכה בלבד, והיא לא הוכחה למוצא." if he else "This is an estimate only, not proof of ancestry.",
+             fg="gray35", font=ui_style.SMALL, anchor=anchor).pack(fill="x", pady=(8, 10))
+    row = tk.Frame(body)
+    row.pack(fill="x")
+    side = "right" if he else "left"
+    if link_command:
+        tk.Button(row, text=link_text, command=link_command).pack(side=side, padx=(0, 6))
+    details = tk.Frame(body)
+    shown = [False]
+
+    def toggle():
+        shown[0] = not shown[0]
+        if shown[0]:
+            details.pack(fill="both", expand=True, pady=(10, 0))
+            more.config(text="הסתר פרטים טכניים" if he else "Hide technical details")
+        else:
+            details.pack_forget()
+            more.config(text="פרטים טכניים (למומחים)" if he else "Technical details (experts)")
+
+    more = tk.Button(row, text="פרטים טכניים (למומחים)" if he else "Technical details (experts)", command=toggle)
+    if technical.strip():
+        more.pack(side=side, padx=6)
+    t = tk.Text(details, height=10, wrap="none" if he else "word", font=FONT, padx=8, pady=6)
+    t.pack(fill="both", expand=True)
+    t.tag_configure("rtl", justify="right")
+    hebrew_ui.text_box(t, he)
+    t._last_w = 0
+    t.bind("<Configure>", lambda e: (t.winfo_width() != t._last_w) and (setattr(t, "_last_w", t.winfo_width()) or _fill(t, technical, he)),
+           add="+")
+    tk.Button(win, text="סגור" if he else "Close", command=win.destroy).pack(side="bottom", pady=6)
+    win.geometry("700x380")
+    return win
+
+
 def show_help(master, he, sections, select=0, title=None):
     """sections: רשימה של (כותרת, טקסט). כמה חלקים - כל אחד בלשונית"""
     win = tk.Toplevel(master)

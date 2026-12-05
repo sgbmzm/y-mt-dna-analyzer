@@ -2563,6 +2563,66 @@ def mb_groups_segments(mtree, sample, results, full=False):
     return seg
 
 
+def mb_groups_window(mtree, sample, results):
+    """חלון הקבוצות של הקו האימהי: (מצב, כותרת, מה זה אומר, פרטים טכניים) - באותו מבנה כמו בקו האבהי"""
+    safe = (results.safe or results[0])
+    line = T(f"Your branch on the direct maternal line ({safe['name']})", f"הענף שלך בקו האימהי הישיר ({safe['name']})")
+    technical = "".join(t for t, _ in mb_groups_segments(mtree, sample, results, full=True)[1:]).strip("\n")
+    if too_broad(mtree, safe["idx"]) and not (sample.full or sample.source == "bam"):
+        return ("unknown", line + T(": this test is too partial to tell", ": הבדיקה הזו חלקית מדי כדי לדעת"),
+                T("The test covers too little of the mitochondrial DNA to reach the branches of the Jewish groups. "
+                  "A full mtDNA test can answer this.",
+                  "הבדיקה מכסה מעט מדי מהדנ״א המיטוכונדריאלי, ולכן לא מגיעה לענפים של הקבוצות היהודיות. "
+                  "בדיקת mtDNA מלאה יכולה לענות על השאלה."), technical)
+    ev = evaluate_mb_groups(mtree, sample, results)
+    verified = [x for x in ev["inside"] if x["kind"] == "verified"]
+    if verified:
+        it = verified[0]
+        return ("in", line + T(f" is in a verified Jewish group: {it['group']} ({it['haplogroup']})",
+                               f" נמצא בקבוצה יהודית מאומתת: {it['group']} ({it['haplogroup']})"),
+                T("Almost everyone known in this branch is Jewish, so your direct maternal line is probably Jewish too.",
+                  "כמעט כל מי שידוע בענף הזה יהודי, ולכן כנראה גם הקו האימהי הישיר שלך יהודי."), technical)
+    if ev["inside"]:
+        it = ev["inside"][0]
+        return ("maybe", line + T(f" is in {it['group']} ({it['haplogroup']})", f" נמצא ב־{it['group']} ({it['haplogroup']})"),
+                T("There are Jews in this group, but it does not show Jewish maternal ancestry for certain "
+                  "(not enough data, or also non-Jews). Details below.",
+                  "יש יהודים בקבוצה הזו, אבל היא לא מעידה בוודאות על מוצא אימהי יהודי (אין מספיק נתונים, או שיש בה גם "
+                  "לא־יהודים). הפרטים למטה."), technical)
+    if ev["possible"]:
+        return ("unknown", line + T(": maybe in a Jewish group - the file does not reach deep enough to tell",
+                                    ": אולי בקבוצה יהודית – הקובץ לא מגיע עמוק מספיק כדי לדעת"),
+                T("Jewish groups are found in the sub-branches of your branch. A more detailed test can tell if you are in one.",
+                  "בתתי־הענפים של הענף שלך יש קבוצות יהודיות. בדיקה מפורטת יותר יכולה לומר אם אתה באחת מהן."), technical)
+    return ("none", line + T(": no Jewish maternal group was found", ": לא נמצאה קבוצה אימהית יהודית"),
+            T("The list is mainly Ashkenazi, so this does not rule out Jewish ancestry - only that there is no known group "
+              "for this branch.",
+              "הרשימה בעיקר אשכנזית, ולכן זה לא שולל מוצא יהודי – רק שאין קבוצה מוכרת לענף הזה."), technical)
+
+
+def sample_quality(sample):
+    """איכות הנתונים במילים פשוטות: (רמה, טקסט) או None. רמה: low / medium / good / chip"""
+    if sample is None:
+        return None
+    if sample.source == "bam" and getattr(sample, "depth", None) is not None:
+        mean = sum(sample.depth) / 16569
+        level = "low" if mean < 3 else "medium" if mean < 15 else "good"
+        text = {"low": T(f"Data quality: low - about {mean:.1f} reads per position on average. The main branch is reliable; "
+                         "younger branches are less certain.",
+                         f"איכות הנתונים: נמוכה – בממוצע כ־{mean:.1f} קריאות לכל מיקום. הענף הראשי אמין, ענפים צעירים פחות ודאיים."),
+                "medium": T(f"Data quality: medium - about {mean:.0f} reads per position on average.",
+                            f"איכות הנתונים: בינונית – בממוצע כ־{mean:.0f} קריאות לכל מיקום."),
+                "good": T(f"Data quality: good - about {mean:.0f} reads per position on average.",
+                          f"איכות הנתונים: טובה – בממוצע כ־{mean:.0f} קריאות לכל מיקום.")}[level]
+        return level, text
+    if sample.source == "raw":
+        return "chip", T(f"Test type: chip - {sample.n_covered():,} scattered positions were tested. Good for the main branch; "
+                         "younger branches are usually not tested.",
+                         f"סוג הבדיקה: שבב – נבדקו {sample.n_covered():,} מיקומים מפוזרים. מתאים לענף הראשי; "
+                         "ענפים צעירים לרוב לא נבדקים.")
+    return None
+
+
 def maternal_group_result_segments(mtree, sample, results, full=True):
     safebranch = results.safe or results[0]
     if too_broad(mtree, safebranch["idx"]) and not (sample.full or sample.source == "bam"):
@@ -3398,33 +3458,51 @@ def plain_summary_segments(mtree, sample, results, include_groups=True, include_
         for rn, verdict in getattr(sample, "read_quality", []):
             quality.append((rn, verdict))
             if verdict == "POOR":
-                problems.append(T(f"Sanger read {rn}: poor quality - the result may be wrong.",
-                                  f"קריאת סנגר {rn}: איכות ירודה - ייתכן שהתוצאה שגויה."))
+                problems.append(T(f"Sanger read {rn} is of poor quality: some mutations may be read wrongly, so the branch is "
+                                  "less certain. If possible, ask the lab for a new reading.",
+                                  f"קריאת הסנגר {rn} באיכות ירודה: ייתכן שחלק מהמוטציות נקראו לא נכון, ולכן הענף פחות ודאי. "
+                                  "אם אפשר – כדאי לבקש מהמעבדה קריאה חוזרת."))
         if getattr(sample, "mid_read_noise", False):
-            problems.append(T("Part of the Sanger read is doubled - the bases there are less reliable.",
-                              "חלק מקריאת הסנגר כפול - הבסיסים שם פחות אמינים."))
+            problems.append(T("Part of the Sanger read is doubled (noise in the test). The mutations in that part are less "
+                              "reliable; the rest of the result is not affected.",
+                              "חלק מקריאת הסנגר כפול (רעש בבדיקה). המוטציות באזור הזה פחות אמינות; שאר התוצאה לא מושפעת."))
     marks = path_marks(mtree, sample, best["idx"])
     minus = [m.raw for n, m, mark in marks if mark == "-" and mtree.occurrences.get(m.pos, 0) < 20]
     if minus:
-        problems.append(T(f"Expected but not found: {', '.join(minus[:6])} (if there are many, the result is less certain).",
-                          f"צפויות ולא נמצאו: {', '.join(minus[:6])} (אם יש הרבה, התוצאה פחות ודאית)."))
+        problems.append(T(f"{len(minus)} mutation(s) that this branch should have were not found in the file. With one or two "
+                          "this happens (reading errors, or a mutation that reversed); with many, the branch is less certain.",
+                          f"{len(minus)} מוטציות שהענף הזה אמור לכלול לא נמצאו בקובץ. כשיש אחת או שתיים זה קורה (טעות קריאה, "
+                          "או מוטציה שחזרה לאחור); כשיש הרבה – הענף פחות ודאי."))
     reliable_nodes = {n for n, m, mark in marks if mark == "+" and sample.base_quality.get(m.pos, 99) >= 30}
     weak = [m.raw for n, m, mark in marks if mark == "+" and sample.base_quality.get(m.pos, 99) < 30 and n not in reliable_nodes]
     if weak:
-        cautions.append(T(f"Supported only by a weak-quality base: {', '.join(weak)}.",
-                          f"נתמך רק בבסיס באיכות חלשה: {', '.join(weak)}."))
+        cautions.append(T("A mutation that decides the branch was read with weak quality. The result is probably right, "
+                          "but less certain.",
+                          "מוטציה שקובעת את הענף נקראה באיכות חלשה. התוצאה כנראה נכונה, אבל פחות ודאית."))
     mixed = [m.raw for n, m, mark in marks if mark in "+-" and (m.pos in sample.mixed_positions
              or any(p == m.pos for p, _c in sample.heteroplasmies))]
     if mixed:
-        problems.append(T(f"Two bases were seen at a deciding position: {', '.join(mixed)} - worth rechecking.",
-                          f"נראו שני בסיסים במיקום מכריע: {', '.join(mixed)} - כדאי לבדוק שוב."))
+        safe_nodes = {n for n, _m, _mark in path_marks(mtree, sample, (results.safe or best)["idx"])}
+        deeper_only = all(n not in safe_nodes for n, m, mark in marks if m.raw in mixed)
+        where = ", ".join(sorted({re.sub(r"\D", "", x) for x in mixed}, key=lambda x: int(x or 0)))
+        safe_name = (results.safe or best)["name"]
+        problems.append(T(f"At a position that decides the branch ({where}) the file shows two different letters. This sometimes "
+                          "happens because of noise in the test, or when a person has two versions of mtDNA (heteroplasmy). " +
+                          (f"It does not change your branch ({safe_name}) - only whether you are also in a younger sub-branch. "
+                           if deeper_only else "The exact branch may differ by one step in the tree (a neighbouring branch), not the main branch. ") +
+                          "Usually nothing needs to be done; if the exact branch matters to you, this position can be tested again.",
+                          f"במיקום שקובע את הענף ({where}) הקובץ מראה שתי אותיות שונות. זה קורה לפעמים בגלל רעש בבדיקה, או כשיש "
+                          "באדם שתי גרסאות של mtDNA (הטרופלזמיה). " +
+                          (f"זה לא משנה את הענף שלך ({safe_name}) – רק את השאלה אם אתה גם בתת־ענף צעיר יותר. "
+                           if deeper_only else "ייתכן שהענף המדויק שונה בצעד אחד בעץ (ענף סמוך), אבל לא הענף הראשי. ") +
+                          "בדרך כלל אין צורך לעשות דבר; אם הענף המדויק חשוב לך – אפשר לבדוק את המיקום הזה שוב."))
     cautions += uncertain_relevance(mtree, sample, results)
     if problems or cautions:
         add(T("PLEASE NOTE:", "שים לב:"), "head")
         for x in problems:
-            add("  ! " + x, "warn")
+            add("⚠ " + x, "warn")
         for x in cautions:
-            add("  ? " + x, "caution")
+            add("• " + x, "caution")
     elif not broad:
         add(T("No problems found.", "לא נמצאו בעיות."), "good")
     if problems or cautions or not broad:

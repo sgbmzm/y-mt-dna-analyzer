@@ -464,10 +464,10 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
             show_result_buttons()
             note = broad_note(mtree, sample, g["results"])
             maybe_text = (L(note, note) if note else "" if not shown else
-                          L(f"{'very likely' if lvl_en == 'very likely' else 'possibly'} {best} ({pct})",
-                            f"{'סביר מאוד' if lvl_en == 'very likely' else 'אולי'} {best} ({pct})"))
+                          L(f"{'Probably' if lvl_en == 'very likely' else 'Maybe'} also a younger branch: {best} (likelihood {pct})",
+                            f"{'כנראה' if lvl_en == 'very likely' else 'אולי'} גם ענף צעיר יותר: {best} (סבירות {pct})"))
             maybe_var.set(maybe_text)
-            g["home"] = {"name": safe, "text": maybe_text}
+            g["home"] = {"name": safe, "text": maybe_text, "quality": _core.sample_quality(sample)}
             set_box(muts_box, mutations_text(sample))
             if g["pop"]:
                 set_box(pop_box, population_segments(mtree, sample, g["results"], g["pop"]))
@@ -676,18 +676,21 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
              justify="right" if he else "left").pack(side=rside)
 
     def show_maternal_groups():
-        title = L("Maternal groups", "קבוצות אמותינו")
-        segments = maternal_group_result_segments(g["mtree"], g["sample"], g["results"])
-        window = help_window.show_help(root.winfo_toplevel(), he,
-                                       [("", "".join(text for text, _ in segments))], title=title)
-        tk.Button(window, text=L("Open maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
-                  command=lambda: webbrowser.open_new(MB_GROUPS_URL)).pack(side="bottom", pady=4)
+        if not g.get("results"):
+            return
+        state, headline, meaning, technical = _core.mb_groups_window(g["mtree"], g["sample"], g["results"])
+        help_window.groups_window(root.winfo_toplevel(), he, GROUPS_BUTTON.replace("\n", " "), state, headline, meaning,
+                                  L("Open the maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
+                                  lambda: webbrowser.open_new(MB_GROUPS_URL), technical)
+
+    GROUPS_BUTTON = L("Check membership in Jewish groups\non the direct maternal line (JewishDNA)",
+                      "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)")
 
     # שורת הכפתורים מתחת לתוצאה - באותו סדר כמו בלשונית Y: הקבוצות צמוד לתוצאה
     buttons_row = tk.Frame(root)
     buttons_row.pack(fill="x", padx=8, pady=(0, 4))
     result_buttons = [
-        tk.Button(buttons_row, text=L("Maternal groups", "קבוצות אמותינו"), command=show_maternal_groups),
+        tk.Button(buttons_row, text=GROUPS_BUTTON, command=show_maternal_groups),
         tk.Button(buttons_row, text=L("Details (for experts)", "פירוט (למומחים)"), command=lambda: notebook.select(f_details)),
         tk.Button(buttons_row, text=L("Open in YFull MTree", "פתח ב־YFull MTree"), command=open_yfull),
         tk.Button(buttons_row, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=open_ftdna),

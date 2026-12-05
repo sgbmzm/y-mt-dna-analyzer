@@ -818,9 +818,10 @@ def contradiction_warning(ev):
     if many:
         parts.append(T(f"{ev['path_neg']} of the {tested} SNPs tested on the path are negative",
                        f"{ev['path_neg']} מתוך {tested} הווריאנטים שנבדקו במסלול שליליים"))
-    return (T("!!! WARNING: ", "!!! אזהרה: ") + "; ".join(parts) + ".\n" +
-            T("The branch may be wrong (see Help - why this happens). Check the next results (Save Clades to TXT).",
-              "ייתכן שהענף שגוי (בעזרה: למה זה קורה). כדאי לבדוק את התוצאות הבאות (שמור ענפים לקובץ TXT)."))
+    return T("⚠ Worth checking - part of the data in the file does not fit this branch. The branch may be wrong, "
+             "and the right one is probably a close branch. Details: 'All details of the result'.",
+             "⚠ כדאי לבדוק – חלק מהנתונים בקובץ לא מתאימים לענף הזה. ייתכן שהענף שגוי, והענף הנכון כנראה ענף קרוב. "
+             "הפרטים: 'כל הפרטים של התוצאה'.") + "\n(" + "; ".join(parts) + ")"
 
 
 def order_ties_by_contradictions(clades, negatives, yfull_tree_data):
@@ -994,20 +995,20 @@ def conflict_text(conflict, ab_data, yfull_tree_data, include_groups=True):
     cv = " - " + ab_verdict(c, ab_data, yfull_tree_data)[0] if include_groups else ""
     if conflict["split"] == c:  # הענף הנקי נמצא מעל הענף הראשון: השליליים לא מאפשרים לרדת עמוק כל כך
         return T(
-            f"!!! The negative SNPs do not support going as deep as {b}. Shown: {c}, the deepest branch they support.\n"
+            f"⚠ The negative SNPs do not support going as deep as {b}. Shown: {c}, the deepest branch they support.\n"
             f"{b}: {bp} positive, {bn} negative on its path{bv}\n"
             f"{c}: {cp} positive, {cn} negative on its path{cv}\n"
             f"Check the negative SNPs (reads / a targeted test). See Help.",
-            f"!!! הווריאנטים השליליים לא מאפשרים לרדת עד {b}. מוצג {c}, הענף העמוק ביותר שהם מאפשרים.\n"
+            f"⚠ הווריאנטים השליליים לא מאפשרים לרדת עד {b}. מוצג {c}, הענף העמוק ביותר שהם מאפשרים.\n"
             f"{b}: {bp} חיוביים, {bn} שליליים במסלול שלו{bv}\n"
             f"{c}: {cp} חיוביים, {cn} שליליים במסלול שלו{cv}\n"
             f"כדאי לבדוק את הווריאנטים השליליים (בקריאות / בבדיקה ממוקדת). ראה עזרה.")
     return T(
-        f"!!! The negative SNPs change the result. Shown: the branch common to both possibilities ({conflict['split']}).\n"
+        f"⚠ The negative SNPs change the result. Shown: the branch common to both possibilities ({conflict['split']}).\n"
         f"Possibility 1: {b} - the most positive SNPs ({bp}), but {bn} negative on its path{bv}\n"
         f"Possibility 2: {c} - {cp} positive, {cn} negative on its path{cv}\n"
         f"Which one is right: check the negative SNPs (reads / a targeted test). See Help.",
-        f"!!! הווריאנטים השליליים משנים את התוצאה. מוצג הענף המשותף לשתי האפשרויות ({conflict['split']}).\n"
+        f"⚠ הווריאנטים השליליים משנים את התוצאה. מוצג הענף המשותף לשתי האפשרויות ({conflict['split']}).\n"
         f"אפשרות 1: {b} - הכי הרבה חיוביים ({bp}), אבל {bn} שליליים במסלול שלו{bv}\n"
         f"אפשרות 2: {c} - {cp} חיוביים, {cn} שליליים במסלול שלו{cv}\n"
         f"מי מהן נכונה: כדאי לבדוק את הווריאנטים השליליים (בקריאות / בבדיקה ממוקדת). ראה עזרה.")
@@ -1039,6 +1040,32 @@ AB_HEADLINE = {
     "above": "Cannot tell if Jewish\n(the branch is too old: {count} Jewish groups are in its sub-branches, and the file does not reach any of them)",
     None: "No known Jewish group",
 }
+
+def ab_window(name, category, verdict, technical_lines):
+    """חלון הקבוצות של הקו האבהי: (מצב, כותרת, מה זה אומר, פרטים טכניים) - בשפה פשוטה"""
+    state = {"in": "in", "maybe": "maybe", "between": "unknown", "above": "unknown"}.get(category, "none")
+    headline = T(f"Your branch on the direct paternal line ({name}): {verdict}", f"הענף שלך בקו האבהי הישיר ({name}): {verdict}")
+    meaning = {
+        "in": T("Avotaynu groups are groups of Jewish families whose direct paternal line goes back to a common ancestor. "
+                "Your branch is inside one of them, so your direct paternal line probably belongs to it too.",
+                "קבוצות \"אבותינו\" הן קבוצות של משפחות יהודיות, שהקו האבהי הישיר שלהן מגיע לאב קדמון משותף. "
+                "הענף שלך נמצא בתוך אחת מהן, ולכן כנראה גם הקו האבהי שלך שייך לה."),
+        "maybe": T("Your branch is probably in this Jewish group, but the link is not verified yet.",
+                   "הענף שלך כנראה בקבוצה היהודית הזו, אבל השיוך עדיין לא מאומת."),
+        "unknown": T("Your file does not reach deep enough in the tree to tell. A more detailed test (for example Big Y or a "
+                     "full genome) can answer this.",
+                     "הקובץ שלך לא מגיע מספיק עמוק בעץ כדי לדעת. בדיקה מפורטת יותר (למשל Big Y או ריצוף גנום מלא) יכולה לענות על השאלה."),
+        "old": T("Your branch is an older branch, and the Jewish group split from it later. This does not rule out Jewish "
+                 "ancestry - only that your direct paternal line is not in a known Jewish group.",
+                 "הענף שלך ישן יותר, והקבוצה היהודית התפצלה ממנו מאוחר יותר. זה לא שולל מוצא יהודי – רק שהקו האבהי הישיר שלך "
+                 "לא נמצא בקבוצה יהודית מוכרת."),
+    }.get(category, T("No Jewish group is known for your branch. This does not rule out Jewish ancestry - only that there "
+                      "is no known group for this branch.",
+                      "לענף שלך לא ידועה קבוצה יהודית. זה לא שולל מוצא יהודי – רק שאין קבוצה מוכרת לענף הזה."))
+    technical = "\n".join(technical_lines + [T("Data of JewishDNA (jewishdna.net), with Avotaynu Online",
+                                               "הנתונים: JewishDNA ‏(jewishdna.net), עם Avotaynu Online")])
+    return state, headline, meaning, technical
+
 
 AB_SUMMARY = {
     "in": "in Jewish group {groups}",
@@ -1224,8 +1251,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
                      f"במסלול לענף הזה: {ev['path_pos']} ווריאנטים חיוביים, {ev['path_neg']} שליליים")
         # במסך הראשי לא מציגים מספרים של חיוביים ושליליים: מי שלא מכיר את הנושא חושב שכל שלילי אומר שהתוצאה לא נכונה.
         # כשאין בעיה - משפט אחד פשוט. כשיש בעיה - האזהרה (כתומה או אדומה) מסבירה. המספרים בחלון "כל הפרטים"
-        evidence = "" if warning_level else T("The SNPs in the file support this branch",
-                                               "הווריאנטים בקובץ תומכים בענף הזה")
+        evidence = "" if warning_level else T("✓ Reliable result - the data in the file fit this branch, with no contradictions",
+                                               "✓ תוצאה אמינה – הנתונים בקובץ מתאימים לענף הזה, בלי סתירות")
         if ev["negative_snps"]:
             items = ", ".join(f"{s} ({n})" for s, n in ev["negative_snps"][:20])
             more = len(ev["negative_snps"]) - 20
@@ -1341,6 +1368,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         group_parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
     if include_group_details:
         parts += [""] + group_parts
+    group_window = ab_window(name, ab_category, verdict, ab_lines + sec_ab)
     if sec_snps:
         parts += ["", H + T("SNPs of the file", "הווריאנטים של הקובץ")] + sec_snps
 
@@ -1360,7 +1388,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
     # במסך הראשי נשארת רק סתירה ממשית (אדום)
     if warning_level == "orange":
         warning, warning_level = "", ""
-        evidence = T("The SNPs in the file support this branch", "הווריאנטים בקובץ תומכים בענף הזה")
+        evidence = T("✓ Reliable result - the data in the file fit this branch, with no contradictions",
+                     "✓ תוצאה אמינה – הנתונים בקובץ מתאימים לענף הזה, בלי סתירות")
 
     # בדיקה בטוחה עם wrap-around
     next_index = (final_clade_index + 1) % len(clades)
@@ -1372,7 +1401,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
             "verdict": verdict, "ab_category": ab_category, "details": details, "warning": warning,
             "warning_level": warning_level, "evidence": evidence, "paragroup": is_para,
             "headline": headline, "full_details": full_details,
-            "group_details": "\n".join(group_parts)}
+            "group_details": "\n".join(group_parts), "group_window": group_window}
 
 
 MORE_RESULT_WARNING = "\n\nwarning!: There is more result with the same 'score'\nOne of them may be wrong \nsave results and check it"
@@ -2271,6 +2300,34 @@ class UserDnaData:
 
     display_name = None  # שם להצגה, כשהקובץ שנקרא הוא קובץ ביניים (למשל Y ו-MT שחולצו מ-CRAM)
 
+    def quality(self):
+        """איכות הנתונים במילים פשוטות: (רמה, טקסט) או None. רמה: low / medium / good / chip"""
+        if self.is_bam and self.file_info.get("marker_positions"):
+            reads = 0
+            for snp in self.user_snps_dict.values():
+                for item in str(snp.get("reads", "")).split():
+                    try:
+                        reads += int(item.split(":")[1])
+                    except (IndexError, ValueError):
+                        pass
+            mean = reads / self.file_info["marker_positions"]
+            level = "low" if mean < 3 else "medium" if mean < 10 else "good"
+            return level, {
+                "low": T(f"Data quality: low - about {mean:.1f} reads per position on average. The main branch is reliable; "
+                         "younger branches and single-SNP checks are less certain.",
+                         f"איכות הנתונים: נמוכה – בממוצע כ־{mean:.1f} קריאות לכל מיקום. הענף הראשי אמין, ענפים צעירים "
+                         "ובדיקה של מוטציה בודדת פחות ודאיים."),
+                "medium": T(f"Data quality: medium - about {mean:.0f} reads per position on average.",
+                            f"איכות הנתונים: בינונית – בממוצע כ־{mean:.0f} קריאות לכל מיקום."),
+                "good": T(f"Data quality: good - about {mean:.0f} reads per position on average.",
+                          f"איכות הנתונים: טובה – בממוצע כ־{mean:.0f} קריאות לכל מיקום.")}[level]
+        if not self.is_vcf_file and not self.is_bam:
+            return "chip", T(f"Test type: chip - {len(self.user_snps_dict):,} positions on Y were tested. Good for the main "
+                             "branch; younger branches are usually not tested.",
+                             f"סוג הבדיקה: שבב – נבדקו {len(self.user_snps_dict):,} מיקומים ב־Y. מתאים לענף הראשי; "
+                             "ענפים צעירים לרוב לא נבדקים.")
+        return None
+
     def summary_text(self):
         """הטקסט שמוצג על הקובץ אחרי הטעינה: קצר, כל פרט פעם אחת, תווית לפני המספר"""
         name = self.display_name or os.path.basename(self.file_path)
@@ -2287,6 +2344,9 @@ class UserDnaData:
         else:
             lines.append(T(f"Y rows in the file: {len(self.user_snps_dict):,}", f"שורות בקובץ (Y): {len(self.user_snps_dict):,}"))
         lines.append(T(f"Positive Y variants: {len(self.positive_snps):,}", f"מספר הווריאנטים החיוביים: {len(self.positive_snps):,}"))
+        quality = self.quality()
+        if quality:
+            lines.append(quality[1].split(" – ")[0].split(" - ")[0])
         return "\n".join(lines)
 
 

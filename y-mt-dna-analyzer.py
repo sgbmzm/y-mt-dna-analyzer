@@ -733,10 +733,14 @@ def main(keep=None):
             if info.get("text"):
                 tk.Label(card, text=info["text"], font=ui_style.BODY_BOLD, fg=info.get("color", ui_style.BLUE), wraplength=420,
                          justify="center", **bg).pack(padx=12, pady=(0, 8))
+            if info.get("quality"):  # איכות הנתונים: רמזור
+                level, text = info["quality"]
+                color = {"low": ui_style.ORANGE, "medium": ui_style.BLUE, "good": ui_style.GREEN}.get(level, ui_style.MUTED)
+                tk.Label(card, text=text, fg=color, font=ui_style.SMALL, wraplength=420, justify="center", **bg).pack(padx=12, pady=(0, 6))
             row = tk.Frame(card, **bg)
             row.pack(pady=(4, 16))
             side = "right" if he else "left"
-            tk.Button(row, text=groups_text, command=groups).pack(side=side, padx=4)
+            tk.Button(row, text=groups_text, command=groups, justify="center").pack(side=side, padx=4)
             tk.Button(row, text=L("All details", "לכל הפרטים"), command=details).pack(side=side, padx=4)
         elif info.get("no_data"):
             tk.Label(card, text=info["no_data"], font=ui_style.BODY_BOLD, fg=ui_style.ORANGE, wraplength=420,
@@ -753,7 +757,7 @@ def main(keep=None):
             if last.get("name") and parts["y"].user_loaded:
                 warn = last.get("warning", "")
                 y = {"name": last["name"], "text": warn or last.get("evidence", ""),
-                     "color": ui_style.ORANGE if warn else ui_style.GREEN}
+                     "color": ui_style.ORANGE if warn else ui_style.GREEN, "quality": parts["y"].last_quality}
             elif last.get("warning") and not last.get("name"):
                 y = {"no_data": last["warning"]}
         mt = parts["mt"]["home"]() if "mt" in parts else {}
@@ -778,9 +782,11 @@ def main(keep=None):
         tk.Label(f_home_in, text=L("Your results", "התוצאות שלך"), font=(ui_style.FONT, 16, "bold"), fg=ui_style.BLUE)\
             .grid(row=0, column=0, columnspan=2, pady=(14, 0))
         y_col, mt_col = (1, 0) if he else (0, 1)  # בעברית הקו האבהי מימין
-        home_card(y_col, L("Paternal line · Y-DNA", "הקו האבהי · Y-DNA"), y, L("Avotaynu groups", "קבוצות אבותינו"),
+        home_card(y_col, L("Paternal line · Y-DNA", "הקו האבהי · Y-DNA"), y,
+                  L("Check membership in Jewish groups\non the direct paternal line (AB)", "בדיקת השתייכות לקבוצות יהודיות\nבקו האבהי הישיר (AB)"),
                   lambda: parts["y"].show_avotaynu(), lambda: notebook.select(f_y))
-        home_card(mt_col, L("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mt, L("Maternal groups", "קבוצות אמותינו"),
+        home_card(mt_col, L("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mt,
+                  L("Check membership in Jewish groups\non the direct maternal line (JewishDNA)", "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)"),
                   lambda: parts["mt"]["groups"](), lambda: notebook.select(f_mt))
         tk.Label(f_home_in, text=L("Estimates only - see Help for what the result means.",
                                    "הערכה בלבד - מה המשמעות של התוצאה: ראה עזרה."), fg=ui_style.MUTED, font=ui_style.SMALL)\
