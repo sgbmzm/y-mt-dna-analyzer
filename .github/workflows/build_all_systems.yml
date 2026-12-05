@@ -311,13 +311,20 @@ jobs:
         retention-days: 14
 
     - name: Upload all builds to release
-      uses: softprops/action-gh-release@v2
-      with:
-        tag_name: ${{ needs.setup.outputs.tag }}
-        name: ${{ needs.setup.outputs.tag == 'auto-build' && 'Unofficial build (auto-build)' || needs.setup.outputs.tag }}
-        prerelease: ${{ needs.setup.outputs.tag == 'auto-build' }}
-        make_latest: ${{ needs.setup.outputs.tag != 'auto-build' }}
-        files: release/*
-        overwrite_files: true                      # מחליף קבצים קיימים עם אותו שם
+      # עם gh (במקום softprops/action-gh-release, שהתחיל להיכשל ב-"update a release")
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ needs.setup.outputs.tag }}
+      run: |
+        if ! gh release view "$TAG" > /dev/null 2>&1; then
+          if [ "$TAG" = "auto-build" ]; then
+            gh release create "$TAG" --title "Unofficial build (auto-build)" --prerelease --latest=false --notes "" || true
+          else
+            gh release create "$TAG" --title "$TAG" --latest --notes "" || true
+          fi
+        fi
+        for i in 1 2 3; do gh release upload "$TAG" release/* --clobber && exit 0; sleep 20; done
+        exit 1
 
     
