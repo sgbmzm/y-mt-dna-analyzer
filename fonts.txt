@@ -1,0 +1,101 @@
+{
+ "david 12 bold": {
+  "actual": "Arial",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "David 12": {
+  "actual": "Arial",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "Arial 12 bold": {
+  "actual": "Arial",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "Tahoma 12": {
+  "actual": "Tahoma",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "{Segoe UI} 12": {
+  "actual": "Segoe UI",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "Narkisim 12": {
+  "actual": "Arial",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "Miriam 12": {
+  "actual": "Arial",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "FrankRuehl 12": {
+  "actual": "Arial",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "{Times New Roman} 12": {
+  "actual": "Times New Roman",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "{Courier New} 12": {
+  "actual": "Courier New",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ },
+ "TkDefaultFont": {
+  "actual": "Segoe UI",
+  "w_marks": {
+   "0x202b": 0,
+   "0x202c": 0,
+   "0x200f": 0,
+   "0x200e": 0
+  }
+ }
+}

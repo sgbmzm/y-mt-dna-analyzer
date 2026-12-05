@@ -1,0 +1,9 @@
+mode: bamsim
+open file
+open_file returned after 1.60 s
+longest times the window did not respond (s): 0.07, 0.07, 0.08, 0.08, 0.18, 0.20, 0.20, 0.73
+total time not responding (gaps > 0.3 s): 0.73 s
+
+where the time went while not responding (seconds, functions):
+  0.05  analyze_paths > load_user_dna_file > _load_user_dna_file > run_calculate_clade > _run_calculate_clade > yda_find_clade > __init__   [<string>:__init__]
+  0.05  _fill > text_insert > <listcomp> > _prepare_line > has_hebrew > <genexpr> > _bidi_class   [tk_hebrew_fix.py:_bidi_class]

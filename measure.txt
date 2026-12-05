@@ -1,0 +1,10 @@
+tk_hebrew_fix 0.6.0 mode=embed
+('Arial', 11) line1: raw=761 prepared=762 tk_layout=(762,)
+('Arial', 11) line2: raw=766 prepared=766 tk_layout=(766,)
+('Arial', 11) line3: raw=373 prepared=373 tk_layout=(373,)
+('Arial', 11, 'bold') line1: raw=794 prepared=795 tk_layout=(795,)
+('Arial', 11, 'bold') line2: raw=824 prepared=824 tk_layout=(824,)
+('Arial', 11, 'bold') line3: raw=403 prepared=403 tk_layout=(403,)
+('Arial', 12) line1: raw=811 prepared=812 tk_layout=(812,)
+('Arial', 12) line2: raw=808 prepared=808 tk_layout=(808,)
+('Arial', 12) line3: raw=402 prepared=402 tk_layout=(402,)

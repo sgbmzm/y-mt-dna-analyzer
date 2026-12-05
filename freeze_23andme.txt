@@ -1,0 +1,8 @@
+mode: 23andme
+open file
+open_file returned after 1.30 s
+longest times the window did not respond (s): 0.11, 0.14, 0.14, 0.15, 0.15, 0.19, 0.26, 0.43
+total time not responding (gaps > 0.3 s): 0.43 s
+
+where the time went while not responding (seconds, functions):
+  0.05  open_file > analyze_paths > load_user_dna_file > _load_user_dna_file > load_reference > run > watch   [__init__.py:after]
