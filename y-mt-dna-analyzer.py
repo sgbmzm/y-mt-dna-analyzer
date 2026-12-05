@@ -820,8 +820,9 @@ def main(keep=None):
         row2.pack(anchor=anchor, pady=6)
         entry = hebrew_ui.entry(tk.Entry(row2, width=28, font=(ui_style.FONT, 12)), he)
         entry.pack(side=side, padx=4)
-        tk.Label(row2, text=L("mutation, position or branch, for example Y3088 / J-FT245638 / T152C / K1a",
-                              "מוטציה, מיקום או ענף, למשל Y3088 / J-FT245638 / T152C / K1a"), fg=ui_style.MUTED).pack(side=side, padx=6)
+        tk.Label(row2, text=L("mutation, position or branch (Y3088 / J-FT245638 / T152C / K1a).\nSeveral Y branches with commas: their common ancestor.",
+                              "מוטציה, מיקום או ענף (Y3088 / J-FT245638 / T152C / K1a).\nכמה ענפי Y מופרדים בפסיק: האב המשותף שלהם."),
+                 fg=ui_style.MUTED, justify=justify).pack(side=side, padx=6)
         links = tk.Frame(box)
         result = tk.Label(box, text="", justify=justify, anchor=anchor, wraplength=900, font=(ui_style.FONT, 11))
 
@@ -838,7 +839,7 @@ def main(keep=None):
                 y = parts["y"]
                 if y.user_loaded and y.last_ref_file_info:  # פתוח קובץ: המיקום לפי הרפרנס של הקובץ
                     build.set("hg19" if "hg19" in str(y.last_ref_file_info.get("ref", "")) else "hg38")
-                text, found = y.search_lookup(q, build.get())
+                text, found = (y.mrca_text(q), []) if "," in q else y.search_lookup(q, build.get())
             else:
                 text, found = (parts["mt"]["search_text"](q) if "mt" in parts else ""), []
             result.config(text=text)
@@ -925,7 +926,6 @@ def main(keep=None):
                      (L("Clear the sample", "נקה את הדגימה"), clear_sample),
                      (L("Exit", "יציאה"), root.destroy)],
             "tools": [(L("Search the tree (mutation / position / branch)", "חיפוש בעץ (מוטציה / מיקום / ענף)"), check_snp),
-                      (L("Common ancestor (MRCA) of several Y branches...", "אב משותף (MRCA) לכמה ענפי Y..."), y("searc_lca")),
                       None,
                       (L("mtDNA candidate branches table (experts)", "טבלת ענפים מועמדים mtDNA (למומחים)"), experts),
                       (L("mtDNA details (experts)", "פירוט mtDNA (למומחים)"), lambda: (notebook.select(f_mt), mt("details")()))],
@@ -954,7 +954,7 @@ def main(keep=None):
 
     def start():
         import mtda_gui
-        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt_in, on_lang=relaunch,
+        parts["mt"] = mtda_gui.run_gui(keep.get("mt"), parent=f_mt_in,
                                      on_result=lambda: None if status.flow else update_home())
         fill_menus()
         update_home()
@@ -974,7 +974,6 @@ def main(keep=None):
             status.note(L("Ready for mtDNA only (the Y-DNA part needs a library - see the Y-DNA tab). ",
                           "מוכן ל-mtDNA בלבד (החלק של Y-DNA צריך ספרייה - ראה בלשונית Y-DNA). ") + SUPPORTED, "red")
             return
-        yda_gui.on_switch_language = relaunch
         yda_gui.on_result = lambda: None if status.flow else update_home()
         status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
         yda_gui.build(parent=f_y_in)

@@ -114,7 +114,7 @@ def fake_bam_user():
 
 def button(w, text):
     for c in w.winfo_children():
-        if isinstance(c, tk.Button) and text in str(c.cget("text")):
+        if isinstance(c, tk.Button) and (text in str(c.cget("text")) or (text == "OPEN" and c.cget("bg") == "#1f4fa0")):
             return c
         r = button(c, text)
         if r:
@@ -139,7 +139,7 @@ def _mainloop(self, *a):
         measuring[0] = True
         t0 = time.time()
         log.append("open file")
-        button(self, "mtDNA").invoke()
+        button(self, "OPEN").invoke()  # הכפתור הראשי "פתח קובץ דנ״א"
         log.append(f"open_file returned after {time.time() - t0:.2f} s")
 
     def end():

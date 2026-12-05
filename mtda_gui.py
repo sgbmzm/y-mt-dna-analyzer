@@ -61,7 +61,7 @@ def save_settings(settings):
         pass
 
 
-def run_gui(state=None, parent=None, on_lang=None, on_result=None):
+def run_gui(state=None, parent=None, on_result=None):
     """
     parent=None: חלון עצמאי. אחרת - נבנה בתוך parent (מסגרת בתוכנה המשולבת), ומחזיר פונקציות לשימוש מבחוץ
     """
@@ -77,18 +77,7 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
         """טקסט בשפה הנוכחית (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
         return he_txt if he else en
 
-    standalone = parent is None
-    if standalone:
-        root = tk.Tk()
-        if state is None and not app_lang.accept_terms(root):
-            return None
-        root.title(f"{APP_NAME} {APP_VERSION} (mtDNA) | by Dr. simcha-gershon Bohrer (PhD.)")
-        # גודל החלון: 1100x760, אבל לא יותר מהמסך (במסכים קטנים, למשל מחשב נייד או Mac עם מסך 1024)
-        _w = min(1100, root.winfo_screenwidth() - 40)
-        _h = min(760, root.winfo_screenheight() - 90)
-        root.geometry(f"{_w}x{_h}+10+10")
-    else:
-        root = parent
+    root = parent
 
     g = state or {"rcrs": None, "mtree": None, "sample": None, "results": [], "selected": None, "pop": None, "file_text": None}
 
@@ -284,8 +273,8 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
         if not messagebox.askyesno(L("Download Files", "הורדת קבצים"), L("Download / update the required files (rCRS + YFull MTree)?",
                                                                          "להוריד / לעדכן את הקבצים הדרושים (rCRS + העץ של YFull)?")):
             return
-        pb = ttk.Progressbar(top, length=200, maximum=len(REQUIRED_FILES))
-        pb.pack(side="left", padx=5)
+        pb = ttk.Progressbar(header, length=200, maximum=len(REQUIRED_FILES))
+        pb.pack(pady=5)
 
         def prog(i, n):
             pb["value"] = i
@@ -442,8 +431,8 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
             set_box(box, "")
         result_var.set("")
         maybe_var.set("")
-        for b in result_buttons:
-            b.pack_forget()
+        header.hide_buttons(result_buttons + [expert_button])
+        header.set_quality(None)
         root.update()
 
     def unload():
@@ -484,6 +473,7 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
                             f"{'כנראה' if lvl_en == 'very likely' else 'אולי'} גם ענף צעיר יותר: {best} (סבירות {pct})"))
             maybe_var.set(maybe_text)
             g["home"] = {"name": safe, "text": maybe_text, "quality": _core.sample_quality(sample)}
+            header.set_quality(g["home"]["quality"])
             set_box(muts_box, mutations_text(sample))
             if g["pop"]:
                 set_box(pop_box, population_segments(mtree, sample, g["results"], g["pop"]))
@@ -627,38 +617,6 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
             subprocess.run(["open" if platform.system() == "Darwin" else "xdg-open", mtda_dir_path])
 
     # ---------- בניית החלון ----------
-    top = tk.Frame(root)
-    if standalone:  # בתוכנה המשולבת כל הפעולות בתפריטים שבראש החלון
-        top.pack(fill="x", padx=8, pady=6)
-    if standalone:  # בתוכנה המשולבת הקובץ נפתח מהכפתור שבראש החלון
-        tk.Button(top, text=L("Choose DNA File\nbam / vcf / txt / zip / fasta / ab1", "בחר קובץ DNA\nbam / vcf / txt / zip / fasta / ab1"),
-                  command=choose_file).pack(side="left", padx=4)
-    tk.Button(top, text=L("Type mutations /\npaste sequence", "הקלד מוטציות /\nהדבק רצף"), command=manual_input).pack(side="left", padx=4)
-    tk.Button(top, text=L("unload", "נקה"), command=unload).pack(side="left", padx=4)
-
-    def switch_language():
-        settings["lang"] = "en" if he else "he"
-        save_settings(settings)
-        if on_lang:  # בתוכנה המשולבת: שני החלקים מוחלפים יחד
-            on_lang()
-        elif standalone:
-            root.destroy()
-            run_gui(g)  # החלון נפתח מחדש בשפה החדשה, עם אותה דגימה
-        else:
-            for w in root.winfo_children():
-                w.destroy()
-            api.update(run_gui(g, parent=root, on_lang=on_lang))  # נבנה מחדש באותה מסגרת
-
-    mb = tk.Menubutton(top, text=L("Menu: Info & Options", "תפריט: מידע ואפשרויות"), relief="raised", bg="gray87")
-    mb.menu = tk.Menu(mb, tearoff=0)
-    mb["menu"] = mb.menu
-    if standalone:  # בתוכנה המשולבת החלפת השפה רק בכפתור שבראש החלון
-        mb.menu.add_command(label="עברית / English", command=switch_language)
-        mb.menu.add_separator()
-    mb.menu.add_command(label=L("Save full report to TXT", "שמירת דוח מלא לקובץ TXT"), command=save_report)
-    mb.menu.add_command(label=L("Export consensus FASTA (rCRS coordinates)", "ייצוא רצף FASTA (קואורדינטות rCRS)"), command=save_fasta)
-    mb.menu.add_command(label=L("Export Haplogrep HSD", "ייצוא Haplogrep HSD"), command=save_hsd)
-    mb.menu.add_separator()
     def edit_groups():
         path = os.path.join(mtda_dir_path, MB_GROUPS_FILE)
         if not os.path.exists(path):
@@ -673,23 +631,13 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
             f"מקור: {MB_GROUPS_URL}"))
         open_dir()
 
-    mb.menu.add_command(label=L("Open mtda dir", "פתיחת תיקיית הנתונים"), command=open_dir)
-    mb.menu.add_command(label=L("Edit the Jewish groups list (jewishdna.net)", "עריכת רשימת הקבוצות היהודיות (jewishdna.net)"), command=edit_groups)
-    mb.menu.add_command(label=L("Download/Update required files", "הורדה / עדכון של הקבצים הדרושים"), command=update_required_files)
-    mb.pack(side="right", padx=4)
-    if standalone:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
-        help_window.help_button(top, he, ("mt",)).pack(side="right", padx=4)
-    expert_button = tk.Button(top, text=L("Candidate branches table (experts)", "טבלת ענפים מועמדים (למומחים)"))
-    expert_button.pack(side="right", padx=4)
-
-    result_row = tk.Frame(root)
-    result_row.pack(fill="x", padx=8)
+    import ui_parts
+    header = ui_parts.ResultHeader(root, he)
+    header.pack(fill="x", padx=14, pady=(10, 0))
     result_var = hebrew_ui.DisplayVar(root)
-    rside = "right" if he else "left"
-    tk.Label(result_row, textvariable=result_var, fg="#1b7f3b", font=("Arial", 24, "bold")).pack(side=rside, padx=(4, 10))
+    header.name.config(textvariable=result_var)
     maybe_var = hebrew_ui.DisplayVar(root)
-    tk.Label(result_row, textvariable=maybe_var, fg="#1f4fa0", font=("Arial", 12, "bold"),
-             justify="right" if he else "left").pack(side=rside)
+    header.line.config(textvariable=maybe_var, fg="#1f4fa0")
 
     def show_maternal_groups():
         if not g.get("results"):
@@ -705,18 +653,16 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
                       "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)")
 
     # שורת הכפתורים מתחת לתוצאה - באותו סדר כמו בלשונית Y: הקבוצות צמוד לתוצאה
-    buttons_row = tk.Frame(root)
-    buttons_row.pack(fill="x", padx=8, pady=(0, 4))
     result_buttons = [
-        tk.Button(buttons_row, text=GROUPS_BUTTON, command=show_maternal_groups),
-        tk.Button(buttons_row, text=L("Details (for experts)", "פירוט (למומחים)"), command=lambda: notebook.select(f_details)),
-        tk.Button(buttons_row, text=L("Open in YFull MTree", "פתח ב־YFull MTree"), command=open_yfull),
-        tk.Button(buttons_row, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=open_ftdna),
+        tk.Button(root, text=GROUPS_BUTTON, command=show_maternal_groups),
+        tk.Button(root, text=L("Details (for experts)", "פירוט (למומחים)"), command=lambda: notebook.select(f_details)),
+        tk.Button(root, text=L("Open in YFull MTree", "פתח ב־YFull MTree"), command=open_yfull),
+        tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=open_ftdna),
     ]
+    expert_button = tk.Button(root, text=L("Candidate branches table (experts)", "טבלת ענפים מועמדים (למומחים)"))
 
-    def show_result_buttons():
-        for b in result_buttons:
-            b.pack(side="right" if he else "left", padx=4)
+    def show_result_buttons():  # אותו סידור כמו בלשונית Y-DNA
+        header.show_buttons(result_buttons[:2], result_buttons[2:] + [expert_button])
 
     info = tk.Frame(root)
     info.pack(fill="x", padx=8)
@@ -727,9 +673,7 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
     range_label.pack(fill="x")
     tree_label = tk.Label(info, text="", anchor="e" if he else "w")
     tree_label.pack(fill="x")
-    status_label = tk.Label(info, text="", anchor="e" if he else "w")
-    if not progress_bar.active():  # בחלון המשותף ההודעות בפס ההתקדמות שבראש החלון
-        status_label.pack(fill="x")
+    status_label = tk.Label(info, text="", anchor="e" if he else "w")  # ההודעות מוצגות בפס שבראש החלון
 
     mid = tk.PanedWindow(root, orient="horizontal")
     mid.pack(fill="both", expand=True, padx=8, pady=6)
@@ -851,12 +795,4 @@ def run_gui(state=None, parent=None, on_lang=None, on_result=None):
            "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir, "edit_groups": edit_groups,
            "update_files": update_required_files, "details": lambda: notebook.select(f_details),
            "result": lambda: g.get("result_name")}
-    if standalone:
-        root.mainloop()
     return api
-
-
-if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        sys.exit(run_cli(sys.argv[1:]))
-    run_gui()

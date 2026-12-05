@@ -1,0 +1,54 @@
+# רכיבים משותפים לשתי הלשוניות (Y-DNA ו-mtDNA), כדי ששתיהן ייראו ויתנהגו אותו דבר.
+import tkinter as tk
+
+import ui_style
+
+
+class ResultHeader(tk.Frame):
+    """ראש התוצאה של קו אחד: שם הענף (גדול), שורת הסבר, אזהרה, איכות הנתונים, שורות כפתורים, פרטים.
+    כל לשונית רק ממלאת אותו בנתונים שלה"""
+
+    def __init__(self, master, he, wrap=760):
+        super().__init__(master)
+        self.he = he
+        anchor, justify = ("e", "right") if he else ("w", "left")
+        opts = {"anchor": anchor, "justify": justify, "wraplength": wrap}
+        self.name = tk.Label(self, text="", fg=ui_style.GREEN, font=ui_style.RESULT, anchor=anchor)
+        self.name.pack(fill="x")
+        self.line = tk.Label(self, text="", fg=ui_style.GREEN, font=ui_style.BODY_BOLD, **opts)
+        self.line.pack(fill="x")
+        self.warn = tk.Label(self, text="", fg=ui_style.ORANGE, font=ui_style.BODY_BOLD, **opts)
+        self.warn.pack(fill="x")
+        self.quality = tk.Label(self, text="", fg=ui_style.MUTED, font=ui_style.SMALL, **opts)
+        self.quality.pack(fill="x")
+        self.buttons = tk.Frame(self)
+        self.buttons.pack(fill="x", pady=(6, 4))
+        self.rows = [tk.Frame(self.buttons), tk.Frame(self.buttons)]  # שתי שורות: נכנס גם בחלון צר
+        for row in self.rows:
+            row.pack(anchor=anchor)
+        self.details = tk.Label(self, text="", fg="gray15", **opts)
+        self.details.pack(fill="x", pady=(4, 0))
+
+    def show_buttons(self, first, second=()):
+        side = "right" if self.he else "left"
+        self.hide_buttons(list(first) + list(second))
+        for row, group in zip(self.rows, (first, second)):
+            for b in group:
+                b.pack(in_=row, side=side, padx=4, pady=2)
+
+    @staticmethod
+    def hide_buttons(buttons):
+        for b in buttons:
+            try:
+                b.pack_forget()
+            except tk.TclError:
+                pass
+
+    def set_quality(self, quality):
+        """quality: (רמה, טקסט) או None"""
+        if not quality:
+            self.quality.config(text="")
+            return
+        level, text = quality
+        self.quality.config(text=text, fg={"low": ui_style.ORANGE, "medium": ui_style.BLUE,
+                                           "good": ui_style.GREEN}.get(level, ui_style.MUTED))

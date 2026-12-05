@@ -128,7 +128,7 @@ def update_required_files():
 
     # ממשג גרפי להצגת התקדמות ההורדה
     dl_bar = ttk.Progressbar(root, length=200, maximum=len(REQUIRED_FILES_DOWNLOAD))
-    dl_bar.grid(in_=main_col, row=3, column=0, padx=5, pady=5)
+    dl_bar.pack(in_=main_col, pady=5)
     root.update()
 
     def progress(i, total):
@@ -178,7 +178,7 @@ def get_required_files():
 
     # הודעה למשתמש אם הקבצים הדרושים חסרים
     if not is_required_files_exist:
-        tk.Label(root, text=L("!!!!!!! Required files are missing !!!!!!!!\nThe software is useless without these files\nconnect to the internet and download them from the menu"), fg="blue", bg="yellow").grid(in_=main_col, row=3, column=0, padx=5, pady=5)
+        tk.Label(root, text=L("!!!!!!! Required files are missing !!!!!!!!\nThe software is useless without these files\nconnect to the internet and download them from the menu"), fg="blue", bg="yellow").pack(in_=main_col, pady=5)
 
     # אם יש את כל הקבצים הדרושים טוענים את עץ וייפול לשימוש בתוכנה כולל מידע על הגרסה
     if is_required_files_exist:
@@ -242,6 +242,10 @@ def reset_user():
     global user_snps_dict, last_yfull_link, last_ftdna_link, last_ab_link, user_evidence
     global last_quality
     last_quality = None
+    try:
+        header.set_quality(None)
+    except NameError:
+        pass
     last_clades = []
     user_evidence = None
     user_snps_dict = {}
@@ -253,9 +257,6 @@ def reset_user():
     hide_result_buttons()
     dna_loading_label.config(text=L("No DNA_file loaded"), fg="red")
     yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
-    user_result_var.set("")
-    user_result_label.config(text="", bg=user_result_label.master.cget("bg"))
-    btn_unload_dna.grid_forget()
     progress_bar.clear_result("y", L("none (cleared)", "אין (נוקה)"))
     last_dna_file_info = ""
     last_yfull_link = ""
@@ -264,48 +265,20 @@ def reset_user():
     last_alternatives.clear()
 
 
-# פונקצייה לביטול טעינת קובץ הרפרנס
-def unload_ref():
-    global reference_positions_dict, reference_names_dict, last_reference_file, last_ref_file_info, reference_loaded, current_reference
-    reference_positions_dict = {}
-    reference_names_dict = {}
-    current_reference = None
-    last_reference_file = ""
-    last_ref_file_info = ""
-    reference_loaded = False
-    reference_loading_label.config(text=L("No reference_file loaded"), fg="red")
-    btn_unload_ref.grid_forget()
-    ref_result_var.set("")
-    ref_result_label.config(text="", bg=ref_result_label.master.cget("bg"))
-    reset_user() # מוסיפים ביטול של טעינת קובץ המשתמש כי בלי רפרנס אי אפשר להציג נתוני משתמש
-
-
-# פונקצייה לאפשרות חיפוש הענף המשותף לשני ווריאנטים. אפשרות זו נמצאת בתפריט
-def searc_lca():
-
+def mrca_text(query):
+    """אב משותף (MRCA) לכמה מוטציות / ענפים, מופרדים בפסיק (לשונית "חיפוש בעץ")"""
+    items = [x.strip().upper() for x in query.split(",") if x.strip()]
+    if len(items) < 2:
+        return L("Type at least two SNPs or branches, separated by a comma (for example L243, ZS222).",
+                 "הקלד לפחות שתי מוטציות או ענפים, מופרדים בפסיק (למשל L243, ZS222).")
     try:
-        # קבלת הקלט מהמשתמש
-        search_input_raw = htk.entry_get(entry_search)  # לדוגמה: "l243, zs222"
-        # הופכים את הקלט לרשימה. לדוגמא: [L243, ZS222]
-        lca_snps_input = [snp.strip().upper() for snp in search_input_raw.split(",") if snp.strip()]
-
-        # בדיקה אם יש לפחות שני ערכים. רק אם יש אפשר להמשיך
-        if len(lca_snps_input) < 2:
-            messagebox.showwarning(L("Invalid input MRCA"), L("The search box should contain at least two variant names, separated by a comma.\nFor example: L243, ZS222"))
-            return  # לא ממשיכים עם הפונקציה
-
-        # מציאת האב האחרון המשותף לכל הווריאנטים שברשימה וקבלת המידע המלא על הענף
-        lca_node, lca_info = find_mrca(yfull_tree_data, lca_snps_input)
-
-        # הצגת התוצאה למשתמש
-        messagebox.showinfo("MRCA", L(f"for: {lca_snps_input}\nCommon clade is: {lca_node}\nformed: {lca_info.formed}\nTMRCA: {lca_info.most_recent_common_ancestor}",
-                                      f"עבור: {lca_snps_input}\nהענף המשותף: {lca_node}\nנוצר: {lca_info.formed}\nאב משותף (TMRCA): {lca_info.most_recent_common_ancestor}"))
-
-    # שגיאה יכולה להיות או בגלל שאין בעץ ווריאנט כמו שהוזן או בגלל שהוזנו ערכים לא תקינים כגון מספרים ומילים שונות
+        node, info = find_mrca(yfull_tree_data, items)
     except Exception as e:
-        tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
-        print(tb_str)
-        messagebox.showerror("searc_lca Error", f"{e}")
+        return L(f"Could not find a common ancestor: {e}", f"לא נמצא אב משותף: {e}")
+    return L(f"Common branch (MRCA) of {', '.join(items)}: {node}\nFormed about {info.formed:,} years ago; "
+             f"common ancestor about {info.most_recent_common_ancestor:,} years ago",
+             f"הענף המשותף (MRCA) של {', '.join(items)}: {node}\nנוצר לפני כ־{info.formed:,} שנה; "
+             f"אב משותף לפני כ־{info.most_recent_common_ancestor:,} שנה")
 
 
 # lift_hg38_to_hg19: טוען רפרנס hg38 וממיר את המיקומים ל hg19. משמש עבור קבצי BAM שמיושרים ל hg19
@@ -343,7 +316,6 @@ def load_reference(ref_path, lift_hg38_to_hg19=False):
         last_reference_file = ref_path
         last_reference_lifted = lift_hg38_to_hg19
         last_ref_file_info = ref_file_info
-        (None if COMBINED else btn_unload_ref.grid(in_=side_col, row=5, column=0, pady=(2, 8)))
 
     except Exception as e:
         reference_positions_dict = {}
@@ -469,6 +441,7 @@ def _load_user_dna_file(file_path=None):
         user.display_name = display_name
         global last_dna_display, last_quality
         last_quality = user.quality()
+        header.set_quality(last_quality)
         last_dna_display = display_name
         dna_loading_label.config(fg="blue", text=L(user.summary_text(), user.summary_text()))
         user_loaded = True
@@ -486,7 +459,6 @@ def _load_user_dna_file(file_path=None):
             progress_bar.clear_result("y", L("too few Y variants (a woman, or a wrong reference)", "מעט מדי ווריאנטים של Y (אישה, או רפרנס לא נכון)"))
 
         # הצבת כפתור ביטול הטעינה
-        (None if COMBINED else btn_unload_dna.grid(in_=side_col, row=2, column=0, pady=(2, 8)))
 
     except NotDnaZipError as e: # קובץ זיפ שאינו קובץ דנ"א - מציגים הודעה ברורה בלי פירוט טכני
         messagebox.showerror(L("Error"), str(e))
@@ -644,13 +616,6 @@ def run_calculate_clade(Final_clade_index=0):
         progress_bar.idle()
 
 
-def check_search_input(*args, **kwargs):
-    try:
-        return _check_search_input(*args, **kwargs)
-    finally:
-        progress_bar.idle()  # בלי זה הפס למעלה נשאר "תקוע" על טעינת הרפרנס / חישוב הענף
-
-
 def load_user_dna_file(file_path=None):
     try:
         return _load_user_dna_file(file_path)
@@ -707,7 +672,6 @@ last_group_window = None
 last_dna_display = None
 last_quality = None
 last_home = {}
-COMBINED = False
 display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
 last_alternatives = []  # כשהשליליים משנים את התוצאה: [(שם, קישור YFull, קישור FTDNA, קישור קבוצה)] של שתי האפשרויות
@@ -749,26 +713,15 @@ def show_reference_info(ref_path, info):
 
 
 def show_result_buttons():
-    """שורת הכפתורים מתחת לתוצאה (באותו סדר כמו בלשונית mtDNA): הקבוצות צמוד לתוצאה"""
-    hide_result_buttons()
-    side = "right" if LANG == "he" else "left"
-    rows = buttons_row.winfo_children()
-    if not rows:  # שתי שורות, כדי שייכנסו גם בחלון צר
-        rows = [tk.Frame(buttons_row), tk.Frame(buttons_row)]
-        for r in rows:
-            r.pack()
-    for b in (btn_ab, btn_details):
-        b.pack(in_=rows[0], side=side, padx=4, pady=2)
-    for b in (btn_yfull, btn_ftdna, btn_save_results):
-        b.pack(in_=rows[1], side=side, padx=4, pady=2)
+    """שורות הכפתורים מתחת לתוצאה (באותו סדר כמו בלשונית mtDNA): הקבוצות צמוד לתוצאה"""
+    header.show_buttons((btn_ab, btn_details), (btn_yfull, btn_ftdna, btn_save_results))
 
 
 def hide_result_buttons():
-    for b in (btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results):
-        try:
-            b.pack_forget()
-        except (NameError, tk.TclError):
-            pass
+    try:
+        header.hide_buttons((btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results))
+    except NameError:
+        pass
 
 
 def show_no_data(text):
@@ -784,69 +737,12 @@ def show_result(name="", verdict="", category=None, warning="", level="red", evi
     last_home = {"name": name, "warning": warning, "level": level, "evidence": evidence}  # למסך "התוצאות שלי"
     try:
         name_label.config(text=name)
-        verdict_label.config(text=verdict, fg=VERDICT_COLORS.get(category, "gray30"))
         evidence_label.config(text=evidence, fg="dark green")
         warning_label.config(text=warning, fg="#c05800" if level == "orange" else "red")
     except (NameError, tk.TclError):
         pass
 
 
-def _check_search_input(ref_search = True):
-
-    global last_positive_snp_string
-
-    # טוענים רפרנס לפי בחירת המשתמש אם עדיין לא נטען
-    if not reference_loaded:
-        choice = messagebox.askyesnocancel(L("Reference not Autodetected"), L("Autodetected Reference faild\nChoose hg19, hg38, or None.\n\nYes = hg38, No = hg19, Cancel = None"))
-        ref_path = snps_hg38_path if choice else Msnps_hg19_path if (choice == False) else None
-        yclade_label.config(text=L("Waiting for Loading reference ..."), fg="green")
-        load_reference(ref_path) # טוען את קובץ הרפרנס שנבחר
-        yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
-
-    if not reference_loaded:
-        return
-
-    # לשכוח את הכפתורים שאולי הונחו עבור החיפוש הקודם. אבל אם כן טעון דנא של משתמש אז לא למחוק אותם כי הם עבור הדנא של המשתמש
-    if not user_loaded:
-        yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
-        result_var.set("")
-        show_result()
-        hide_result_buttons()
-
-    # לוקחים את מה שהמשתמש הקליד בתיבת החיפוש
-    search_input = htk.entry_get(entry_search).strip().upper()[:30] # מסירים רווחים הופכים לאותיות גדולות וחותכים את כל מה שמעבר ל 30 תווים (יש שמות ווריאנטים ארוכים מ 10 תווים כמו IMS-JST022449)
-
-    if not search_input:   # אם אין כלום בשדה החיפש
-        return
-
-    # חיפוש לפי מיקום גנומי (מספר) או לפי שם ווריאנט, ברפרנס ובנתוני המשתמש
-    fields_reference, fields_user = lookup_snp(search_input, reference_positions_dict, reference_names_dict, user_snps_dict, user_loaded)
-
-    # אם יש תוצאות מהרפרנס למיקום גנומי זה מציגים אותם בעמודת הרפרנס
-    if fields_reference:
-        ref_result_var.set(reference_rows_text(fields_reference))
-        ref_result_label.config(fg="green", bg=ref_result_label.master.cget("bg"))
-    else:
-        ref_result_var.set(L(f"{search_input} not found in reference file", f"{search_input} לא נמצא בקובץ הרפרנס"))
-        ref_result_label.config(fg="blue", bg="yellow")
-
-    # אם יש תוצאות מהמשתמש למיקום גנומי זה מציגים בעמודת המשתמש
-    if fields_user:
-        user_result_var.set(_core.user_snp_text(fields_user))
-        fg_for_user_result_label = "green" if fields_user["is_positive"] == "Yes" else "red"
-        user_result_label.config(fg=fg_for_user_result_label, bg=user_result_label.master.cget("bg"))
-    else:
-        msg = L(f"{search_input} not found in user DNA_file", f"{search_input} לא נמצא בקובץ הדנ\"א") if user_loaded else L("user DNA_file_not_loaded")
-        user_result_var.set(msg)
-        user_result_label.config(fg="blue", bg="yellow")
-
-    # רק במקרה שלא טענו קובץ דנא של נבדק אז מריצים את חישוב המיקום על עץ ווייפול עבור הווריאנט המבוקש כאילו שהוא חיובי כולל בדיקת קבוצת אבותינו המתאימה
-    if not user_loaded and fields_reference:
-        last_positive_snp_string = search_positive_snp_string(search_input, fields_reference)
-        run_calculate_clade()
-
-
-# פונקצייה להדבקה מהלוח
 _snp_to_clades = {}
 _search_ref = {}
 
@@ -994,260 +890,59 @@ def search_lookup(query, build="hg38"):
     return "\n".join(lines), links
 
 
-def paste_from_clipboard():
-    clipboard_text = root.clipboard_get().strip()[:30]
-    entry_search.delete(0, tk.END)
-    entry_search.insert(0, clipboard_text)
-
-###############################################################################################################
-                           # איזור הגדרת החלון הגראפי של התוכנה
-###############################################################################################################
-
-# הפונקצייה שהתוכנה המשולבת קובעת: מחליפה שפה בשני החלקים יחד
-on_switch_language = None
-
-
-def switch_language(parent=None):
-    app_lang.set_lang(yda_dir_path, "en" if LANG == "he" else "he")
-    if on_switch_language:
-        on_switch_language()
-    else:  # חלון עצמאי: נפתח מחדש בשפה החדשה
-        root.destroy()
-        build()
-
-
-def build(parent=None):
-    """בניית הממשק. parent=None: חלון עצמאי. אחרת - בתוך מסגרת של התוכנה המשולבת"""
-    global name_label, verdict_label, warning_label, evidence_label, CENTER_WRAP, SIDE_WRAP, btn_ab, btn_check, btn_csv, btn_ftdna, btn_paste, btn_save_results, btn_details, btn_unload_dna, btn_unload_ref, btn_yfull, dna_loading_label, entry_search, mb, menubar, options_menu, ref_result_label, ref_result_var, reference_loading_label, result_label, result_var, root, user_result_label, user_result_var, yclade_label
-    global LANG, COMBINED
+def build(parent):
+    """בניית לשונית Y-DNA בתוך parent (מסגרת בתוכנה)"""
+    global name_label, warning_label, evidence_label, btn_ab, btn_ftdna, btn_save_results, btn_details, btn_yfull
+    global dna_loading_label, reference_loading_label, result_label, result_var, root, yclade_label, header, GROUPS_BUTTON
+    global LANG, main_col
+    import ui_parts
     LANG = _core.LANG = app_lang.get_lang(yda_dir_path)
-    COMBINED = parent is not None
-    if parent is None:
-        root = tk.Tk()
-        if not app_lang.accept_terms(root):
-            return
-    else:
-        root = parent
-    #root.attributes("-topmost", True) # מבטיח שהחלון יהיה מעל כל האחרים
-    # קביעת גודל התחלתי (רוחב x גובה)
-    #root.geometry("650x500")
-
-    # קביעת מינימום גודל
-    #root.minsize(500, 500)
-
-    # כותרת לחלון
-    if parent is None:
-        root.title(f"{APP_NAME} {APP_VERSION} (Y-DNA) | by Dr. simcha-gershon Bohrer (PhD.)")
-
-    # שני חלקים: התוצאה (רחב), ובצד צר - הקובץ, הרפרנס ובדיקת וריאנט. בעברית הצד בשמאל
-    global main_col, side_col, buttons_row
+    root = parent
     he = LANG == "he"
+    anchor, justify = ("e", "right") if he else ("w", "left")
+
+    # התוצאה (רחב), ובצד צר - הקובץ והרפרנס. בעברית הצד בשמאל
     main_c, side_c = (2, 0) if he else (0, 2)
     root.grid_columnconfigure(main_c, weight=1)
     root.grid_columnconfigure(side_c, weight=0, minsize=290)
     root.grid_rowconfigure(0, weight=1)
-    main_col = tk.Frame(root)
+    main_col = tk.Frame(root, padx=14, pady=10)
     main_col.grid(row=0, column=main_c, sticky="nsew")
-    main_col.grid_columnconfigure(0, weight=1)
     ttk.Separator(root, orient="vertical").grid(row=0, column=1, sticky="ns", padx=4)
     side_col = tk.Frame(root)
-    side_col.grid(row=0, column=side_c, sticky="nsew", padx=6, pady=6)
-    side_col.grid_columnconfigure(0, weight=1)
-    buttons_row = tk.Frame(main_col)
-    buttons_row.grid(row=2, column=0, pady=(4, 8))
+    side_col.grid(row=0, column=side_c, sticky="nsew", padx=8, pady=8)
 
-    def side_title(text, row):
-        tk.Label(side_col, text=text, font=("Arial", 11, "bold"), fg="gray25").grid(row=row, column=0, sticky="e" if he else "w", pady=(6, 0))
-
-    side_title(L("User DNA file", "קובץ הדנ\"א"), 0)
-    side_title(L("Reference file", "קובץ הרפרנס"), 3)
-
-    # כפתור לביטול טעינת קובץ הרפרנס # המיקום גריד שלו מתבצע בפונקציית טעינת הרפרנס
-    btn_unload_ref = tk.Button(root, text=L("unload ref file"), command=unload_ref)
-
-    # כפתור לביטול טעינת קובץ דנא של המשתמש # המיקום גריד שלו מתבצע בפונקציית טעינת קובץ דנא של המשתמש
-    btn_unload_dna = tk.Button(root, text=L("unload dna file"), command=reset_user)
-
-    # כפתור לבחירת קובץ הדנא של המשתמש
-    btn_csv = tk.Button(root, text=L("Choose \nUser RAW-DNA File \nvcf/vcf.gz/txt/csv/gz/zip/bam"), command=load_user_dna_file)
-    if parent is None:  # בתוכנה המשולבת הקובץ נפתח מהכפתור שבראש החלון
-        btn_csv.grid(in_=side_col, row=2, column=0)
-
-    # רוחב מקסימלי (בפיקסלים) לתוויות עם טקסט ארוך. שורה ארוכה יותר נשברת לשורה הבאה במקום להרחיב את החלון
-    SIDE_WRAP = 270
-    CENTER_WRAP = 640
-
-    # תווית מידע על קובץ הרפרנס
-    reference_loading_label = tk.Label(side_col, text=L("No reference-file loaded"), fg="red", wraplength=SIDE_WRAP,
-                                       justify="right" if he else "left")
-    reference_loading_label.grid(row=4, column=0, sticky="e" if he else "w")
-
-    # תווית מידע על קובץ המשתמש
-    dna_loading_label = tk.Label(side_col, text=L("No DNA-file loaded"), fg="red", wraplength=SIDE_WRAP,
-                                 justify="right" if he else "left")
-    dna_loading_label.grid(row=1, column=0, sticky="e" if he else "w")
-
-    ###################################################################################
-    # מחוץ לפונקציה, במקום שמתאים ל־GUI
-    #sample_dropdown = ttk.Combobox(root, state="readonly")
-    #sample_dropdown.grid(row=5, column=4, padx=5, pady=5)  # או כל מיקום אחר
-
-
-    ####################################################################################################
-
-    # תווית מידע על הצלחת חישוב yclade
-    yclade_label = tk.Label(root, text=L("Check SNP or load DNA-file"), anchor="w", fg="red")
-    yclade_label.grid(in_=main_col, row=0, column=0, padx=5, pady=(10, 0))
-
-    # תווית מידע של תוצאת חישובי yclade
-    # התוצאה: שם הענף גדול, משפט הקבוצה היהודית בולט, ומתחתיו הפרטים
-    result_box = tk.Frame(main_col)
-    result_box.grid(row=1, column=0, padx=5, pady=(4, 6))
-    name_label = tk.Label(result_box, text="", fg="#1b7f3b", font=("Arial", 24, "bold"))
-    name_label.pack()
-    verdict_label = tk.Label(result_box, text="", font=("Arial", 13, "bold"), wraplength=CENTER_WRAP)
-    verdict_label.pack(pady=(0, 4))
-    evidence_label = tk.Label(result_box, text="", fg="gray10", font=("Arial", 11, "bold"), wraplength=CENTER_WRAP)
-    evidence_label.pack(pady=(0, 4))
-    warning_label = tk.Label(result_box, text="", fg="red", font=("Arial", 11, "bold"), wraplength=CENTER_WRAP)
-    warning_label.pack(pady=(0, 6))
+    yclade_label = tk.Label(main_col, text="", fg="gray35", font=("Arial", 9), anchor=anchor)
+    yclade_label.pack(fill="x")
+    header = ui_parts.ResultHeader(main_col, he)
+    header.pack(fill="x")
+    name_label, evidence_label, warning_label = header.name, header.line, header.warn
+    result_label = header.details
     result_var = hebrew_ui.DisplayVar(root)
-    result_label = tk.Label(result_box, textvariable=result_var, fg="gray15", wraplength=CENTER_WRAP,
-                            justify="right" if LANG == "he" else "left")
+    result_label.config(textvariable=result_var)
     result_var.label = result_label
-    result_label.pack()
 
-    # כפתורי לינקיף לעצים של y-dna. ולאתר גואיש דנא, וכפתור לשמירת תוצאות מלאות של yclade. # הגריד שלהם נמצא בפונקציית חישוב הקלייד
-    btn_yfull = tk.Button(root, text=L("Open in YFull", "פתח ב־YFull"), command= lambda: open_result_links(1))
-    btn_ftdna = tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command= lambda: open_result_links(2))
-    global GROUPS_BUTTON
     GROUPS_BUTTON = L("Check membership in Jewish groups\non the direct paternal line (AB)",
                       "בדיקת השתייכות לקבוצות יהודיות\nבקו האבהי הישיר (AB)")
     btn_ab = tk.Button(root, text=GROUPS_BUTTON, command=show_avotaynu)
-    btn_save_results = tk.Button(root, text=L("Save branches to TXT", "שמור ענפים לקובץ TXT"), command=save_clades_to_file)
-    # כל הפרטים של התוצאה בחלון נפרד (במסך הראשי רק התמצית)
     btn_details = tk.Button(root, text=L("All details of the result", "כל הפרטים של התוצאה"),
-                            command=lambda: help_window.show_help(root.winfo_toplevel(), LANG == "he",
-                                                                  [("", last_full_details)],
+                            command=lambda: help_window.show_help(root.winfo_toplevel(), he, [("", last_full_details)],
                                                                   title=L("Y-DNA result - all details", "תוצאת Y-DNA - כל הפרטים")))
+    btn_yfull = tk.Button(root, text=L("Open in YFull", "פתח ב־YFull"), command=lambda: open_result_links(1))
+    btn_ftdna = tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=lambda: open_result_links(2))
+    btn_save_results = tk.Button(root, text=L("Save branches to TXT", "שמור ענפים לקובץ TXT"), command=save_clades_to_file)
 
-    ##########################################################################################################3
+    def side_title(text):
+        tk.Label(side_col, text=text, font=("Arial", 11, "bold"), fg="gray25", anchor=anchor).pack(fill="x", pady=(6, 0))
 
-    # בדיקת וריאנט: בצד, בשורה אחת
-    ttk.Separator(side_col, orient="horizontal").grid(row=6, column=0, sticky="ew", pady=8)
-    side_title(L("Check Y-SNP"), 7)
-    check_row = tk.Frame(side_col)
-    check_row.grid(row=8, column=0, sticky="e" if he else "w", pady=2)
-    side = "right" if he else "left"
-    entry_search = hebrew_ui.entry(tk.Entry(check_row, width=16), he)
-    entry_search.pack(side=side, padx=2)
-    btn_paste = tk.Button(check_row, text=L("Paste"), command=paste_from_clipboard)
-    btn_paste.pack(side=side, padx=2)
-    btn_check = tk.Button(side_col, text=L("Check: SNP name / Genomic position"), command=check_search_input)
-    btn_check.grid(row=9, column=0, sticky="e" if he else "w", pady=2)
-    ref_result_var = hebrew_ui.DisplayVar(root)
-    ref_result_label = tk.Label(side_col, textvariable=ref_result_var, fg="green", wraplength=SIDE_WRAP, justify="right" if he else "left")
-    ref_result_var.label = ref_result_label
-    ref_result_label.grid(row=10, column=0, sticky="e" if he else "w")
-    user_result_var = hebrew_ui.DisplayVar(root)
-    user_result_label = tk.Label(side_col, textvariable=user_result_var, fg="green", wraplength=SIDE_WRAP, justify="right" if he else "left")
-    user_result_var.label = user_result_label
-    user_result_label.grid(row=11, column=0, sticky="e" if he else "w")
-    tk.Label(side_col, text=L("NOTE: Each reference has different positions"), fg="gray40", font=("Arial", 8),
-             wraplength=SIDE_WRAP).grid(row=12, column=0, sticky="e" if he else "w")
-    if COMBINED:  # בתוכנה המשולבת בדיקת וריאנט נמצאת בלשונית "חיפוש בעץ"
-        for w in side_col.grid_slaves():
-            if int(w.grid_info().get("row", 0)) >= 6 and int(w.grid_info().get("row", 0)) <= 12:
-                w.grid_remove()
-    side_col.grid_rowconfigure(13, weight=1)
+    side_title(L("User DNA file", "קובץ הדנ\"א"))
+    dna_loading_label = tk.Label(side_col, text=L("No DNA-file loaded"), fg="red", wraplength=270, justify=justify, anchor=anchor)
+    dna_loading_label.pack(fill="x")
+    side_title(L("Reference file", "קובץ הרפרנס"))
+    reference_loading_label = tk.Label(side_col, text=L("No reference-file loaded"), fg="red", wraplength=270,
+                                       justify=justify, anchor=anchor)
+    reference_loading_label.pack(fill="x")
 
-    # תפריט לחצנים נוספים לאפשרויות נוספות
-    mb=  Menubutton ( side_col, text= L("Menu: Info & Options"), relief=RAISED ,bg="gray87")
-    if not COMBINED:  # בתוכנה המשולבת כל הפעולות בתפריטים שבראש החלון
-        mb.grid(column=0, row=14, sticky="e" if he else "w", pady=(8, 0))
-    if parent is None:  # בתוכנה המשולבת כפתור העזרה נמצא בראש החלון
-        help_window.help_button(side_col, LANG == "he", ("y",)).grid(column=0, row=15, sticky="e" if he else "w", pady=4)
-    mb.menu =  Menu ( mb, tearoff = 0 )
-    mb["menu"] =  mb.menu
-    if parent is None:  # בתוכנה המשולבת החלפת השפה רק בכפתור שבראש החלון
-        mb.menu.add_command(label="עברית / English", command=lambda: switch_language(parent))
-        mb.menu.add_separator()
-    mb.menu.add_command ( label= L("open yda dir"), command= lambda: subprocess.run(["explorer" if is_windows else "xdg-open", str(yda_dir_path)]))
-    mb.menu.add_command ( label= L("Download/Update required files"), command= update_required_files)
-    mb.menu.add_command ( label= L("Find multiple branches MRCA"), command= searc_lca)
-
-
-
-    '''
-    # אם רוצים תפריט רגיל בחלק העליון של המסך
-    menubar = Menu(root)
-    root.config(menu=menubar)
-    options_menu = Menu(menubar, tearoff=0)
-    options_menu.add_command(label="open_yda_dir", command=lambda: subprocess.run(["explorer" if is_windows else "xdg-open", str(yda_dir_path)]))
-    options_menu.add_command(label="update_basic_files", command=update_required_files)
-    menubar.add_cascade(label="Help & Options", menu=options_menu)
-    '''
-
-    ##########################################################################
-    
     if reference_loaded and last_reference_file and last_ref_file_info:  # אחרי החלפת שפה: הרפרנס כבר טעון
         show_reference_info(last_reference_file, last_ref_file_info)
-
-    # הבאת כל המשתנים של הקבצים הדרושים לתוכנה באמצעות פונקציית get_required_files() שהוגדרה למעלה
-    # בגלל שיש בה משהו שלוקח זמן ואני רוצה שהחלון יוצג לפני שהיא רצה אני שם אותה להפעלה ב after אחרי עליית החלון הראשי
-    root.after(100, get_required_files)  # 1000 מילישניות = שנייה אחת
-
-    # זה מריץ כל הזמן את החלון הראשי שיהיה קיים תמיד (רק בחלון עצמאי)
-    if parent is None:
-        root.mainloop()
-
-
-##fileformat=MyHeritage
-##format=MHv1.0
-##chip=GSA
-##timestamp=2022-03-03 06:27:05 UTC
-##reference=build37
-# DOWNLOADED DATA WILL NO LONGER BE PROTECTED BY OUR SECURITY MEASURES.
-#RSID CHROMOSOME POSITION RESULT # אין סולמית במקור
-#rs547237130 1 72526 AA # אין סולמית במקור
-# כרומוזום Y נקרא בקובץ:   Y
-
-
-#AncestryDNA raw data download
-#This file was generated by AncestryDNA at: 01/23/2021 17:05:38 UTC
-#Data was collected using AncestryDNA array version: V2.0
-#Data is formatted using AncestryDNA converter version: V1.0
-#Below is a text version of your DNA file from Ancestry.com DNA, LLC.  THIS
-#Genetic data is provided below as five TAB delimited columns.  Each line 
-#corresponds to a SNP.  Column one provides the SNP identifier (rsID where 
-#possible).  Columns two and three contain the chromosome and basepair position 
-#of the SNP using human reference build 37.1 coordinates.  Columns four and five
-#rsid chromosome position allele1 allele2 # אין סולמית במקור
-#rs3131972 1 752721 G G # אין סולמית במקור
-# כרומוזום Y נקרא בקובץ:   24
-
-
-# This data file generated by 23andMe at: Fri Jul 31 00:41:13 2020
-# This file contains raw genotype data, including data that is not used in 23andMe reports.
-# This data has undergone a general quality review however only a subset of markers have been 
-# individually validated for accuracy. As such, this data is suitable only for research, 
-# educational, and informational use and not for medical or other use.
-# Below is a text version of your data.  Fields are TAB-separated
-# Each line corresponds to a single SNP.  For each SNP, we provide its identifier 
-# (an rsid or an internal id), its location on the reference human genome, and the 
-# genotype call oriented with respect to the plus strand on the human reference sequence.
-# We are using reference human assembly build 37 (also known as Annotation Release 104).
-# Note that it is possible that data downloaded at different times may be different due to ongoing 
-# improvements in our ability to call genotypes. More information about these changes can be found at:
-# https://you.23andme.com/p/24128f3ee36ceb87/tools/data/download/
-# More information on reference human assembly builds:
-# https://www.ncbi.nlm.nih.gov/assembly/GCF_000001405.13/
-# rsid chromosome position genotype # יש סולמית במקור
-#rs548049170 1 69869 TT # אין סולמית במקור
-# כרומוזום Y נקרא בקובץ:   Y
-
-# מייהירטייג: כתוב שם החברה, כתוב רפרנס 
-
-
-if __name__ == "__main__":
-    build()
+    root.after(100, get_required_files)
