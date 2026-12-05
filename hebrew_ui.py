@@ -38,7 +38,8 @@ _fonts = {}
 
 
 def _font(widget, f):
-    key = str(f)
+    # לכל חלון ראשי גופנים משלו: אחרי החלפת שפה החלון נבנה מחדש, וגופן של החלון הקודם כבר לא קיים
+    key = (id(widget.tk), str(f))
     if key not in _fonts:
         try:
             _fonts[key] = tkfont.Font(root=widget, font=f) if f else tkfont.nametofont("TkDefaultFont", root=widget)

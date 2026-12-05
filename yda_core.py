@@ -2269,35 +2269,25 @@ class UserDnaData:
     def positive_snp_string(self):
         return ", ".join(self.positive_snps)
 
+    display_name = None  # שם להצגה, כשהקובץ שנקרא הוא קובץ ביניים (למשל Y ו-MT שחולצו מ-CRAM)
+
     def summary_text(self):
-        """הטקסט שמוצג על הקובץ אחרי הטעינה"""
-        marker_summary = ""
+        """הטקסט שמוצג על הקובץ אחרי הטעינה: קצר, כל פרט פעם אחת, תווית לפני המספר"""
+        name = self.display_name or os.path.basename(self.file_path)
+        sample = self.sample_name if self.is_vcf_file else self.file_info.get("sample") if self.is_bam else None
+        lines = [T("File: ", "קובץ: ") + name]
+        if sample:
+            lines.append(T("Sample: ", "דגימה: ") + str(sample))
+        lines.append(T("Reference: ", "רפרנס: ") + str(self.ref_type))
         if self.is_bam and "marker_positions" in self.file_info:
-            total = self.file_info["marker_positions"]
-            covered = len(self.user_snps_dict)
             called = sum(snp["allele"] != "?" for snp in self.user_snps_dict.values())
-            marker_summary = T(
-                f"\nY target positions: {total:,} total, {covered:,} with filtered reads, {called:,} with an allele call",
-                f"\nעמדות סמנים ב־Y: {total:,} בסך הכול, {covered:,} עם קריאות לאחר סינון, {called:,} עם אלל שנקבע")
-        if LANG == "he":
-            lines = [
-                f"קובץ דנ\"א נטען: \nשם: {os.path.basename(self.file_path)}",
-                f"\nשם הדגימה ב-vcf: {self.sample_name}" if self.is_vcf_file else "",
-                f"\nשם הדגימה ב-bam: {self.file_info['sample']}" if self.is_bam else "",
-                f"\n{len(self.user_snps_dict)} שורות של Y" + (" (מיקומים עם קריאות)" if self.is_bam else ""),
-                f"\n{len(self.positive_snps)} ווריאנטים חיוביים של Y בקובץ",
-                f"\nרפרנס: {self.ref_type}"
-            ]
-            return "".join(lines) + marker_summary
-        lines = [
-            f"DNA file loaded: \nname: {os.path.basename(self.file_path)}",
-            f"\nvcf sample name: {self.sample_name}" if self.is_vcf_file else "",
-            f"\nbam sample name: {self.file_info['sample']}" if self.is_bam else "",
-            f"\n{len(self.user_snps_dict)} total Y-rows" + (" (positions with reads)" if self.is_bam else ""),
-            f"\n{len(self.positive_snps)} Positive Y-SNPs in DNA_file",
-            f"\nref type: {self.ref_type}"
-        ]
-        return "".join(lines) + marker_summary
+            lines.append(T(f"Y positions with reads: {len(self.user_snps_dict):,} of {self.file_info['marker_positions']:,}",
+                           f"מיקומים עם קריאות: {len(self.user_snps_dict):,} מתוך {self.file_info['marker_positions']:,}"))
+            lines.append(T(f"With a clear base: {called:,}", f"עם בסיס ברור: {called:,}"))
+        else:
+            lines.append(T(f"Y rows in the file: {len(self.user_snps_dict):,}", f"שורות בקובץ (Y): {len(self.user_snps_dict):,}"))
+        lines.append(T(f"Positive Y variants: {len(self.positive_snps):,}", f"מספר הווריאנטים החיוביים: {len(self.positive_snps):,}"))
+        return "\n".join(lines)
 
 
 # מספר מינימלי של ווריאנטים חיוביים כדי לחשב ענף. פחות מזה אומר שזו אישה או שהרפרנס לא נכון
