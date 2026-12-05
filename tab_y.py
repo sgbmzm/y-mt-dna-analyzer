@@ -108,6 +108,23 @@ HE = {
 }
 
 
+def show_failure(en, he_text, tb_str):
+    """שגיאה: הודעה ברורה בשפת הממשק, והפרטים הטכניים ביומן השגיאות (error_log.txt)"""
+    print(tb_str)
+    try:
+        import app_lang
+        from app_version import APP_VERSION
+        os.makedirs(app_lang.data_dir(), exist_ok=True)
+        with open(os.path.join(app_lang.data_dir(), "error_log.txt"), "a", encoding="utf-8") as f:
+            f.write(f"--- {APP_VERSION} Y-DNA: {en}\n{tb_str}\n")
+    except Exception:
+        pass
+    last = (tb_str.strip().splitlines() or [""])[-1]
+    messagebox.showerror(L("Error", "שגיאה"), L(en, he_text) + "\n\n" + last + "\n\n" +
+                         L("Details were saved in the error log (Data & settings menu).",
+                           "הפרטים נשמרו ביומן השגיאות (בתפריט 'נתונים והגדרות')."))
+
+
 def L(en, he=None):
     """טקסט בשפה הנוכחית. he=None: התרגום מהמילון HE. (רגיל - התצוגה עצמה מטופלת ב-hebrew_ui / tk_hebrew_fix)"""
     if LANG != "he":
@@ -324,7 +341,7 @@ def load_reference(ref_path, lift_hg38_to_hg19=False):
         current_reference = None
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
         print(tb_str)
-        messagebox.showerror("load_reference Error", f"Failed to load reference: {tb_str}")
+        show_failure("Could not load the reference file.", "לא הצלחתי לטעון את קובץ הרפרנס.", tb_str)
 
 
 preset_sample = None  # התוכנה המשולבת כבר שאלה איזו דגימה (אותה דגימה לשני הקווים)
@@ -379,7 +396,7 @@ def _load_user_dna_file(file_path=None):
     try:
         is_bam, last_dna_file_info = detect_user_dna_file(file_path)
     except BamFileError as e:
-        messagebox.showerror("BAM Error", str(e))
+        messagebox.showerror(L("BAM file", "קובץ BAM"), str(e))
         return
 
     # בדיקת או בחירת הרפרנס המתאים לקובץ הדנא של המשתמש
@@ -468,7 +485,7 @@ def _load_user_dna_file(file_path=None):
     except Exception as e:
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
         print(tb_str)
-        messagebox.showerror("load_user_dna_file Error", f"Failed reading file: {tb_str}")
+        show_failure("Could not read the DNA file.", "לא הצלחתי לקרוא את קובץ הדנ״א.", tb_str)
         dna_loading_label.config(text="")
         yclade_label.config(text=L("Check SNP or load DNA-file"), fg="red")
 
@@ -508,7 +525,7 @@ def _run_calculate_clade(Final_clade_index = 0):
         except Exception as e:
             tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
             print(tb_str)
-            messagebox.showerror("yda_find_clade in run_calculate_clade Error", f"find_clade failed: {tb_str}")
+            show_failure("Could not find the branch on the tree.", "לא הצלחתי למצוא את הענף בעץ.", tb_str)
             yclade_label.config(text="")
             return
 
@@ -588,7 +605,7 @@ def _run_calculate_clade(Final_clade_index = 0):
     except Exception as e:
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
         print(tb_str)
-        messagebox.showerror("run_calculate_clade Error", tb_str)
+        show_failure("Could not complete the Y-DNA analysis.", "לא הצלחתי להשלים את ניתוח ה־Y-DNA.", tb_str)
 
 
 # ---- השורה שבראש החלון המשותף (progress_bar): תמיד מראה את התוצאה של Y שמוצגת עכשיו, ומאיפה היא
@@ -629,7 +646,7 @@ def load_user_dna_file(file_path=None):
 # פונקצייה לשמירת התוצאות המלאות של חישוב הענפים החיוביים מ run_calculate_clade
 def save_clades_to_file():
     if not last_clades:
-        messagebox.showerror("save_clades_to_file Error", L("No Clades to save."))
+        messagebox.showinfo(L("Save", "שמירה"), L("There is no result to save yet.", "עוד אין תוצאה לשמור."))
         return
     file_path = filedialog.asksaveasfilename(
         initialfile=f"{os.path.basename(last_dna_file) if last_dna_file else getattr(last_clades[0], 'name', '')}_yclade_results.txt",
@@ -640,13 +657,16 @@ def save_clades_to_file():
         return
     try:
         with open(file_path, "w", encoding="utf-8") as f:
+            import ui_parts
+            f.write(ui_parts.report_header(LANG == "he", "Y-DNA", getattr(yfull_tree_data, "version", ""), last_quality,
+                                           os.path.basename(last_dna_file) if last_dna_file else ""))
             f.write(clades_report_text(last_dna_file, last_reference_file, last_positive_snp_string, last_clades,
                                        getattr(yfull_tree_data, "version", "")))
         messagebox.showinfo(L("Success"), L(f"Results saved to {file_path}", f"התוצאות נשמרו בקובץ {file_path}"))
     except Exception as e:
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
         print(tb_str)
-        messagebox.showerror("save_clades_to_file Error", f"Failed to save file: {tb_str}")
+        show_failure("Could not save the file.", "לא הצלחתי לשמור את הקובץ.", tb_str)
 
 
 # ------------------------

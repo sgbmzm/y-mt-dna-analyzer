@@ -53,10 +53,11 @@ class ResultHeader(tk.Frame):
             parts.append(f"הענף נוצר לפני כ־{formed} שנה" if he else f"The branch formed about {formed} years ago")
         if common not in (None, "", "?"):
             who = ("האם המשותפת האחרונה" if maternal else "האב המשותף האחרון") if he else \
-                ("the most recent common mother" if maternal else "the most recent common ancestor")
+                ("the most recent common maternal ancestor" if maternal else "the most recent common paternal ancestor")
             parts.append(f"{who} של כל מי שנבדק בו חי{'תה' if maternal and he else ''} לפני כ־{common} שנה" if he else
                          f"{who} of everyone tested in it lived about {common} years ago")
-        self.age.config(text=" · ".join(parts))
+        text = " · ".join(parts)
+        self.age.config(text=text[:1].upper() + text[1:] if not he else text)
 
     def set_quality(self, quality):
         """quality: (רמה, טקסט) או None"""
@@ -66,3 +67,19 @@ class ResultHeader(tk.Frame):
         level, text = quality
         self.quality.config(text=text, fg={"low": ui_style.ORANGE, "medium": ui_style.BLUE,
                                            "good": ui_style.GREEN}.get(level, ui_style.MUTED))
+
+
+def report_header(he, part, tree_version, quality=None, source=""):
+    """כותרת אחידה לכל דוח שנשמר: התוכנה וגרסתה, התאריך, הקובץ, גרסת העץ ואיכות הנתונים"""
+    import datetime
+    from app_version import APP_NAME, APP_VERSION
+    tree_version = str(tree_version or "").replace("( !!!)", "").strip() or "?"
+    lines = [f"{APP_NAME} {APP_VERSION}  -  {part}",
+             ("תאריך: " if he else "Date: ") + datetime.date.today().isoformat()]
+    if source:
+        lines.append(("קובץ: " if he else "File: ") + str(source))
+    lines.append(("גרסת העץ של YFull: " if he else "YFull tree version: ") + tree_version)
+    if quality:
+        lines.append(quality[1])
+    lines.append("https://github.com/sgbmzm/y-mt-dna-analyzer")
+    return "\n".join(lines) + "\n" + "=" * 60 + "\n\n"

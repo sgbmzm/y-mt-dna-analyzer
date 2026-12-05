@@ -119,7 +119,7 @@ class Panel(tk.Frame):
             self.msg.config(text="")  # לא להשאיר הודעה של עבודה שכבר נגמרה (למשל "טוען את העץ")
             return
         L = self.L
-        names = {"mt": L("maternal line", "הקו האימהי"), "y": L("paternal line", "הקו האבהי")}
+        names = {"mt": L("Maternal line", "הקו האימהי"), "y": L("Paternal line", "הקו האבהי")}
         shown, sources = [], {}
         for part in PARTS:
             if part not in self.results:

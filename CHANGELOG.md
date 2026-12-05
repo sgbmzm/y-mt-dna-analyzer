@@ -19,6 +19,21 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - Fixed: "Hide" of the mtDNA candidate table; a false "different sources" warning after CRAM; the reference panel
   after switching the language; colors of the top line (a warning gets its own line).
 - The slowdown log ignores the time a system dialog (open file, message) waits for the user.
+- **Search the tree** tab: a mutation name, a position (hg38 or hg19) or a branch name; recurrent mutations show
+  all their branches; several branches separated by commas show their common branch. With an open file, your own
+  state is shown too.
+- Jewish groups in their own window, for both lines, with the communities written in words (Ashkenazi, Sephardic...)
+  and "More details (experts)". The maternal group list is now a data file (`mb_groups.csv`) that updates by itself.
+- An age line under the branch name (when the branch formed, when the last common ancestor lived); sub-branch lines
+  tell "tested negative" apart from "not tested"; data quality in plain words; heteroplasmy warning with read counts.
+- One daily update check (program, both trees, group lists) with a bar at the top of the window.
+- The tree version appears in both tabs, in About and in every saved report, with a clear note when a newer tree exists.
+  Saved reports start with the program version, the date, the tree version and the data quality.
+- New Help (getting started, the tabs, Jewish groups, updates, how to report a problem).
+- Error messages in the language of the program, with the technical details in the error log.
+- No more freezes: data quality computed once; the mtDNA population summary and file reading run in the background.
+- Internal: the window files are now `tab_y.py` and `tab_mt.py`; the Y and mtDNA parts no longer run on their own.
+- Results check (`tests/results_check.py`) runs on every push and confirms that results did not change.
 
 ## Earlier changes (1.1.x)
 - First start: the program opens in the language of the operating system (Hebrew Windows -> Hebrew).

@@ -75,3 +75,12 @@
 - **הרצות ישנות ברשימת ה-Actions** ממה שהיה במאגר לפני המעבר - לא מזיקות, אפשר למחוק אם רוצים.
 - **tk_hebrew_fix** (מאגר נפרד): רעיון לא מפורסם - לזרז את `line_fits` בבדיקת גבולות בבתים לפני החישוב המלא.
   לא נחוץ כרגע (התוכנה כבר לא קוראת לו על כל מילה); אם עושים - גרסה 0.5.3 לפי הכללים של המאגר ההוא.
+
+## Pre-release checklist (1.2.0)
+- [ ] Windows at 125% and 150% display scaling: nothing cut off (tabs, buttons, groups window, Help).
+- [ ] Mac build opens and analyzes a file (test_mac.yml).
+- [ ] The owner's real files: 23andMe / MyHeritage chip, Big Y VCF, WGS BAM and CRAM - same results as before.
+- [ ] `tests/results_check.py` prints "results unchanged".
+- [ ] English UI pass: no Hebrew-only or English-only messages.
+- [ ] README screenshots match the current window.
+- [ ] Official build only after the owner says to publish (desktop only; Android stays frozen).

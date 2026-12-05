@@ -339,7 +339,7 @@ def main(keep=None):
                 bam = future.result()
             except Exception as error:
                 temporary.cleanup()
-                messagebox.showerror("BAM", import_error(error), parent=root)
+                messagebox.showerror(L("BAM file", "קובץ BAM"), import_error(error), parent=root)
                 return
             keep["cram_directory"] = temporary
             keep["cram_bam"] = (bam, Path(path).stem + "_" + sample)
@@ -429,7 +429,7 @@ def main(keep=None):
             try:
                 counts = future.result()
             except Exception as error:
-                messagebox.showerror("BAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
+                messagebox.showerror(L("BAM file", "קובץ BAM"), import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
             analyze_paths([path], Path(path).name, counts, started)
 
@@ -538,7 +538,7 @@ def main(keep=None):
                 cram_import.save_bam(source, target)
                 messagebox.showinfo("BAM", L("BAM and BAI saved.", "קובצי BAM ו־BAI נשמרו."), parent=parent)
             except OSError as error:
-                messagebox.showerror("BAM", str(error), parent=parent)
+                messagebox.showerror(L("BAM file", "קובץ BAM"), str(error), parent=parent)
 
     # שמירת Y ו-MT שחולצו מ-CRAM: כפתור בשורה העליונה, כל עוד הדגימה פתוחה (בלי חלון שעוצר את הניתוח)
     save_button = tk.Button(top, text=L("Save Y + MT\nas BAM", "שמור Y ו־MT\nכ־BAM"),
@@ -603,7 +603,7 @@ def main(keep=None):
         base = Path(__file__).resolve().parent / "cram_assets"
         executable = cram_executable()
         if not executable.is_file():
-            messagebox.showerror("CRAM", L("Bundled CRAM tools are missing.", "רכיבי פענוח CRAM חסרים בחבילה."), parent=root)
+            messagebox.showerror(L("CRAM file", "קובץ CRAM"), L("Bundled CRAM tools are missing.", "רכיבי פענוח CRAM חסרים בחבילה."), parent=root)
             return
         temporary = cram_import.import_workspace(path, prefix="ymt-cram-")
         cancelled = Event()
@@ -624,13 +624,13 @@ def main(keep=None):
                     return
                 if reference is None and offer_reference(path, str(error)):
                     return
-                messagebox.showerror("CRAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
+                messagebox.showerror(L("CRAM file", "קובץ CRAM"), import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
             except Exception as error:
                 temporary.cleanup()
                 if reference is None and isinstance(error, RuntimeError) and offer_reference(path, str(error)):
                     return
-                messagebox.showerror("CRAM", import_error(error) + "\n" + elapsed_label(started), parent=root)
+                messagebox.showerror(L("CRAM file", "קובץ CRAM"), import_error(error) + "\n" + elapsed_label(started), parent=root)
                 return
             messages = {
                 "missing": L("absent from header", "חסר בכותרת"),
@@ -661,7 +661,7 @@ def main(keep=None):
                     update_home()
                     notebook.select(f_home)
                 else:  # לא נקרא כלום (כותרת לא מוכרת): הפרטים הטכניים
-                    messagebox.showinfo("CRAM", details + "\n" + elapsed_label(started), parent=root)
+                    messagebox.showinfo(L("CRAM file", "קובץ CRAM"), details + "\n" + elapsed_label(started), parent=root)
                 return
             keep["cram_directory"] = temporary
             keep["cram_bam"] = (bam, Path(path).stem)
@@ -704,16 +704,9 @@ def main(keep=None):
     # עזרה: כפתור בולט. נפתח על החלק של הלשונית שפתוחה עכשיו
     def show_help():
         import help_window
-        sections = help_window.help_texts(he, ("y", "mt"))
-        on_mt = notebook.select() == str(f_mt)
-        selected = len(sections) - 1 if on_mt else 0
-        sections.append(("CRAM / BAM", L(
-            "Use Open DNA file for CRAM and BAM. For CRAM, keep the matching CRAI beside it. The program can build a temporary index when needed. "
-            "If prompted, choose the exact reference FASTA. The analysis continues by itself; File menu > 'Save the Y and MT extracted from CRAM as BAM' saves the extracted reads with their BAI. "
-            "For a large BAM, keep its BAI beside it.",
-            "פתח CRAM או BAM בכפתור פתיחת קובץ דנ״א. ל־CRAM מומלץ לצרף את אינדקס ה־CRAI המתאים. כשנדרש, התוכנה בונה אינדקס זמני. "
-            "אם מופיעה בקשה לרפרנס, בחר את קובץ ה־FASTA המדויק. הניתוח ממשיך מעצמו; בתפריט קובץ > 'שמור את Y ו־MT שחולצו מ־CRAM כ־BAM' אפשר לשמור את הקריאות שחולצו עם אינדקס BAI. "
-            "לקובץ BAM גדול מומלץ לצרף את אינדקס ה־BAI שלו.")))
+        import help_content
+        sections = list(help_content.HE if he else help_content.EN)
+        selected = 1 if notebook.select() in (str(f_y), str(f_mt)) else 0
         help_window.show_help(root, he, sections, select=selected)
 
     import help_window as _hw

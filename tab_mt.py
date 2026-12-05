@@ -565,7 +565,9 @@ def run_gui(state=None, parent=None, on_result=None):
             return
         path = filedialog.asksaveasfilename(defaultextension=".txt", initialfile=f"{g['sample'].name}_mtDNA.txt")
         if path:
-            Path(path).write_text(full_report(g["mtree"], g["sample"], g["results"]) + "\n", encoding="utf-8")
+            import ui_parts
+            head = ui_parts.report_header(he, "mtDNA", g["mtree"].version, _core.sample_quality(g["sample"]), g["sample"].name)
+            Path(path).write_text(head + full_report(g["mtree"], g["sample"], g["results"]) + "\n", encoding="utf-8")
 
     def save_fasta():
         if not g["sample"]:
