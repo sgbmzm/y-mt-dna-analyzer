@@ -31,6 +31,8 @@ Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את 
 ליד כל קבוצה כתובות העדות של חבריה (אשכנזים, ספרדים, מזרחים ועוד), כמו באתר.
 בכפתור "פרטים נוספים (למומחים)" מופיע ההסבר המלא: איזה ענף נבדק, ולמה התשובה ודאית או לא ודאית.
 
+ענפי כוהנים ולוויים: כשהענף שלך נמצא בתוך ענף שמשויך לכוהנים או ללוויים לפי האתר "לבית אבותם", מופיעה שורה מתחת לתוצאה. לחיצה עליה פותחת את האתר, ובפירוט (למומחים) מופיעים הגיל והתפוצה של הענף.
+
 זה מידע גנטי על הקו הישיר בלבד (אבא של אבא..., או אמא של אמא...). הוא לא קובע שום דבר מעבר לזה."""),
 ("עדכונים ונתונים", """פעם ביום, כשיש אינטרנט, התוכנה בודקת אם יש גרסה חדשה של התוכנה, של העצים או של רשימות הקבוצות. כשיש, מופיע פס עדכון בראש החלון.
 אפשר לבדוק גם ידנית: בתפריט "נתונים והגדרות" > "בדיקת עדכונים".
@@ -78,6 +80,8 @@ Search the tree: type a mutation name (for example M253), a genomic position or 
 The answer is one of: belongs, may belong, does not belong, or your branch is too old to tell (the groups sit on younger branches that your file does not reach).
 Each group lists the communities of its members (Ashkenazi, Sephardic, Mizrahi and others), as on the site.
 "More details (experts)" shows the full explanation: which branch was checked, and why the answer is or is not certain.
+
+Kohen and Levite branches: when your branch is inside a branch linked to Kohanim or Levites on the "Leveitavotam" site, a line appears under the result. Clicking it opens the site; the details (experts) show the age and distribution of the branch.
 
 This is genetic information about the direct line only (father's father..., or mother's mother...). It does not determine anything beyond that."""),
 ("Updates and data", """Once a day, when online, the program checks for a new version of the program, the trees or the group lists. If there is one, an update bar appears at the top of the window.

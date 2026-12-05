@@ -2702,3 +2702,122 @@ def run_cli(argv):
 
 if __name__ == "__main__":
     sys.exit(run_cli(sys.argv[1:]) or 0)
+
+
+# ---------------------------------------------------------------------------------------------
+# ענפי כהנים ולוויים - לפי האתר "לבית אבותם" (https://sgbmzm.github.io/leveitavotam/), סעיפים 11, 11b ו-14.
+# הנתונים בקובץ kohanim_leviim.csv. kind: kohen / levi. status: confirmed (מוגדר באתר) / provisional (זמני).
+# yfull: הענף בעץ של YFull. כשאין - הענף נמצא לפי ה-SNP שבשם של FTDNA (אם הוא קיים בעץ של YFull).
+# below=1: האשכול נמצא איפשהו מתחת לענף הזה (ולכן רק "אולי").
+# זה מידע גנטי בלבד: התוכנה לא קובעת יחוס
+KL_FILE = "kohanim_leviim.csv"
+KL_SITE = "https://sgbmzm.github.io/leveitavotam/"
+
+
+def kl_path():
+    here = os.path.dirname(os.path.abspath(__file__))
+    for d in (yda_dir_path, resource_path(""), resource_path("required_files"), os.path.join(here, "required_files")):
+        if d and os.path.exists(os.path.join(d, KL_FILE)):
+            return os.path.join(d, KL_FILE)
+    return None
+
+
+def load_kl(yfull_tree_data):
+    """הענפים מהקובץ, עם הענף שלהם בעץ הנוכחי (שורה שלא נמצאה בעץ - מדולגת)"""
+    path = kl_path()
+    if not path or yfull_tree_data is None:
+        return []
+    rows = []
+    with open(path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            clade = None
+            for name in ((row.get("yfull") or "").strip(), (row.get("ftdna") or "").strip()):
+                if clade or not name:
+                    continue
+                if name in yfull_tree_data.graph:
+                    clade = name
+                    continue
+                snp, letter = name.split("-")[-1], name[:1].upper()
+                if f"{letter}-{snp}" in yfull_tree_data.graph:
+                    clade = f"{letter}-{snp}"
+                    continue
+                try:  # שם חלופי של ה-SNP (למשל M12205 -> R-Y2619)
+                    found = get_clade_and_descendants_lists(yfull_tree_data, snp, include_descendants=False)
+                    if found and found[0][:1].upper() == letter:
+                        clade = found[0]
+                except Exception:
+                    pass
+            if clade:
+                rows.append(dict(row, clade=clade))
+    return rows
+
+
+def kl_match(clade, kl_rows, yfull_tree_data):
+    """
+    הענפים של כהנים / לוויים שקשורים לענף: [(מצב, שורה)].
+    in - הענף בתוך ענף מוגדר. maybe - בתוך ענף זמני, או בתוך ענף שהאשכול נמצא איפשהו מתחתיו.
+    above - הענף מעל ענף כזה (צעיר מ-3500 שנה): הקובץ לא מגיע מספיק עמוק כדי לדעת
+    """
+    if not clade or not kl_rows:
+        return []
+    import networkx as nx
+    graph = yfull_tree_data.graph
+    clade = clade.replace("*", "")
+    if clade not in graph:
+        return []
+    ancestors = nx.ancestors(graph, clade) | {clade}
+    out = []
+    for row in kl_rows:
+        c = row["clade"]
+        if c in ancestors:
+            sure = row.get("status") == "confirmed" and not row.get("below")
+            out.append(("in" if sure else "maybe", row))
+        elif c in nx.descendants(graph, clade):
+            age = clade_tmrca(yfull_tree_data, clade)
+            if age is not None and age <= AB_MAYBE_MAX_AGE:
+                out.append(("above", row))
+    order = {"in": 0, "maybe": 1, "above": 2}
+    out.sort(key=lambda x: order[x[0]])
+    return out
+
+
+def kl_name(row):
+    kind = row.get("kind")
+    if row.get("status") == "confirmed" and row["id"].startswith("CB"):
+        return T(f"Kohen branch {row['id']}", f"ענף כוהנים {row['id']}")
+    if kind == "levi":
+        return T(f"Levite branch ({row.get('ab') or row['clade']})", f"ענף לוויים ({row.get('ab') or row['clade']})")
+    return T(f"Provisional Kohen cluster ({row['clade']})", f"אשכול כוהנים זמני ({row['clade']})")
+
+
+def kl_text(matches):
+    """שורה אחת (או ריק): מה הקשר של הענף לענפי הכוהנים / הלוויים. (טקסט, מצב)"""
+    if not matches:
+        return "", None
+    state = matches[0][0]
+    rows = [r for s, r in matches if s == state]
+    names = ", ".join(kl_name(r) for r in rows[:3]) + (" ..." if len(rows) > 3 else "")
+    if state == "in":
+        text = T(f"✓ Your branch is inside {names}", f"✓ הענף שלך נמצא בתוך {names}")
+    elif state == "maybe":
+        text = T(f"? Your branch may belong to {names}", f"? ייתכן שהענף שלך שייך ל{names}")
+    else:
+        text = T(f"Under your branch there is {names} - your file does not reach deep enough to tell",
+                 f"מתחת לענף שלך יש {names} – הקובץ לא מגיע מספיק עמוק כדי לדעת")
+    return text + T("  (according to Leveitavotam ›)", "  (לפי 'לבית אבותם' ›)"), state
+
+
+def kl_details(matches):
+    """פירוט למומחים: כל ענף, הגיל והתפוצה"""
+    if not matches:
+        return ""
+    lines = [T("■ Kohen and Levite branches (Leveitavotam)", "■ ענפי כוהנים ולוויים (לבית אבותם)")]
+    for state, r in matches:
+        st = {"in": T("inside", "בתוך"), "maybe": T("maybe", "אולי"), "above": T("below your branch", "מתחת לענף שלך")}[state]
+        age = f"  ·  TMRCA ~{r['tmrca']}" if r.get("tmrca") else ""
+        lines.append(f"{kl_name(r)}  ·  {r['clade']}" + (f"  ·  {r['ab']}" if r.get("ab") else "") + f"  ·  {st}{age}")
+        if r.get("where"):
+            lines.append("   " + r["where"])
+    lines.append(T("Genetic information only - it does not determine lineage status. " + KL_SITE,
+                   "מידע גנטי בלבד – אינו קובע יחוס. " + KL_SITE))
+    return "\n".join(lines)

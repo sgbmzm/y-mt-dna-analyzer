@@ -735,6 +735,12 @@ def main(keep=None):
             if info.get("text"):
                 tk.Label(card, text=info["text"], font=ui_style.BODY_BOLD, fg=info.get("color", ui_style.BLUE), wraplength=420,
                          justify="center", **bg).pack(padx=12, pady=(0, 8))
+            if info.get("kl"):  # ענפי כוהנים ולוויים (לבית אבותם) - לחיצה פותחת את האתר
+                import yda_core
+                kl = tk.Label(card, text=info["kl"][0], font=ui_style.BODY_BOLD, fg=info["kl"][1], wraplength=420,
+                              justify="center", cursor="hand2", **bg)
+                kl.pack(padx=12, pady=(0, 6))
+                kl.bind("<Button-1>", lambda e: __import__("webbrowser").open_new(yda_core.KL_SITE))
             if info.get("quality"):  # איכות הנתונים: רמזור
                 level, text = info["quality"]
                 color = {"low": ui_style.ORANGE, "medium": ui_style.BLUE, "good": ui_style.GREEN}.get(level, ui_style.MUTED)
@@ -759,7 +765,8 @@ def main(keep=None):
             if last.get("name") and parts["y"].user_loaded:
                 warn = last.get("warning", "")
                 y = {"name": last["name"], "text": warn or last.get("evidence", ""),
-                     "color": ui_style.ORANGE if warn else ui_style.GREEN, "quality": parts["y"].last_quality}
+                     "color": ui_style.ORANGE if warn else ui_style.GREEN, "quality": parts["y"].last_quality,
+                     "kl": last.get("kl")}
             elif last.get("warning") and not last.get("name"):
                 y = {"no_data": last["warning"]}
         mt = parts["mt"]["home"]() if "mt" in parts else {}
@@ -904,7 +911,8 @@ def main(keep=None):
             root.after(5000, lambda: check_updates(force))
             return
         args = (DATA_DIR, APP_VERSION, parts["y"].yfull_tree_data.version, parts["mt"]["state"]["mtree"].version,
-                {"ab_groups_snp.csv": parts["y"].ab_groups_snp_path, "mb_groups.csv": mtda_core.mb_groups_path()})
+                {"ab_groups_snp.csv": parts["y"].ab_groups_snp_path, "mb_groups.csv": mtda_core.mb_groups_path(),
+                 "kohanim_leviim.csv": parts["y"]._core.kl_path()})
         box = {}
         threading.Thread(target=lambda: box.update(found=updates.check(*args)), daemon=True).start()
 
@@ -927,6 +935,8 @@ def main(keep=None):
             update_action.config(text=L("To the download page", "לעמוד ההורדה"), command=lambda: webbrowser.open_new(updates.DOWNLOAD_PAGE))
         elif found.get("y") or found.get("mt") or found.get("lists"):
             what = []
+            if "kohanim_leviim.csv" in found.get("lists", []):
+                what.append(L("Kohen and Levite branches", "ענפי כוהנים ולוויים"))
             if found.get("y") or "ab_groups_snp.csv" in found.get("lists", []):
                 what.append(L("the Y-DNA tree / paternal groups", "עץ ה־Y / קבוצות אבותינו"))
             if found.get("mt") or "mb_groups.csv" in found.get("lists", []):
@@ -939,6 +949,13 @@ def main(keep=None):
                     import mtda_core
                     try:
                         updates.download_lists(["mb_groups.csv"], {"mb_groups.csv": mtda_core.mtda_dir_path})
+                    except Exception as e:
+                        messagebox.showerror(L("Update", "עדכון"), str(e), parent=root)
+                if "kohanim_leviim.csv" in found.get("lists", []):
+                    try:
+                        updates.download_lists(["kohanim_leviim.csv"], {"kohanim_leviim.csv": parts["y"]._core.yda_dir_path})
+                        y = parts["y"]
+                        y.kl_rows = y._core.load_kl(y.yfull_tree_data)
                     except Exception as e:
                         messagebox.showerror(L("Update", "עדכון"), str(e), parent=root)
                 if found.get("y") or "ab_groups_snp.csv" in found.get("lists", []):

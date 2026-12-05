@@ -262,6 +262,7 @@ def reset_user():
     last_quality = None
     try:
         header.set_quality(None)
+        header.set_link("")
     except NameError:
         pass
     last_clades = []
@@ -496,6 +497,12 @@ def get_ab_data():
     if last_ab_data: #  אם כבר הנתונים נטענו אין צורך לטעון אותם שוב מהקובץ
         return
     last_ab_data = load_ab_data(ab_groups_snp_path, yfull_tree_data)
+    global kl_rows
+    try:
+        kl_rows = _core.load_kl(yfull_tree_data)  # ענפי כוהנים ולוויים (לבית אבותם)
+    except Exception as e:
+        print("kohanim_leviim:", e)
+        kl_rows = []
 
 
 # פונקצייה שמחשבת על איזה ענף בעץ וויפול יושב הנבדק לפי הווריאנטים החיוביים שלו
@@ -581,12 +588,18 @@ def _run_calculate_clade(Final_clade_index = 0):
                 verdict, _ = _core.ab_verdict(name, last_ab_data, yfull_tree_data)
                 last_group_details += f"\n\n{name}: {verdict}"
         last_full_details = result.get("full_details", "")
+        kl = _core.kl_match(result["name"], kl_rows, yfull_tree_data)
+        kl_line, kl_state = _core.kl_text(kl)
+        if kl:
+            last_full_details = _core.kl_details(kl) + "\n\n" + last_full_details
         if conflict:
             last_full_details = result["warning"] + "\n\n" + last_full_details
         show_result(result["name"] + ("*" if result.get("paragroup") else ""), warning=result.get("warning", ""),
                     level="red" if conflict else result.get("warning_level", "red"), evidence=result.get("evidence", ""))
         result_var.set(result["details"])
         header.set_age(result.get("formed"), result.get("tmrca"))
+        header.set_link(kl_line, KL_COLORS.get(kl_state), lambda: webbrowser.open_new(_core.KL_SITE))
+        last_home["kl"] = (kl_line, KL_COLORS.get(kl_state)) if kl_line else None
         set_details_text(last_full_details)
         set_branches_text(clades_report_text(last_dna_file, last_reference_file, last_positive_snp_string, last_clades,
                                              getattr(yfull_tree_data, "version", "")))
@@ -698,6 +711,8 @@ last_group_window = None
 last_dna_display = None
 last_quality = None
 last_home = {}
+kl_rows = []  # ענפי כוהנים ולוויים (לבית אבותם)
+KL_COLORS = {"in": "dark green", "maybe": "#1f4fa0", "above": "gray35"}
 display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
 last_alternatives = []  # כשהשליליים משנים את התוצאה: [(שם, קישור YFull, קישור FTDNA, קישור קבוצה)] של שתי האפשרויות
@@ -910,6 +925,11 @@ def search_lookup(query, build="hg38"):
                 links.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), ab_link))
         except Exception:
             pass
+        kl = _core.kl_match(clade, kl_rows, t)
+        if kl:
+            lines.append(_core.kl_text(kl)[0].replace(L("Your branch", "הענף שלך"), L("This branch", "הענף הזה")))
+            if i == 0:
+                links.append((L("Open Leveitavotam", "פתח את 'לבית אבותם'"), _core.KL_SITE))
         if i == 0:
             links[:0] = [(L("Open in YFull", "פתח ב־YFull"), f"https://www.yfull.com/tree/{clade}/"),
                          (L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), f"https://discover.familytreedna.com/y-dna/{clade}/tree/")]

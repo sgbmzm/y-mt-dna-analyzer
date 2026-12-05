@@ -26,6 +26,9 @@ The current state of the project and the open items: `docs/STATUS.md`.
   and "More details (experts)". The maternal group list is now a data file (`mb_groups.csv`) that updates by itself.
 - An age line under the branch name (when the branch formed, when the last common ancestor lived); sub-branch lines
   tell "tested negative" apart from "not tested"; data quality in plain words; heteroplasmy warning with read counts.
+- **Kohen and Levite branches** from the "Leveitavotam" site (sections 11, 11b and 14): a line under the Y-DNA
+  result, on My results and in the tree search, with a link to the site. The data are in `kohanim_leviim.csv` and
+  update by themselves. Genetic information only - not a determination of lineage status.
 - One daily update check (program, both trees, group lists) with a bar at the top of the window.
 - The tree version appears in both tabs, in About and in every saved report, with a clear note when a newer tree exists.
   Saved reports start with the program version, the date, the tree version and the data quality.

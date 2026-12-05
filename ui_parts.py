@@ -21,6 +21,11 @@ class ResultHeader(tk.Frame):
         self.line.pack(fill="x")
         self.warn = tk.Label(self, text="", fg=ui_style.ORANGE, font=ui_style.BODY_BOLD, **opts)
         self.warn.pack(fill="x")
+        # שורה נוספת שאפשר ללחוץ עליה (למשל ענפי כוהנים ולוויים, עם קישור לאתר)
+        self.link = tk.Label(self, text="", font=ui_style.BODY_BOLD, cursor="hand2", **opts)
+        self.link.pack(fill="x")
+        self._link_cmd = None
+        self.link.bind("<Button-1>", lambda e: self._link_cmd and self._link_cmd())
         self.quality = tk.Label(self, text="", fg=ui_style.MUTED, font=ui_style.SMALL, **opts)
         self.quality.pack(fill="x")
         self.buttons = tk.Frame(self)
@@ -58,6 +63,10 @@ class ResultHeader(tk.Frame):
                          f"{who} of everyone tested in it lived about {common} years ago")
         text = " · ".join(parts)
         self.age.config(text=text[:1].upper() + text[1:] if not he else text)
+
+    def set_link(self, text="", color=None, command=None):
+        self.link.config(text=text, fg=color or ui_style.BLUE)
+        self._link_cmd = command
 
     def set_quality(self, quality):
         """quality: (רמה, טקסט) או None"""
