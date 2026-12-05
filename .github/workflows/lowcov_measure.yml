@@ -37,7 +37,13 @@ jobs:
             url=$(grep -h -P "\t$s\t" idx1.txt idx2.txt | head -1 | cut -f1 | sed 's#^ftp://#https://#')
             if [ -z "$url" ]; then echo "no CRAM for $s"; continue; fi
             echo "$s -> $url"
-            samtools view -b -F 0x904 -o bams/$s.bam "$url" chrY || { echo "failed $s"; continue; }
+            # הרפרנס של chrY לפי ה-MD5 שבכותרת ה-CRAM (מהשרת של EBI) - רק כרומוזום אחד, לא כל הגנום
+            md5=$(samtools view -H "$url" | grep -P "^@SQ\tSN:chrY\t" | grep -o "M5:[0-9a-f]*" | cut -d: -f2)
+            if [ ! -s ref_$md5.fa ]; then
+              { echo ">chrY"; curl -sfL "https://www.ebi.ac.uk/ena/cram/md5/$md5" | fold -w 60; } > ref_$md5.fa
+              samtools faidx ref_$md5.fa
+            fi
+            samtools view -T ref_$md5.fa -b -F 0x904 -o bams/$s.bam "$url" chrY || { echo "failed $s"; continue; }
             n=$(samtools view -c bams/$s.bam)
             echo "$s chrY reads: $n"
             if [ "$n" -lt 200000 ]; then echo "$s: too few Y reads (a woman) - skipped"; rm -f bams/$s.bam; continue; fi
