@@ -2709,6 +2709,7 @@ if __name__ == "__main__":
 # הנתונים בקובץ kohanim_leviim.csv. kind: kohen / levi. status: confirmed (מוגדר באתר) / provisional (זמני).
 # yfull: הענף בעץ של YFull. כשאין - הענף נמצא לפי ה-SNP שבשם של FTDNA (אם הוא קיים בעץ של YFull).
 # below=1: האשכול נמצא איפשהו מתחת לענף הזה (ולכן רק "אולי").
+# approx=1: הענף לא קיים בעץ של YFull. yfull הוא הענף הקרוב ביותר מעליו, לפי המסלול שלו ב-FTDNA Discover
 # זה מידע גנטי בלבד: התוכנה לא קובעת יחוס
 KL_FILE = "kohanim_leviim.csv"
 KL_SITE = "https://sgbmzm.github.io/leveitavotam/"
@@ -2769,6 +2770,14 @@ def kl_match(clade, kl_rows, yfull_tree_data):
     out = []
     for row in kl_rows:
         c = row["clade"]
+        if row.get("approx"):
+            # האשכול לא קיים בעץ של YFull, ו-c הוא רק הענף הקרוב ביותר מעליו (לפי המסלול ב-FTDNA).
+            # מי שנמצא בדיוק ב-c - ייתכן שהוא באשכול, אבל הקובץ לא יכול לדעת. מי שבתת-ענף אחר של c - לא באשכול
+            if c == clade:
+                age = clade_tmrca(yfull_tree_data, clade)
+                if age is not None and age <= AB_MAYBE_MAX_AGE:
+                    out.append(("above", row))
+                continue
         if c in ancestors:
             sure = row.get("status") == "confirmed" and not row.get("below")
             out.append(("in" if sure else "maybe", row))
@@ -2787,7 +2796,8 @@ def kl_name(row):
         return T(f"Kohen branch {row['id']}", f"ענף כוהנים {row['id']}")
     if kind == "levi":
         return T(f"Levite branch ({row.get('ab') or row['clade']})", f"ענף לוויים ({row.get('ab') or row['clade']})")
-    return T(f"Provisional Kohen cluster ({row['clade']})", f"אשכול כוהנים זמני ({row['clade']})")
+    name = row.get("ftdna") if row.get("approx") else row["clade"]
+    return T(f"Provisional Kohen cluster ({name})", f"אשכול כוהנים זמני ({name})")
 
 
 def kl_text(matches):
@@ -2815,7 +2825,9 @@ def kl_details(matches):
     for state, r in matches:
         st = {"in": T("inside", "בתוך"), "maybe": T("maybe", "אולי"), "above": T("below your branch", "מתחת לענף שלך")}[state]
         age = f"  ·  TMRCA ~{r['tmrca']}" if r.get("tmrca") else ""
-        lines.append(f"{kl_name(r)}  ·  {r['clade']}" + (f"  ·  {r['ab']}" if r.get("ab") else "") + f"  ·  {st}{age}")
+        where = r["clade"] if not r.get("approx") else T(f"{r['ftdna']} (FTDNA; on YFull under {r['clade']})",
+                                                          f"{r['ftdna']} (FTDNA; ב־YFull מתחת ל־{r['clade']})")
+        lines.append(f"{kl_name(r)}  ·  {where}" + (f"  ·  {r['ab']}" if r.get("ab") else "") + f"  ·  {st}{age}")
         if r.get("where"):
             lines.append("   " + r["where"])
     lines.append(T("Genetic information only - it does not determine lineage status. " + KL_SITE,

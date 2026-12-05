@@ -1,23 +1,23 @@
-id,kind,status,yfull,ftdna,ab,tmrca,where,below
-CB-01,kohen,confirmed,J-Y3088,J1-ZS222,AB-022,2900,רוב עדות ישראל,
-CB-02,kohen,confirmed,E-BY8508,E1b-BY8508,AB-141,2700,"טורקיה, סוריה, מצרים, תימן ובוכרה",
-CB-03,kohen,confirmed,J-FGC4975,J2a-FGC4992,AB-047,2000-2500,"בעיקר אשכנזים; מעט מיוון, מרוקו ותוניס",
-CB-04,kohen,confirmed,J-Y142165,J1-Y142210,AB-200,2000,"בעיקר איראן; מעט עירק ואפגניסטן",
-CB-05,kohen,confirmed,J-Y33799,J2b-Y33799,AB-051,1700,אשכנזים בלבד,
-CB-06,kohen,confirmed,R-FGC36766,R1b-FGC36759,AB-073,1300,אשכנזים בלבד,
-CB-07,kohen,confirmed,E-FGC18354,E1b-FGC18384,AB-224,1000,"איראן, עירק ואפגניסטן",
-CB-08,kohen,confirmed,J-Y125595,J2a-Y125592,AB-480,500,"תוניס (בעיקר ג'רבה), מעט לוב",
-CB-09,kohen,confirmed,,E1b-FTF36387,AB-109,500,בעיקר משפחת דואק מסוריה,
-11b-1,kohen,provisional,,J2a-FT69412,AB-609,250-2100,איראן ועירק,1
-11b-2,kohen,provisional,,J2a-FTF8525,AB-238,2000,כורדיסטן ורודוס,
-11b-3,kohen,provisional,J-Y142374,J1-FT280695,AB-461,700,"יוגוסלביה, סוריה וטורקיה",
-11b-4,kohen,provisional,,G2a-FTF9363,,600,איראן ואפגניסטן,
-11b-5,kohen,provisional,,E1b-FTG13781,,550,תימן,
-11b-6,kohen,provisional,,R1b-FTF13407,AB-139,300,"איראן, עירק וכורדיסטן",
-11b-7,kohen,provisional,,R1b-BY67374,,300,תימן (אזור עדן),
-11b-8,kohen,provisional,,J2a-FTC75000,,200,תימן,
-11b-9,kohen,provisional,,H1a-FTA44635,,200,איראן,1
-11b-10,kohen,provisional,,Q1a-FTA20324,,,לבנון,1
-11b-11,kohen,provisional,,Q2-FT392621,AB-212,2000,מרוקו,
-L-1,levi,confirmed,R-M12205,,AB-067,1275,אשכנזים (כ־60% מהלוויים האשכנזים),
-L-2,levi,provisional,E-BY8529,,AB-003,1600,מעט לוויים אשכנזים ושני לוויים ממרוקו,
+id,kind,status,yfull,ftdna,ab,tmrca,where,below,approx
+CB-01,kohen,confirmed,J-Y3088,J1-ZS222,AB-022,2900,רוב עדות ישראל,,
+CB-02,kohen,confirmed,E-BY8508,E1b-BY8508,AB-141,2700,"טורקיה, סוריה, מצרים, תימן ובוכרה",,
+CB-03,kohen,confirmed,J-FGC4975,J2a-FGC4992,AB-047,2000-2500,"בעיקר אשכנזים; מעט מיוון, מרוקו ותוניס",,
+CB-04,kohen,confirmed,J-Y142165,J1-Y142210,AB-200,2000,בעיקר איראן; מעט עירק ואפגניסטן,,
+CB-05,kohen,confirmed,J-Y33799,J2b-Y33799,AB-051,1700,אשכנזים בלבד,,
+CB-06,kohen,confirmed,R-FGC36766,R1b-FGC36759,AB-073,1300,אשכנזים בלבד,,
+CB-07,kohen,confirmed,E-FGC18354,E1b-FGC18384,AB-224,1000,"איראן, עירק ואפגניסטן",,
+CB-08,kohen,confirmed,J-Y125595,J2a-Y125592,AB-480,500,"תוניס (בעיקר ג'רבה), מעט לוב",,
+CB-09,kohen,confirmed,E-FT142653,E1b-FTF36387,AB-109,500,בעיקר משפחת דואק מסוריה,,1
+11b-1,kohen,provisional,,J2a-FT69412,AB-609,250-2100,איראן ועירק,1,
+11b-2,kohen,provisional,J-Y225797,J2a-FTF8525,AB-238,2000,כורדיסטן ורודוס,,1
+11b-3,kohen,provisional,J-Y142374,J1-FT280695,AB-461,700,"יוגוסלביה, סוריה וטורקיה",,
+11b-4,kohen,provisional,G-BY21756,G2a-FTF9363,,600,איראן ואפגניסטן,,1
+11b-5,kohen,provisional,E-Y141539,E1b-FTG13781,,550,תימן,,1
+11b-6,kohen,provisional,R-FTA81101,R1b-FTF13407,AB-139,300,"איראן, עירק וכורדיסטן",,1
+11b-7,kohen,provisional,R-FT11257,R1b-BY67374,,300,תימן (אזור עדן),,1
+11b-8,kohen,provisional,J-L192,J2a-FTC75000,,200,תימן,,1
+11b-9,kohen,provisional,H-M197,H1a-FTA44635,,200,איראן,1,1
+11b-10,kohen,provisional,,Q1a-FTA20324,,,לבנון,1,
+11b-11,kohen,provisional,,Q2-FT392621,AB-212,2000,מרוקו,,
+L-1,levi,confirmed,R-M12205,,AB-067,1275,אשכנזים (כ־60% מהלוויים האשכנזים),,
+L-2,levi,provisional,E-BY8529,,AB-003,1600,מעט לוויים אשכנזים ושני לוויים ממרוקו,,
