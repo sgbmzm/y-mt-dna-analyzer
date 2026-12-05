@@ -479,6 +479,10 @@ def _load_user_dna_file(file_path=None):
             run_calculate_clade()
         else:
             yclade_label.config(text=L("female / incorrect reference \n(Too little Y positive variants)"), fg="red")
+            show_no_data(L("This file has almost no Y-chromosome data, so the paternal branch cannot be found.\n"
+                           "This happens with a woman's file, or when the test does not include Y.",
+                           "בקובץ הזה כמעט אין נתונים של כרומוזום Y, ולכן אי אפשר לקבוע את הענף האבהי.\n"
+                           "זה קורה בקובץ של אישה, או כשהבדיקה אינה כוללת את Y."))
             progress_bar.clear_result("y", L("too few Y variants (a woman, or a wrong reference)", "מעט מדי ווריאנטים של Y (אישה, או רפרנס לא נכון)"))
 
         # הצבת כפתור ביטול הטעינה
