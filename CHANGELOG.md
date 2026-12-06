@@ -29,6 +29,15 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - **Kohen and Levite branches** from the "Leveitavotam" site (sections 11, 11b and 14): a line under the Y-DNA
   result, on My results and in the tree search, with a link to the site. The data are in `kohanim_leviim.csv` and
   update by themselves. Genetic information only - not a determination of lineage status.
+- **FTDNA Discover button** under the Y result (internet, only on click): continues from the YFull branch down the
+  FTDNA tree. Only the branch name is sent.
+- **Kohen clusters defined only on FTDNA** are tested by their defining SNP (position from `Msnps_hg38`, offline).
+- **Private mutations** (VCF): named-but-not-on-YFull and unnamed candidates, in the details and the saved report.
+- **Woman's BAM / CRAM:** "no Y chromosome in this file" instead of a fake branch (male-specific regions, hg38;
+  measured on 1000 Genomes).
+- **Fast Y BAM reading** through samtools (same counts as before; falls back to the old reader).
+- **Low coverage:** an extra line "probably also a younger branch (likelihood)", every read weighted by its quality.
+- Everywhere: the result is according to the YFull tree published so far.
 - One daily update check (program, both trees, group lists) with a bar at the top of the window.
 - The tree version appears in both tabs, in About and in every saved report, with a clear note when a newer tree exists.
   Saved reports start with the program version, the date, the tree version and the data quality.
