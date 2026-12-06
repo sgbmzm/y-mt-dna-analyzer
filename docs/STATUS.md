@@ -97,7 +97,6 @@
 - **32 - Private mutations (after release):** VCF and high-coverage BAM: derived positions in reliable Y regions
   that are not on the YFull tree; mark those that already have a name in `Msnps_hg38` (probably on the FTDNA tree);
   keep the list and after a tree update say which ones entered the tree.
-- **33 - Reminder to analyze again after a tree update** (VCF / BAM / CRAM, which cover all of Y).
 
 ## Pre-release checklist (1.2.0)
 - [ ] **29 - BAM/CRAM of a woman gets a fake Y branch.** In the 1000 Genomes measurement (`lowcov_measure.yml`)

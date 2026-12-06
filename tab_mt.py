@@ -251,8 +251,8 @@ def run_gui(state=None, parent=None, on_result=None):
     def show_tree_label(latest=None):
         version = g["mtree"].version
         mark = "" if not latest or latest == version else L("   · a newer tree is available - update from the 'Data & settings' menu", "   · יש גרסה חדשה יותר של העץ – אפשר לעדכן בתפריט 'נתונים והגדרות'")
-        tree_label.config(text=L(f"YFull MTree version: {version}  |  {len(g['mtree'].names):,} branches{mark}",
-                                 f"גרסת העץ של YFull: {version}  |  {len(g['mtree'].names):,} ענפים{mark}"))
+        tree_label.config(text=L(f"Result according to the YFull MTree: version {version}  |  {len(g['mtree'].names):,} branches{mark}",
+                                 f"התוצאה לפי העץ של YFull: גרסה {version}  |  {len(g['mtree'].names):,} ענפים{mark}"))
 
     def update_required_files(restart=True, ask=True):
         if ask and not messagebox.askyesno(L("Download Files", "הורדת קבצים"), L("Download / update the required files (rCRS + YFull MTree)?",

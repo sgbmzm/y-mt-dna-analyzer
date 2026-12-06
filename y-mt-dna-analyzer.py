@@ -796,8 +796,10 @@ def main(keep=None):
         home_card(mt_col, L("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mt,
                   L("Check membership in Jewish groups\non the direct maternal line (JewishDNA)", "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)"),
                   lambda: parts["mt"]["groups"](), lambda: (notebook.select(f_mt), parts["mt"]["details"]()))
-        tk.Label(f_home_in, text=L("Estimates only - see Help for what the result means.",
-                                   "הערכה בלבד - מה המשמעות של התוצאה: ראה עזרה."), fg=ui_style.MUTED, font=ui_style.SMALL)\
+        tk.Label(f_home_in, text=L("Estimates only, according to the YFull trees published so far (a newer tree may give a "
+                                   "younger branch). See Help for what the result means.",
+                                   "הערכה בלבד, לפי העצים של YFull שפורסמו עד עכשיו (בעץ חדש יותר ייתכן ענף צעיר יותר). "
+                                   "מה המשמעות של התוצאה: ראה עזרה."), fg=ui_style.MUTED, font=ui_style.SMALL)\
             .grid(row=2, column=0, columnspan=2, pady=(0, 10))
 
     # ---------- "חיפוש בעץ": לאיזה ענף שייכת מוטציה, האם הוא יהודי, ומה בקובץ שלך ----------

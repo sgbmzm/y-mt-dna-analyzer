@@ -12,7 +12,9 @@ HE = [
 - קובצי BAM ו-CRAM של גנום מלא. מתוכם נקראים רק כרומוזום Y וה-mtDNA.
 - ל-mtDNA גם קובצי FASTA. אפשר גם להקליד מוטציות mtDNA ביד (בתפריט "קובץ").
 
-הקובץ לא נשלח לשום מקום. כל הניתוח נעשה במחשב שלך."""),
+הקובץ לא נשלח לשום מקום. כל הניתוח נעשה במחשב שלך.
+
+חשוב לדעת: התוצאות הן לפי העצים של YFull (YTree לקו האבהי, MTree לקו האימהי), בגרסה שפורסמה עד עכשיו. YFull מוסיפים ענפים כל הזמן. לכן אחרי עדכון של העץ, ניתוח חוזר של אותו קובץ עשוי לתת ענף צעיר יותר, בעיקר בקובצי VCF, BAM ו-CRAM. גרסת העץ כתובה בתחתית כל לשונית ובכל דוח שנשמר."""),
 ("הלשוניות", """התוצאות שלי: התקציר של שני הקווים, הענף, הגיל שלו ואיכות הנתונים.
 
 Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את אותו סידור:
@@ -62,7 +64,9 @@ Supported files:
 - Whole-genome BAM and CRAM files. Only the Y chromosome and the mtDNA are read.
 - For mtDNA also FASTA files. You can also type mtDNA mutations by hand (File menu).
 
-Your file is not sent anywhere. All the analysis runs on your computer."""),
+Your file is not sent anywhere. All the analysis runs on your computer.
+
+Good to know: the results follow the YFull trees (YTree for the paternal line, MTree for the maternal line), in the version published so far. YFull keep adding branches, so after a tree update the same file analyzed again may get a younger branch - mostly VCF, BAM and CRAM files. The tree version is shown at the bottom of each tab and in every saved report."""),
 ("The tabs", """My results: a summary of both lines - the branch, its age and the data quality.
 
 Y-DNA (paternal line) and mtDNA (maternal line) have the same layout:

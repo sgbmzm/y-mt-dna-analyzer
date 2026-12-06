@@ -732,8 +732,8 @@ def show_tree_version():
         return
     version = str(t.version).replace("( !!!)", "").strip()
     newer = "( !!!)" in str(t.version)
-    tree_label.config(text=L(f"YFull tree version: {version}  |  {len(t.graph):,} branches" + ("   · a newer tree is available - update from the 'Data & settings' menu" if newer else ""),
-                             f"גרסת העץ של YFull: {version}  |  {len(t.graph):,} ענפים" + ("   · יש גרסה חדשה יותר של העץ – אפשר לעדכן בתפריט 'נתונים והגדרות'" if newer else "")))
+    tree_label.config(text=L(f"Result according to the YFull tree: version {version}  |  {len(t.graph):,} branches" + ("   · a newer tree is available - update from the 'Data & settings' menu" if newer else ""),
+                             f"התוצאה לפי העץ של YFull: גרסה {version}  |  {len(t.graph):,} ענפים" + ("   · יש גרסה חדשה יותר של העץ – אפשר לעדכן בתפריט 'נתונים והגדרות'" if newer else "")))
 
 
 def show_reference_info(ref_path, info):

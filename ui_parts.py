@@ -110,7 +110,8 @@ def report_header(he, part, tree_version, quality=None, source=""):
              ("תאריך: " if he else "Date: ") + datetime.date.today().isoformat()]
     if source:
         lines.append(("קובץ: " if he else "File: ") + str(source))
-    lines.append(("גרסת העץ של YFull: " if he else "YFull tree version: ") + tree_version)
+    lines.append(("התוצאה לפי העץ של YFull שפורסם עד עכשיו, גרסה: " if he else
+                  "Result according to the YFull tree published so far, version: ") + tree_version)
     if quality:
         lines.append(quality[1])
     lines.append("https://github.com/sgbmzm/y-mt-dna-analyzer")
