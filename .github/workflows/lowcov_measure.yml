@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       samples:
-        description: "1000 Genomes samples (the women are skipped)"
+        description: "1000 Genomes samples"
         default: "HG00096 HG00101 NA19239 NA18486 NA18939 HG01112 HG03006 NA20502"
+      mode:
+        description: "measure (low coverage) / sex (only the women-vs-men diagnosis)"
+        default: "measure"
 permissions:
   contents: write
 jobs:
@@ -46,20 +49,26 @@ jobs:
             samtools view -T ref_$md5.fa -b -F 0x904 -o bams/$s.bam "$url" chrY || { echo "failed $s"; continue; }
             n=$(samtools view -c bams/$s.bam)
             echo "$s chrY reads: $n"
-            if [ "$n" -lt 200000 ]; then echo "$s: too few Y reads (a woman) - skipped"; rm -f bams/$s.bam; continue; fi
+            if [ "$n" -lt 1000 ]; then echo "$s: no Y reads - skipped"; rm -f bams/$s.bam; continue; fi
             samtools index bams/$s.bam
           done
           ls -la bams
+      - name: Sex diagnosis
+        run: |
+          for b in bams/*.bam; do samtools view -b -s 11.01 -o ${b%.bam}_1pct.bam_ $b; mv ${b%.bam}_1pct.bam_ ${b%.bam}_1pct.bam1; done
+          bash tests/sex_diag.sh bams/*.bam bams/*.bam1 | tee sex_diag.txt
       - name: Measure
+        if: github.event.inputs.mode != 'sex'
         run: python tests/lowcov_measure.py lowcov_results.md bams/*.bam
       - name: Results
         if: always()
         run: |
           [ -f lowcov_results.md ] && cat lowcov_results.md >> $GITHUB_STEP_SUMMARY
-          cp lowcov_results.md "$RUNNER_TEMP"/ 2>/dev/null || exit 0
+          touch lowcov_results.md
+          cp lowcov_results.md sex_diag.txt "$RUNNER_TEMP"/ 2>/dev/null || exit 0
           git checkout --orphan lowcov-results
           git rm -rqf . > /dev/null
-          cp "$RUNNER_TEMP"/lowcov_results.md .
-          git add lowcov_results.md
+          cp "$RUNNER_TEMP"/lowcov_results.md "$RUNNER_TEMP"/sex_diag.txt . 2>/dev/null || true
+          git add lowcov_results.md sex_diag.txt
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Low-coverage measurement"
           git push -f origin HEAD:lowcov-results
