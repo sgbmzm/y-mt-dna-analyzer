@@ -98,29 +98,44 @@ def groups_window(master, he, title, state, headline, meaning, link_text, link_c
     return win
 
 
-def text_panel(parent, he):
+def text_panel(parent, he, plain=False):
     """תיבת טקסט לקריאה בלבד עם גלילה, שמסדרת עברית מחדש כשהרוחב משתנה. מחזיר (מסגרת, פונקציה להחלפת הטקסט).
     משמשת גם בחלון העזרה וגם בלשוניות "כל הפרטים" - צורה אחת לכל טקסט ארוך בתוכנה"""
     frame = tk.Frame(parent)
     # גובה קטן: הלשונית מתרחבת למקום הפנוי, ולא דוחפת את החלון לגלילה
-    t = tk.Text(frame, wrap="none" if he else "word", font=FONT, padx=10, pady=8, height=8)
+    # plain: טקסט טכני ארוך (בעיקר אנגלית ומספרים) - נכנס כמו שהוא, בלי סידור מחדש של שורות (מהיר גם באלפי שורות)
+    t = tk.Text(frame, wrap="none" if (he or plain) else "word", font=FONT, padx=10, pady=8, height=8)
     sb = ttk.Scrollbar(frame, orient="vertical", command=t.yview)
     t.config(yscrollcommand=sb.set)
     sb.pack(side="right", fill="y")
     t.pack(fill="both", expand=True)
     t.tag_configure("rtl", justify="right")
-    hebrew_ui.text_box(t, he)
+    if not plain:
+        hebrew_ui.text_box(t, he)
     t._last_w = 0
     t._text = ""
+
+    def fill():
+        if plain:
+            t.config(state="normal")
+            t.delete("1.0", "end")
+            t.insert("1.0", t._text)
+            t.config(state="disabled")
+        else:
+            _fill(t, t._text, he)
 
     def on_resize(_e=None):
         if t.winfo_width() > 1 and t.winfo_width() != t._last_w:
             t._last_w = t.winfo_width()
-            _fill(t, t._text, he)
+            fill()
 
     def set_text(text):
+        # רק כשהתיבה מוצגת: סידור טקסט ארוך לפי הרוחב לוקח זמן, ואין טעם לעשות אותו ללשונית שלא רואים
         t._text = text or ""
-        _fill(t, t._text, he)
+        t._last_w = 0
+        if t.winfo_ismapped() and t.winfo_width() > 1:
+            t._last_w = t.winfo_width()
+            fill()
 
     t.bind("<Configure>", lambda e: t.after(100, on_resize), add="+")
     return frame, set_text

@@ -911,28 +911,47 @@ _snp_to_clades = {}
 _search_ref = {}
 
 
+import threading as _threading
+_search_ref_lock = _threading.Lock()
+
+
+def preload_search_reference(with_back=False):
+    """טוען את הרפרנס לחיפוש בעץ (hg38) - בלי חלונות, אפשר מתהליכון רקע. נקרא כבר בפתיחת התוכנה,
+    כדי שהחיפוש הראשון לא יחכה. בטוח לקריאה מכמה מקומות (נעילה)"""
+    with _search_ref_lock:
+        if "ref" not in _search_ref and snps_hg38_path:
+            cur = current_reference  # אם הקובץ הפתוח כבר טען את אותו רפרנס (hg38, בלי המרה) - משתמשים בו
+            if cur is not None and getattr(cur, "path", None) == snps_hg38_path and not getattr(cur, "lifted", False):
+                _search_ref["ref"] = cur
+            else:
+                _search_ref["ref"] = load_reference_data(snps_hg38_path, False, progress=lambda n: None)
+            _search_ref["lift"] = _core.get_hg38_to_hg19_y_liftover()
+        if with_back and "back" not in _search_ref and "ref" in _search_ref:
+            ref, lift, back = _search_ref["ref"], _search_ref["lift"], {}
+            for p38 in ref.positions.keys():
+                hit = lift.convert(p38)
+                if hit:
+                    back[hit[0]] = p38
+            _search_ref["back"] = back
+    return _search_ref.get("ref")
+
+
 def _search_reference():
-    """הרפרנס המלא (hg38) לחיפוש בעץ - נטען פעם אחת, ברקע. hg19 מחושב בהמרה המובנית"""
+    """הרפרנס המלא (hg38) לחיפוש בעץ. בדרך כלל כבר נטען ברקע בפתיחה; אם לא - נטען עכשיו, ברקע, והחלון ממשיך להגיב"""
     if "ref" not in _search_ref and snps_hg38_path:
         import ui_wait
-        _search_ref["ref"] = ui_wait.run(root, load_reference_data, snps_hg38_path, False, progress=lambda n: None)
-        _search_ref["lift"] = _core.get_hg38_to_hg19_y_liftover()
+        progress_bar.work(L("Preparing the search (only the first time) ...", "מכין את החיפוש (רק בפעם הראשונה) ..."))
+        try:
+            ui_wait.run(root, preload_search_reference)
+        finally:
+            progress_bar.idle()
     return _search_ref.get("ref")
 
 
 def _hg19_to_hg38(pos):
     if "back" not in _search_ref:  # המרה הפוכה: רק למיקומים שיש ברפרנס (פעם אחת, ברקע)
         import ui_wait
-        ref, lift = _search_ref["ref"], _search_ref["lift"]
-
-        def build():
-            back = {}
-            for p38 in ref.positions.keys():
-                hit = lift.convert(p38)
-                if hit:
-                    back[hit[0]] = p38
-            return back
-        _search_ref["back"] = ui_wait.run(root, build)
+        ui_wait.run(root, preload_search_reference, True)
     return _search_ref["back"].get(pos)
 
 
@@ -1148,7 +1167,7 @@ def build(parent):
     global details_nb, set_details_text, set_branches_text
     details_nb = ttk.Notebook(main_col)
     f_details, set_details_text = help_window.text_panel(details_nb, he)
-    f_branches, set_branches_text = help_window.text_panel(details_nb, he)
+    f_branches, set_branches_text = help_window.text_panel(details_nb, he, plain=True)
     details_nb.add(f_details, text=L("  Details (for experts)  ", "  פירוט (למומחים)  "))
     details_nb.add(f_branches, text=L("  Candidate branches (experts)  ", "  ענפים מועמדים (למומחים)  "))
     btn_yfull = tk.Button(root, text=L("Open in YFull", "פתח ב־YFull"), command=lambda: open_result_links(1))

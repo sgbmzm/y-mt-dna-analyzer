@@ -9,6 +9,7 @@
 # הכפתור "פתח קובץ דנ"א" למעלה שולח אותו לשני החלקים. קבצים של mtDNA בלבד (AB1, FASTA) הולכים רק לחלק של mtDNA.
 
 import os
+import threading
 import re
 import sys
 from concurrent.futures import CancelledError, ThreadPoolExecutor
@@ -873,7 +874,19 @@ def main(keep=None):
             result.tag_configure("path", elide=True)
             result.config(state="disabled")
 
+        searching = [False]
+
         def search(_event=None):
+            # חיפוש אחד בכל פעם: לחיצה נוספת (או Enter) בזמן שחיפוש רץ ברקע לא מתחילה חיפוש מקונן
+            if searching[0]:
+                return
+            searching[0] = True
+            try:
+                _search(_event)
+            finally:
+                searching[0] = False
+
+        def _search(_event=None):
             import tk_hebrew_fix as htk
             q = htk.entry_get(entry).strip()
             if not q:
@@ -897,7 +910,11 @@ def main(keep=None):
                 text, found = (parts["mt"]["search_text"](q) if "mt" in parts else ""), []
             show(text)
             import webbrowser
+            seen = set()
             for label, url in found:
+                if url in seen:  # אותו קישור פעם אחת בלבד
+                    continue
+                seen.add(url)
                 tk.Button(links, text=label, command=lambda u=url: webbrowser.open_new(u)).pack(side=side, padx=4)
 
         tk.Button(row2, text=L("Search", "חפש"), command=search, **{**ui_style.PRIMARY_BUTTON, "font": ui_style.BODY_BOLD,
@@ -1155,6 +1172,9 @@ def main(keep=None):
         parts["y"] = tab_y
         import tab_jewish
         jewish_tab.append(tab_jewish.JewishTab(f_jew_in, parts, he))
+        # הכנת החיפוש בעץ ברקע (טעינת רשימת המוטציות), כדי שהחיפוש הראשון לא יחכה
+        root.after(4000, lambda: threading.Thread(target=tab_y.preload_search_reference, kwargs={"with_back": True},
+                                                  daemon=True).start())
         if cram_executable().is_file():  # קריאת BAM של Y מהירה דרך samtools (אותן תוצאות; בלעדיו - בפייתון)
             tab_y._core.SAMTOOLS = str(cram_executable())
         fill_menus()
