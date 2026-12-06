@@ -2108,7 +2108,30 @@ def bai_first_offset(bai_path, ref_index):
     return None
 
 
-def bam_count_alleles(file_path, y_index, positions_1based, progress=None):
+# קובץ של אישה: ב-BAM / CRAM של אישה יש קריאות ש"נופלות" על Y (אזורים שדומים ל-X, הצנטרומר, PAR2), ומהן יצא ענף מזויף.
+# בגבר רוב הקריאות האיכותיות (MAPQ>=30) של Y נמצאות באזורים הייחודיים לזכר; באישה כמעט אף אחת.
+# נמדד ב-1000 Genomes (tests/sex_diag.sh): גברים 65%-75%, אישה כ-3% (גם ב-1% מהקריאות). hg38 בלבד
+MSY_RANGES_HG38 = ((2_781_480, 10_000_000), (12_000_000, 23_000_000))
+MSY_MIN_FRACTION = 0.25
+MSY_MIN_READS = 200  # פחות קריאות איכותיות מזה - אי אפשר לדעת
+
+
+def _in_msy(pos_1based):
+    return any(a <= pos_1based < b for a, b in MSY_RANGES_HG38)
+
+
+def bam_msy_stats_samtools(file_path, y_name, executable):
+    """(קריאות איכותיות ב-Y, מהן באזורים הייחודיים לזכר) - דרך samtools view -c"""
+    import subprocess
+    kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+    base = [str(executable), "view", "-c", "-q", str(BAM_MIN_MAPQ), "-F", str(BAM_SKIP_FLAGS), str(file_path)]
+    total = int(subprocess.run(base + [y_name], capture_output=True, text=True, **kwargs).stdout.strip() or 0)
+    regions = [f"{y_name}:{a}-{b - 1}" for a, b in MSY_RANGES_HG38]
+    msy = int(subprocess.run(base + regions, capture_output=True, text=True, **kwargs).stdout.strip() or 0)
+    return total, msy
+
+
+def bam_count_alleles(file_path, y_index, positions_1based, progress=None, stats=None):
     """
     סופר לכל מיקום ברשימה כמה קריאות יש לכל בסיס בכרומוזום Y.
     מחזיר מילון: מיקום (1-based) -> מילון ספירות כגון {"A": 3, "G": 1}
@@ -2144,6 +2167,10 @@ def bam_count_alleles(file_path, y_index, positions_1based, progress=None):
                 progress(n_reads)
             if flag & BAM_SKIP_FLAGS or mapq < BAM_MIN_MAPQ or n_cigar == 0 or l_seq == 0:
                 continue
+            if stats is not None:  # לזיהוי קובץ של אישה
+                stats["q30"] = stats.get("q30", 0) + 1
+                if _in_msy(pos + 1):
+                    stats["msy"] = stats.get("msy", 0) + 1
             p = 32 + l_read_name
             cigar = struct.unpack_from(f"<{n_cigar}I", block, p); p += 4 * n_cigar
             seq_start = p
@@ -2332,15 +2359,20 @@ def process_bam_file(file_path, bam_info, ref_type, reference_positions_dict, pr
     בודק את הקריאות רק במיקומים שיש ברפרנס הטעון. progress(n_reads) נקרא כל 50,000 קריאות
     """
     allele_counts = None
+    stats = {}
     if SAMTOOLS and bam_find_index(file_path) and bam_info.get("y_name"):
         try:  # מהיר: samtools mpileup. בכל תקלה - חזרה לקריאה הרגילה (בפייתון), עם אותן תוצאות
             allele_counts = bam_count_alleles_samtools(file_path, bam_info["y_name"], reference_positions_dict.keys(),
                                                        SAMTOOLS, progress=progress)
+            stats["q30"], stats["msy"] = bam_msy_stats_samtools(file_path, bam_info["y_name"], SAMTOOLS)
         except Exception as e:
             print("samtools mpileup:", e, file=sys.stderr)
             allele_counts = None
     if allele_counts is None:
-        allele_counts = bam_count_alleles(file_path, bam_info["y_index"], reference_positions_dict.keys(), progress=progress)
+        stats = {}
+        allele_counts = bam_count_alleles(file_path, bam_info["y_index"], reference_positions_dict.keys(), progress=progress,
+                                          stats=stats)
+    bam_info["msy"] = (stats.get("q30", 0), stats.get("msy", 0))
 
     positive_snps = []
     negative_snps = []  # ווריאנטים שהנבדק שלילי בהם (משמש רק לבדיקת התוצאה, לא לחישוב הענף)
@@ -2448,6 +2480,12 @@ class UserDnaData:
         self.negative_snps = negative_snps or []  # שמות הווריאנטים השליליים (רק לבדיקת התוצאה)
 
     @property
+    def looks_female(self):
+        """BAM / CRAM (hg38) שבו כמעט אין קריאות איכותיות באזורים הייחודיים לזכר: קובץ של אישה (ענף Y מזויף)"""
+        q30, msy = (self.file_info or {}).get("msy") or (0, 0)
+        ref = self.ref_type or (self.file_info or {}).get("ref")
+        return bool(self.is_bam and ref == "hg38" and q30 >= MSY_MIN_READS and msy < MSY_MIN_FRACTION * q30)
+
     def positive_snp_string(self):
         return ", ".join(self.positive_snps)
 
@@ -2802,6 +2840,10 @@ def run_cli(argv):
                                   progress=lambda n: print(f"Reading BAM: {n:,} Y-reads ...", file=sys.stderr))
         print(user.summary_text())
         print()
+        if user.looks_female():
+            q30, msy = user.file_info["msy"]
+            print(f"No Y in this file - probably a woman's file (only {msy:,} of {q30:,} good Y reads in the male-specific regions)")
+            return 0
         if len(user.positive_snps) < MIN_POSITIVE_SNPS_FOR_CLADE:
             print("female / incorrect reference \n(Too little Y positive variants)")
             return 0

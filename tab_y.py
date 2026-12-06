@@ -456,7 +456,13 @@ def _load_user_dna_file(file_path=None):
         root.update()  # לצייר את החלון לפני חישוב הענף
 
         # אם יש פחות ממאה ווריאנטים חיוביים זה אומר שיש בעיה ואין מה לחשב את ענף וייפול המתאים
-        if len(user.positive_snps) >= MIN_POSITIVE_SNPS_FOR_CLADE:
+        if user.looks_female():  # BAM / CRAM של אישה: הקריאות על Y הן מאזורים שדומים ל-X - לא מציגים ענף מזויף
+            show_no_data(L("There is no Y chromosome in this file - it is probably a woman's file.\n"
+                           "(The few reads on Y are from regions that resemble X, so the paternal branch cannot be found.)",
+                           "אין בקובץ הזה כרומוזום Y – כנראה שזה קובץ של אישה.\n"
+                           "(הקריאות המעטות על Y הן מאזורים שדומים ל־X, ולכן אי אפשר לקבוע ענף אבהי.)"))
+            progress_bar.clear_result("y", L("no Y in the file (probably a woman's file)", "אין Y בקובץ (כנראה קובץ של אישה)"))
+        elif len(user.positive_snps) >= MIN_POSITIVE_SNPS_FOR_CLADE:
             run_calculate_clade()
         else:
             yclade_label.config(text=L("female / incorrect reference \n(Too little Y positive variants)"), fg="red")

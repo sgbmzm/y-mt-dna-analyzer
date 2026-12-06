@@ -62,6 +62,16 @@ jobs:
         run: |
           for b in bams/*.bam; do samtools view -b -s 11.01 -o ${b%.bam}_1pct.bam_ $b; mv ${b%.bam}_1pct.bam_ ${b%.bam}_1pct.bam1; done
           bash tests/sex_diag.sh bams/*.bam bams/*.bam1 | tee sex_diag.txt
+      - name: Women files get "No Y", men keep their branch (also at 1%)
+        env:
+          YDA_SAMTOOLS: samtools
+        run: |
+          for b in bams/*.bam bams/*.bam1; do
+            [ -s "$b" ] || continue
+            case $b in *.bam1) cp $b /tmp/x.bam; samtools index /tmp/x.bam; f=/tmp/x.bam;; *) f=$b;; esac
+            r=$(python yda_core.py $f --ref hg38 2>/dev/null | grep -E "SUMMARY:|No Y in this file" | head -1)
+            echo "$(basename $b): $r" | tee -a sex_diag.txt
+          done
       - name: Measure
         if: github.event.inputs.mode != 'sex'
         env:
