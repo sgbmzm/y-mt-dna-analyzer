@@ -399,6 +399,8 @@ def run_gui(state=None, parent=None, on_result=None):
                 ui_parts.report_failure("mtDNA", "Could not read the mutation list.", "לא הצלחתי לקרוא את רשימת המוטציות.",
                                         traceback.format_exc())
                 return
+            if g.get("on_typed"):  # קלט חדש: התוצאה של Y מהקובץ הקודם (אולי של אדם אחר) נמחקת
+                g["on_typed"]()
             g["sample"] = sample
             g["file_text"] = label
             g["source_name"] = L("pasted sequence", "רצף שהודבק") if looks_like_sequence(text) else L("typed mutations", "מוטציות שהוקלדו")

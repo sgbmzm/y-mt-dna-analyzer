@@ -1150,6 +1150,10 @@ def main(keep=None):
         import tab_mt
         parts["mt"] = tab_mt.run_gui(keep.get("mt"), parent=f_mt_in,
                                      on_result=lambda: None if status.flow else update_home())
+        # הקלדה / הדבקה של מוטציות מיטו = קלט חדש: אין בו Y, והתוצאה של Y מהקובץ הקודם נמחקת
+        parts["mt"]["state"]["on_typed"] = lambda: no_data("y", L(
+            "Typed mutations have only mtDNA, so there is no paternal line.",
+            "במוטציות שהוקלדו יש רק mtDNA, ולכן אין בהן את הקו האבהי."))
         fill_menus()
         update_home()
         try:
