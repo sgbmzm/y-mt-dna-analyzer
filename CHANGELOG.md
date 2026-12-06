@@ -23,7 +23,7 @@ The current state of the project and the open items: `docs/STATUS.md`.
   all their branches; several branches separated by commas show their common branch. With an open file, your own
   state is shown too.
 - Jewish groups in their own window, for both lines, with the communities written in words (Ashkenazi, Sephardic...)
-  and "More details (experts)". The maternal group list is now a data file (`mb_groups.csv`) that updates by itself.
+  and "More details (experts)".
 - An age line under the branch name (when the branch formed, when the last common ancestor lived); sub-branch lines
   tell "tested negative" apart from "not tested"; data quality in plain words; heteroplasmy warning with read counts.
 - **Kohen and Levite branches** from the "Leveitavotam" site (sections 11, 11b and 14): a line under the Y-DNA
@@ -39,7 +39,7 @@ The current state of the project and the open items: `docs/STATUS.md`.
   maternal groups, and the Kohen and Levite branches. The Y-DNA, mtDNA and My results tabs show no group
   information; the tree search shows it in a separate frame at the bottom. Without the group list files the tab
   links to the JewishDNA site instead.
-- One daily update check (program, both trees, group lists) with a bar at the top of the window.
+- One daily update check (program, both trees, Kohen and Levite list) with a bar at the top of the window.
 - The tree version appears in both tabs, in About and in every saved report, with a clear note when a newer tree exists.
   Saved reports start with the program version, the date, the tree version and the data quality.
 - New Help (getting started, the tabs, Jewish groups, updates, how to report a problem).
@@ -47,7 +47,7 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - No more freezes: data quality computed once; the mtDNA population summary and file reading run in the background.
 - Y-DNA "all details" is now in tabs under the result (Details / Candidate branches), like mtDNA, instead of a
   separate window. The Tools menu opens the details of each line.
-- One menu item "Update all trees and files" (both lines, the group lists and the Kohen branches) instead of two.
+- One menu item "Update all trees and files" (both lines and the Kohen branches) instead of two.
 - Internal: one language setting for the whole program (`app_lang.use` / `app_lang.L`), and one way to show an
   error (`ui_parts.report_failure`: a clear message, the details in the error log) in both parts.
 - Internal: one way to report progress from every part (`progress_bar.work`), and one read-only text box

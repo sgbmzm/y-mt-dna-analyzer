@@ -53,7 +53,7 @@ jobs:
       shell: bash
       run: |
         pip install yclade
-        python additions/validate_yfull_tree.py new/yda_yfull_tree.json new/yda_yfull_tree_version.txt old/yda_yfull_tree.json required_files/ab_groups_snp.csv
+        python additions/validate_yfull_tree.py new/yda_yfull_tree.json new/yda_yfull_tree_version.txt old/yda_yfull_tree.json
 
     # הגרסה הנוכחית (שעבדה עד עכשיו) נשמרת כגיבוי, ורק אחר כך עולה החדשה
     - name: Upload to the release (the current one becomes the backup)

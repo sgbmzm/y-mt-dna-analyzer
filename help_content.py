@@ -41,7 +41,7 @@ Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את 
 בלשונית "חיפוש בעץ" מופיע המידע הזה במסגרת נפרדת, "שושלות יהודיות", בתחתית התשובה.
 
 זה מידע גנטי על הקו הישיר בלבד (אבא של אבא..., או אמא של אמא...). הוא לא קובע שום דבר מעבר לזה."""),
-("עדכונים ונתונים", """פעם ביום, כשיש אינטרנט, התוכנה בודקת אם יש גרסה חדשה של התוכנה, של העצים או של רשימות הקבוצות. כשיש, מופיע פס עדכון בראש החלון.
+("עדכונים ונתונים", """פעם ביום, כשיש אינטרנט, התוכנה בודקת אם יש גרסה חדשה של התוכנה, של העצים או של רשימת ענפי הכוהנים והלוויים. כשיש, מופיע פס עדכון בראש החלון.
 אפשר לבדוק גם ידנית: בתפריט "נתונים והגדרות" > "בדיקת עדכונים".
 
 שם אפשר גם לעדכן את העצים ואת הקבצים של כל קו, ולפתוח את תיקיית הנתונים.
@@ -98,7 +98,7 @@ Kohen and Levite branches: the same tab shows whether your branch is inside a br
 In the "Search the tree" tab this information appears in a separate "Jewish lineages" frame at the bottom of the answer.
 
 This is genetic information about the direct line only (father's father..., or mother's mother...). It does not determine anything beyond that."""),
-("Updates and data", """Once a day, when online, the program checks for a new version of the program, the trees or the group lists. If there is one, an update bar appears at the top of the window.
+("Updates and data", """Once a day, when online, the program checks for a new version of the program, the trees or the Kohen and Levite branch list. If there is one, an update bar appears at the top of the window.
 You can also check by hand: "Data & settings" menu > "Check for updates".
 
 That menu also updates the trees and files of each line, and opens the data folder.

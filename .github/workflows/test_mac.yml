@@ -88,7 +88,6 @@ jobs:
           --add-data required_files/mtda_population_summary.csv:. \
           --add-data required_files/yda_yfull_tree.json:. \
           --add-data required_files/yda_yfull_tree_version.txt:. \
-          --add-data required_files/ab_groups_snp.csv:. \
           --add-data required_files/Msnps_hg19.vcf.gz:. \
           --add-data required_files/Msnps_hg38.vcf.gz:. \
           --hidden-import tab_mt --hidden-import tab_y \

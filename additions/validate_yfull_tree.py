@@ -23,7 +23,7 @@ def known_snps(tree_data):
     return set(tree_data.snp_aliases) | {s for snps in tree_data.clade_snps.values() for s in snps}
 
 
-def main(new_tree, new_version, old_tree, ab_csv):
+def main(new_tree, new_version, old_tree, ab_csv=None):
     version = Path(new_version).read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         sys.exit(f"ERROR: strange version text: {version[:100]!r}")
@@ -39,7 +39,10 @@ def main(new_tree, new_version, old_tree, ab_csv):
         if n_new < 0.9 * n_old:
             sys.exit("ERROR: the new tree has much fewer clades than the old one")
 
-    # קבוצות אבותינו: כמה מה-SNP המגדירים שלהן נמצאים בעץ החדש
+    # קבוצות אבותינו (רק כשיש את הקובץ): כמה מה-SNP המגדירים שלהן נמצאים בעץ החדש
+    if not ab_csv or not Path(ab_csv).exists():
+        print("OK")
+        return
     with open(ab_csv, newline="", encoding="utf-8") as f:
         final_snps = [r["Final SNP"] for r in csv.DictReader(f) if r["Final SNP"] not in (None, "", "None")]
     snps = known_snps(new)
@@ -54,6 +57,6 @@ def main(new_tree, new_version, old_tree, ab_csv):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
-        sys.exit("usage: python validate_yfull_tree.py NEW_TREE.json NEW_VERSION.txt OLD_TREE.json AB_GROUPS.csv")
+    if len(sys.argv) not in (4, 5):
+        sys.exit("usage: python validate_yfull_tree.py NEW_TREE.json NEW_VERSION.txt OLD_TREE.json [AB_GROUPS.csv]")
     main(*sys.argv[1:])

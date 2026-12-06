@@ -256,7 +256,6 @@ REPO_RAW = "https://raw.githubusercontent.com/sgbmzm/y-mt-dna-analyzer/main/requ
 REPO_LARGE = "https://github.com/sgbmzm/y-mt-dna-analyzer/releases/download/required_large_files/"
 # לכל קובץ: רשימת כתובות לנסות לפי הסדר (המאגר, ולעצים - גם ישירות מ-YFull)
 REQUIRED_FILES_DOWNLOAD = [
-    ((REPO_RAW + "ab_groups_snp.csv",), "ab_groups_snp.csv"),
     ((REPO_LARGE + "yda_yfull_tree_version.txt", "https://raw.githubusercontent.com/YFullTeam/YTree/master/current_version.txt"),
      "yda_yfull_tree_version.txt"),
     ((REPO_LARGE + "yda_yfull_tree.json", "https://raw.githubusercontent.com/YFullTeam/YTree/master/current_tree.json"),

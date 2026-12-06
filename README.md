@@ -117,7 +117,7 @@ Details of each part: [docs/README_Y-DNA.md](docs/README_Y-DNA.md), [docs/README
 
 Everything - the code, the trees, the data files and the builds - is kept and updated in this repository.
 
-The Avotaynu groups list (required_files/ab_groups_snp.csv) is updated by hand.
+The Jewish group lists of JewishDNA are not distributed with the program; the "Jewish lineages" tab links to the JewishDNA site.
 
 ## CRAM files
 

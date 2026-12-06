@@ -11,7 +11,7 @@ RAW = f"https://raw.githubusercontent.com/{REPO}/main/required_files/"
 LARGE = f"https://github.com/{REPO}/releases/download/required_large_files/"
 LATEST_RELEASE = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PAGE = f"https://github.com/{REPO}/releases/latest"
-LISTS = ("ab_groups_snp.csv", "mb_groups.csv", "kohanim_leviim.csv")
+LISTS = ("kohanim_leviim.csv",)  # רשימות הקבוצות היהודיות לא מופצות דרך המאגר
 STATE_FILE = "update_check.json"
 
 

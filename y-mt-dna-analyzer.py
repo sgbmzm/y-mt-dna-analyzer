@@ -950,7 +950,7 @@ def main(keep=None):
     jewish_tab = []  # הלשונית "שושלות יהודיות" (נבנית אחרי ששני החלקים נטענו)
 
     def check_updates(force=False):
-        """פעם ביום, ברקע: עץ Y, עץ mtDNA, רשימות הקבוצות והתוכנה. אם יש משהו חדש - שורה אחת בראש החלון"""
+        """פעם ביום, ברקע: עץ Y, עץ mtDNA, רשימת ענפי הכוהנים והתוכנה. אם יש משהו חדש - שורה אחת בראש החלון"""
         import threading
         import updates
         import mtda_core
@@ -960,8 +960,7 @@ def main(keep=None):
             root.after(5000, lambda: check_updates(force))
             return
         args = (DATA_DIR, APP_VERSION, parts["y"].yfull_tree_data.version, parts["mt"]["state"]["mtree"].version,
-                {"ab_groups_snp.csv": parts["y"].ab_groups_snp_path, "mb_groups.csv": mtda_core.mb_groups_path(),
-                 "kohanim_leviim.csv": parts["y"]._core.kl_path()})
+                {"kohanim_leviim.csv": parts["y"]._core.kl_path()})
         box = {}
         threading.Thread(target=lambda: box.update(found=updates.check(*args)), daemon=True).start()
 
@@ -986,20 +985,14 @@ def main(keep=None):
             what = []
             if "kohanim_leviim.csv" in found.get("lists", []):
                 what.append(L("Kohen and Levite branches", "ענפי כוהנים ולוויים"))
-            if found.get("y") or "ab_groups_snp.csv" in found.get("lists", []):
-                what.append(L("the Y-DNA tree / paternal groups", "עץ ה־Y / קבוצות אבותינו"))
-            if found.get("mt") or "mb_groups.csv" in found.get("lists", []):
-                what.append(L("the mtDNA tree / maternal groups", "עץ ה־mtDNA / קבוצות אמותינו"))
+            if found.get("y"):
+                what.append(L("the Y-DNA tree", "עץ ה־Y"))
+            if found.get("mt"):
+                what.append(L("the mtDNA tree", "עץ ה־mtDNA"))
             update_text.config(text=L("An update is available: ", "יש עדכון: ") + L(" and ", " ו") .join(what))
 
             def apply():
                 update_bar.pack_forget()
-                if "mb_groups.csv" in found.get("lists", []):
-                    import mtda_core
-                    try:
-                        updates.download_lists(["mb_groups.csv"], {"mb_groups.csv": mtda_core.mtda_dir_path})
-                    except Exception as e:
-                        messagebox.showerror(L("Update", "עדכון"), str(e), parent=root)
                 if "kohanim_leviim.csv" in found.get("lists", []):
                     try:
                         updates.download_lists(["kohanim_leviim.csv"], {"kohanim_leviim.csv": parts["y"]._core.yda_dir_path})
@@ -1007,7 +1000,7 @@ def main(keep=None):
                         y.kl_rows = y._core.load_kl(y.yfull_tree_data)
                     except Exception as e:
                         messagebox.showerror(L("Update", "עדכון"), str(e), parent=root)
-                if found.get("y") or "ab_groups_snp.csv" in found.get("lists", []):
+                if found.get("y"):
                     parts["y"].update_required_files()
                 if found.get("mt"):
                     parts["mt"]["update_files"]()
@@ -1028,7 +1021,7 @@ def main(keep=None):
             f"{DISPLAY_NAME} {APP_VERSION} ({build_kind(L)})\nBy Dr. Simcha-Gershon Bohrer (PhD)\n\n"
             "Finds the branch of the direct paternal line (Y-DNA) and of the direct maternal line (mtDNA) from a DNA file.\n\n"
             "Privacy: everything is calculated on your computer. The program uses the internet only to check once a day "
-            "for updates (version numbers and the public group lists), to download updates when you ask, and - only after "
+            "for updates (version numbers and the Kohen and Levite branch list), to download updates when you ask, and - only after "
             "you agree - to download a missing reference sequence for a CRAM file (only its MD5 identifier is sent). "
             "Nothing from your DNA file is sent.\n\n"
             "Data sources:\n"
@@ -1043,7 +1036,7 @@ def main(keep=None):
             f"{DISPLAY_NAME} {APP_VERSION} ({build_kind(L)})\nמאת ד\"ר שמחה־גרשון בורר\n\n"
             "התוכנה מוצאת את הענף בקו האבהי הישיר (Y-DNA) ובקו האימהי הישיר (mtDNA) מתוך קובץ דנ״א.\n\n"
             "פרטיות: הכל מחושב במחשב שלך. התוכנה משתמשת באינטרנט רק כדי לבדוק פעם ביום אם יש עדכונים (מספרי גרסה "
-            "ורשימות הקבוצות הציבוריות), כדי להוריד עדכון כשתבקש, ורק באישורך – כדי להוריד רצף ייחוס חסר לקובץ CRAM "
+            "ורשימת ענפי הכוהנים והלוויים), כדי להוריד עדכון כשתבקש, ורק באישורך – כדי להוריד רצף ייחוס חסר לקובץ CRAM "
             "(נשלח רק המזהה MD5 שלו). שום מידע מקובץ הדנ״א שלך לא נשלח.\n\n"
             "מקורות הנתונים:\n"
             "- העצים YTree ו־MTree © YFull ‏(https://github.com/YFullTeam), ברישיון CC BY 4.0 "
@@ -1091,7 +1084,7 @@ def main(keep=None):
             mt("manual_input")()
 
         def update_everything():
-            """פריט אחד: העצים והקבצים של שני הקווים, ורשימות הקבוצות וענפי הכוהנים מהמאגר"""
+            """פריט אחד: העצים והקבצים של שני הקווים, ורשימת ענפי הכוהנים מהמאגר"""
             if not messagebox.askyesno(L("Update", "עדכון"), L(
                     "Download again the trees and data files of both lines (internet is needed)?",
                     "להוריד מחדש את העצים ואת קובצי הנתונים של שני הקווים (צריך אינטרנט)?"), parent=root):
@@ -1099,13 +1092,13 @@ def main(keep=None):
             import updates
             try:
                 import mtda_core
-                targets = {"mb_groups.csv": mtda_core.mtda_dir_path, "kohanim_leviim.csv": parts["y"]._core.yda_dir_path}
+                targets = {"kohanim_leviim.csv": parts["y"]._core.yda_dir_path}
                 updates.download_lists(list(targets), targets)
                 if "y" in parts:
                     parts["y"].kl_rows = parts["y"]._core.load_kl(parts["y"].yfull_tree_data)
             except Exception:
                 import traceback, ui_parts
-                ui_parts.report_failure("update", "Could not download the group lists.", "לא הצלחתי להוריד את רשימות הקבוצות.",
+                ui_parts.report_failure("update", "Could not download the Kohen and Levite branch list.", "לא הצלחתי להוריד את רשימת ענפי הכוהנים והלוויים.",
                                         traceback.format_exc(), parent=root)
             if "y" in parts:
                 parts["y"].update_required_files(ask=False)
