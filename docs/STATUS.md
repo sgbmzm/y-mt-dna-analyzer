@@ -85,6 +85,11 @@
   לא נחוץ כרגע (התוכנה כבר לא קוראת לו על כל מילה); אם עושים - גרסה 0.5.3 לפי הכללים של המאגר ההוא.
 
 ## Pre-release checklist (1.2.0)
+- [ ] **29 - BAM/CRAM of a woman gets a fake Y branch.** In the 1000 Genomes measurement (`lowcov_measure.yml`)
+      NA18939 and NA20502 (~1M reads mis-mapped to chrY, vs ~6M in men) got J-Z8344 / C-F2613, and a different
+      branch in every downsampling. Fix: count reads in the male-specific (X-degenerate) regions of Y; almost none ->
+      "no Y in the file (probably a woman's file)". Then re-run a short measurement: the 2 women at full coverage,
+      3 men at full and 1% (~15-20 minutes).
 - [ ] Windows at 125% and 150% display scaling: nothing cut off (tabs, buttons, groups window, Help).
 - [ ] Mac build opens and analyzes a file (test_mac.yml).
 - [ ] The owner's real files: 23andMe / MyHeritage chip, Big Y VCF, WGS BAM and CRAM - same results as before.
