@@ -26,24 +26,41 @@ jobs:
         id: date_step
         run: echo "date=$(date +'%Y-%m-%d %H:%M')" >> $GITHUB_OUTPUT
         
+      # בלי להעמיס על YBrowse: מורידים את הקובץ הגדול (כ-435MB) רק אם הוא השתנה מאז הקובץ שכבר ב-Release
+      - name: Was the YBrowse file changed?
+        id: changed
+        run: |
+          remote=$(curl -sfIL https://ybrowse.org/gbrowse2/gff/snps_hg38.csv | grep -i '^last-modified:' | tail -1 | cut -d' ' -f2- | tr -d '\r')
+          local=$(gh release view required_large_files -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[]|select(.name=="Msnps_hg38.vcf.gz")|.updatedAt')
+          echo "YBrowse: $remote   ·   ours: $local"
+          if [ -n "$remote" ] && [ -n "$local" ] && [ "$(date -d "$remote" +%s)" -le "$(date -d "$local" +%s)" ]; then
+            echo "not changed - nothing to do"; echo "run=false" >> $GITHUB_OUTPUT
+          else
+            echo "run=true" >> $GITHUB_OUTPUT
+          fi
+
       - name: Download latest HG38 CSV
+        if: steps.changed.outputs.run == 'true'
         run: |
           # -f: נכשל אם השרת מחזיר שגיאה (בלי זה דף השגיאה היה נשמר כאילו הוא הקובץ)
           curl -fL --retry 3 -o snps_hg38.csv https://ybrowse.org/gbrowse2/gff/snps_hg38.csv
 
       - name: Run conversion script
+        if: steps.changed.outputs.run == 'true'
         run: |
           python additions/from_snpsCSV_to_Msnps_VCF.py
 
       # בדיקת תקינות לפני ההעלאה: מספר שורות, מיקומים, בסיסים ושמות, והשוואה לקובץ הקודם.
       # אם הבדיקה נכשלת לא מעלים כלום, והמשתמשים ממשיכים לקבל את הקובץ הקודם
       - name: Validate new file
+        if: steps.changed.outputs.run == 'true'
         run: |
           gh release download required_large_files -R "$GITHUB_REPOSITORY" -p Msnps_hg38.vcf.gz -O previous_Msnps_hg38.vcf.gz --clobber || echo "previous file not available"
           python additions/validate_Msnps.py Msnps_hg38.vcf.gz previous_Msnps_hg38.vcf.gz
 
       # הקובץ הנוכחי (שעבד עד עכשיו) נשמר כגיבוי, ורק אחר כך עולה החדש
       - name: Upload to the release (the current one becomes the backup)
+        if: steps.changed.outputs.run == 'true'
         run: |
           if [ -s previous_Msnps_hg38.vcf.gz ]; then
             cp previous_Msnps_hg38.vcf.gz Msnps_hg38_previous.vcf.gz

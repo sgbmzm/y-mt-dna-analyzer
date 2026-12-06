@@ -140,3 +140,15 @@ Bundled reference sequences:
 | KI270740.1 | 37,240 | `69e42252aead509bf56f1ea6fda91405` |
 
 Plan for better results with low-coverage BAM / CRAM: [docs/plus-low-coverage-handoff.md](docs/plus-low-coverage-handoff.md).
+
+
+## Data sources and licenses / מקורות הנתונים ורישיונות
+
+- **YTree and MTree** © [YFull](https://github.com/YFullTeam) - licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The trees are used as published by YFull and converted
+  to the program's format (no change in content). They are updated monthly from YFull's GitHub repositories.
+- **SNP names and positions** (`Msnps_hg38`, `Msnps_hg19`): [ISOGG YBrowse](https://ybrowse.org), by Thomas Krahn.
+- **Jewish groups:** [JewishDNA](https://jewishdna.net) with Avotaynu Online.
+- **Kohen and Levite branches:** [Leveitavotam](https://sgbmzm.github.io/leveitavotam/).
+- **Reference sequences** of chrY and mtDNA (for CRAM and for the tree search): UCSC, GRCh37 / GRCh38.
+- **samtools / HTSlib** (MIT/Expat), yclade, networkx, tk-hebrew-fix.
