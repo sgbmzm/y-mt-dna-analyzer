@@ -64,6 +64,49 @@ class JewishTab:
         for text, command in buttons:
             tk.Button(row, text=text, command=command).pack(side="right" if self.he else "left", padx=4)
 
+    def _buttons_expert(self, parent, buttons, technical):
+        """כפתורים + "פרטים נוספים (למומחים)" שנפתח כאן, בתוך המסגרת (לא בחלון חדש)"""
+        row = tk.Frame(parent)
+        row.pack(fill="x", pady=(6, 0))
+        side = "right" if self.he else "left"
+        for text, command in buttons:
+            tk.Button(row, text=text, command=command).pack(side=side, padx=4)
+        if not (technical or "").strip():
+            return
+        details = tk.Frame(parent)
+        tk.Label(details, text=L("Why this is not certain: your branch is an estimate (less certain in a low-quality file); the group "
+                                 "is built from those who tested and joined; and DNA shows only one biological line out of thousands "
+                                 "of ancestors. An estimate only, not proof of ancestry.",
+                                 "למה זה לא ודאי: הענף שלך הוא הערכה (בקובץ באיכות נמוכה – פחות ודאי); הקבוצה נבנית ממי שנבדק "
+                                 "והצטרף; והדנ״א מראה רק קו ביולוגי אחד מתוך אלפי אבות קדמונים. זו הערכה בלבד, לא הוכחה למוצא."),
+                 fg=ui_style.MUTED, font=ui_style.SMALL, wraplength=820, justify=self.justify, anchor=self.anchor
+                 ).pack(fill="x", pady=(0, 6))
+        panel, set_text = help_window.text_panel(details, self.he)
+        panel.pack(fill="both", expand=True)
+        set_text(technical)
+        more_text = L("More details (experts)", "פרטים נוספים (למומחים)")
+        less_text = L("Hide the details", "הסתר את הפרטים")
+
+        def toggle():
+            if details.winfo_ismapped():
+                details.pack_forget()
+                more.config(text=more_text)
+            else:
+                details.pack(fill="both", expand=True, pady=(8, 0))
+                more.config(text=less_text)
+        more = tk.Button(row, text=more_text, command=toggle)
+        more.pack(side=side, padx=4)
+
+    def _no_y(self):
+        """בקובץ הפתוח אין בכלל Y (קובץ של אישה, או בדיקה של מיטו בלבד) - ולא: עוד אין תוצאה"""
+        import progress_bar
+        res = getattr(progress_bar.panel, "results", {}).get("y") if progress_bar.panel else None
+        return bool(res and res[0] is None and res[2])
+
+    def _no_y_label(self, f):
+        self._label(f, L("This file has no Y-DNA, so there is no information on the paternal line.",
+                         "בקובץ הזה אין Y-DNA, ולכן אין מידע על הקו האבהי."), fg=ui_style.MUTED)
+
     def _section(self, title):
         frame = tk.LabelFrame(self.box, text="  " + title + "  ", font=ui_style.BODY_BOLD, fg=ui_style.BLUE, padx=12, pady=8,
                               labelanchor="ne" if self.he else "nw")
@@ -107,7 +150,10 @@ class JewishTab:
             return
         info = y.group_info() if y_name else None
         if not info:
-            self._label(f, L("No result yet on the paternal line.", "עוד אין תוצאה בקו האבהי."), fg=ui_style.MUTED)
+            if self._no_y():
+                self._no_y_label(f)
+            else:
+                self._label(f, L("No result yet on the paternal line.", "עוד אין תוצאה בקו האבהי."), fg=ui_style.MUTED)
             return
         state, headline, meaning, technical, link = info
         self._state_line(f, state, headline)
@@ -116,8 +162,7 @@ class JewishTab:
         buttons = []
         if link:
             buttons.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), link))
-        buttons.append((L("More details (experts)", "פרטים נוספים (למומחים)"), y.show_avotaynu))
-        self._buttons(f, buttons)
+        self._buttons_expert(f, buttons, technical)
 
     def _maternal(self, mt, info):
         f = self._section(L("Maternal line · the maternal groups (JewishDNA)", "הקו האימהי · קבוצות אמותינו (JewishDNA)"))
@@ -135,16 +180,21 @@ class JewishTab:
             self._label(f, L("No result yet on the maternal line.", "עוד אין תוצאה בקו האימהי."), fg=ui_style.MUTED)
             return
         state, headline, meaning, technical = info
+        name = mt["home"]().get("name")
+        if name:
+            self._label(f, L(f"Your branch: {name}", f"הענף שלך: {name}"), fg=ui_style.MUTED)
         self._state_line(f, state, headline)
         if meaning:
             self._label(f, meaning)
-        self._buttons(f, [(L("Open the maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
-                           lambda: webbrowser.open_new(MB_SITE)),
-                          (L("More details (experts)", "פרטים נוספים (למומחים)"), mt["groups"])])
+        self._buttons_expert(f, [(L("Open the maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
+                                  lambda: webbrowser.open_new(MB_SITE))], technical)
 
     def _kohanim(self, y, y_name):
         f = self._section(L("Kohen and Levite branches (Leveitavotam)", "ענפי כוהנים ולוויים (לבית אבותם)"))
         info = y.kohen_info() if (y and y_name) else None
+        if not y_name and self._no_y():
+            self._no_y_label(f)
+            return
         if not y_name:
             self._label(f, L("No result yet on the paternal line.", "עוד אין תוצאה בקו האבהי."), fg=ui_style.MUTED)
         elif not info:
