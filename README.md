@@ -8,7 +8,7 @@ of a testing company - on the YFull trees, with the Jewish groups of Avotaynu an
 - Open one file (BAM, CRAM, VCF, or a raw file of 23andMe / FTDNA / MyHeritage / Ancestry) - both lines are read
   and shown together on **My results**. Sanger AB1, FASTA or typed mutations are read for mtDNA.
 - Everything is calculated on your computer. Nothing from your DNA file is sent anywhere.
-- Hebrew and English. Windows, Linux, Mac and Android.
+- Hebrew and English. Windows, Linux and Mac (Android: coming later).
 
 <p align="center"><img src="docs/images/results_en.png" width="720" alt="My results"></p>
 
@@ -46,9 +46,9 @@ These links always download the newest official version (the trees and data file
 | Linux x64 (single file) | [linux_x64_onefile](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onefile) |
 | Linux x64 (folder, zip) | [linux_x64_onedir.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onedir.zip) |
 | Mac (Apple Silicon) | [mac_arm64_app.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_mac_arm64_app.zip) |
-| Android | [android.apk](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_android.apk) |
+| Android | coming later |
 
-All versions: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). Linux: after downloading, run `chmod +x` on the file. Android: allow installing apps from this source when asked.
+All versions: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). Linux: after downloading, run `chmod +x` on the file.
 
 <div dir="rtl">
 
@@ -64,9 +64,9 @@ All versions: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). 
 | לינוקס x64 (קובץ אחד) | [linux_x64_onefile](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onefile) |
 | לינוקס x64 (תיקייה, zip) | [linux_x64_onedir.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_linux_x64_onedir.zip) |
 | מק (Apple Silicon) | [mac_arm64_app.zip](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_mac_arm64_app.zip) |
-| אנדרואיד | [android.apk](https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest/download/y-mt-dna-analyzer_android.apk) |
+| אנדרואיד | בהמשך |
 
-כל הגרסאות: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). בלינוקס: אחרי ההורדה יש להריץ `chmod +x` על הקובץ. באנדרואיד: לאשר התקנה ממקור זה כשהטלפון שואל.
+כל הגרסאות: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). בלינוקס: אחרי ההורדה יש להריץ `chmod +x` על הקובץ.
 
 </div>
 

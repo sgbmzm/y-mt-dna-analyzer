@@ -22,8 +22,9 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - **Search the tree** tab: a mutation name, a position (hg38 or hg19) or a branch name; recurrent mutations show
   all their branches; several branches separated by commas show their common branch. With an open file, your own
   state is shown too.
-- Jewish groups in their own window, for both lines, with the communities written in words (Ashkenazi, Sephardic...)
-  and "More details (experts)".
+- Jewish groups with the communities written in words (Ashkenazi, Sephardic...). The answer names the narrowest
+  group you are in and a verified group just below your branch (with the position to test); "More details (experts)"
+  opens in place, in sections: inside / possible / not / notes.
 - An age line under the branch name (when the branch formed, when the last common ancestor lived); sub-branch lines
   tell "tested negative" apart from "not tested"; data quality in plain words; heteroplasmy warning with read counts.
 - **Kohen and Levite branches** from the "Leveitavotam" site (sections 11, 11b and 14): a line under the Y-DNA
@@ -38,7 +39,12 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - **"Jewish lineages" tab:** everything about Jewish groups in one place - the Avotaynu groups (paternal), the
   maternal groups, and the Kohen and Levite branches. The Y-DNA, mtDNA and My results tabs show no group
   information; the tree search shows it in a separate frame at the bottom. Without the group list files the tab
-  links to the JewishDNA site instead.
+  links to the JewishDNA site instead. The JewishDNA group lists are not distributed with the program.
+- The mtDNA tree search answers like Y (branch, ages, path, your file, relation to your branch, Jewish groups,
+  links); the examples and the hg19/hg38 choice follow the chosen line.
+- Typed or pasted mtDNA mutations are a new input: the Y result of the previous file is cleared.
+- Opening a file while the tree is still loading waits for it; the first search no longer freezes.
+- Android is not part of this version (planned for 1.2.1).
 - One daily update check (program, both trees, Kohen and Levite list) with a bar at the top of the window.
 - The tree version appears in both tabs, in About and in every saved report, with a clear note when a newer tree exists.
   Saved reports start with the program version, the date, the tree version and the data quality.
