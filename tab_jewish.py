@@ -126,10 +126,17 @@ class JewishTab:
         y_name = (y.last_home or {}).get("name") if (y and y.user_loaded) else None
         mt_info = mt["group_info"]() if mt else None
         if not y_name and not mt_info:
-            self._label(self.box, L("After you open a DNA file, information on Jewish lineages related to your branches appears "
-                                    "here: the Avotaynu groups (paternal line), the maternal groups, and Kohen and Levite branches.",
-                                    "אחרי שתפתח קובץ דנ״א, יופיע כאן מידע על שושלות יהודיות שקשורות לענפים שלך: קבוצות אבותינו "
-                                    "(הקו האבהי), קבוצות אמותינו (הקו האימהי), וענפי כוהנים ולוויים."), fg=ui_style.MUTED)
+            if ab_available(y) or mb_available():
+                text = L("After you open a DNA file, this tab shows the Jewish groups related to your branches on both lines, "
+                         "and whether your branch is in a Kohen or Levite branch.",
+                         "אחרי שתפתח קובץ דנ״א, יופיעו כאן הקבוצות היהודיות שקשורות לענפים שלך בשני הקווים, "
+                         "והאם הענף שלך נמצא בענף של כוהנים או לוויים.")
+            else:
+                text = L("After you open a DNA file, this tab shows your branch on each line with links to check it on the "
+                         "JewishDNA site, and whether your branch is in a Kohen or Levite branch.",
+                         "אחרי שתפתח קובץ דנ״א, יופיע כאן הענף שלך בכל קו עם קישור לבדיקה באתר JewishDNA, "
+                         "והאם הענף שלך נמצא בענף של כוהנים או לוויים.")
+            self._label(self.box, text, fg=ui_style.MUTED)
         self._paternal(y, y_name)
         self._maternal(mt, mt_info)
         self._kohanim(y, y_name)
