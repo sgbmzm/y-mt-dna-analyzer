@@ -188,7 +188,12 @@ def get_required_files():
     # אם יש את כל הקבצים הדרושים טוענים את עץ וייפול לשימוש בתוכנה כולל מידע על הגרסה
     if is_required_files_exist:
         import ui_wait  # בניית העץ (כשתי שניות): ברקע, והחלון ממשיך להגיב
-        yfull_tree_data = ui_wait.run(root, load_yfull_tree, paths)
+        global tree_loading
+        tree_loading = True
+        try:
+            yfull_tree_data = ui_wait.run(root, load_yfull_tree, paths)
+        finally:
+            tree_loading = False
         show_tree_version()
     else:
         yfull_tree_data = None
@@ -215,6 +220,7 @@ def current_paths():
 
 ab_groups_snp_path = snps_hg38_path = Msnps_hg19_path = yda_tree_path = yda_tree_version = None
 yfull_tree_data = None
+tree_loading = False  # העץ נטען עכשיו (החלון ממשיך להגיב, ואפשר כבר ללחוץ על "פתח קובץ")
 
 last_positive_snp_string = "" # שומר את רשימת הווריאנטים החיוביים שבהם משתמשים לחישוב הקלייד ב run_calculate_clade
 user_evidence = None # שמות קנוניים של הווריאנטים החיוביים והשליליים של קובץ הדנ"א (לבדיקת התוצאה). None כשאין קובץ
@@ -365,6 +371,18 @@ def ask_user_sample(sample_names):
 
 # פונקצייה לטעינת קובץ הדנא של המשתמש מסוגים שונים ומחברות בדיקה שונות
 def _load_user_dna_file(file_path=None):
+
+    # אם העץ עדיין נטען (פתחו קובץ מיד בפתיחת התוכנה) - מחכים שיסתיים, והחלון ממשיך להגיב
+    if tree_loading:
+        import time
+        progress_bar.work(L("Loading the tree ...", "טוען את העץ ..."))
+        while tree_loading:
+            root.update()
+            time.sleep(0.05)
+    if yfull_tree_data is None:
+        messagebox.showerror(L("Error", "שגיאה"), L("The YFull tree is not loaded. Download the required files from the menu.",
+                                                    "העץ של YFull לא נטען. אפשר להוריד את הקבצים הדרושים מהתפריט."))
+        return
 
     # כל פעם כשבוחרים קובץ דנא חדש הכל מתאפס ומחושב מהתחלה
     reset_user()
@@ -918,6 +936,10 @@ _search_ref_lock = _threading.Lock()
 def preload_search_reference(with_back=False):
     """טוען את הרפרנס לחיפוש בעץ (hg38) - בלי חלונות, אפשר מתהליכון רקע. נקרא כבר בפתיחת התוכנה,
     כדי שהחיפוש הראשון לא יחכה. בטוח לקריאה מכמה מקומות (נעילה)"""
+    import threading, time
+    if threading.current_thread() is not threading.main_thread():
+        while tree_loading:  # ברקע: לא מתחרים בטעינת העץ
+            time.sleep(0.2)
     with _search_ref_lock:
         if "ref" not in _search_ref and snps_hg38_path:
             cur = current_reference  # אם הקובץ הפתוח כבר טען את אותו רפרנס (hg38, בלי המרה) - משתמשים בו
