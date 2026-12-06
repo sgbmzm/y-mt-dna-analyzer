@@ -53,6 +53,8 @@ jobs:
             samtools index bams/$s.bam
           done
           ls -la bams
+      - name: Fast BAM reading (samtools) gives the same counts as the Python reader
+        run: python tests/bam_samtools_check.py $(ls bams/*.bam | head -3) | tee -a sex_diag.txt
       - name: Sex diagnosis
         run: |
           for b in bams/*.bam; do samtools view -b -s 11.01 -o ${b%.bam}_1pct.bam_ $b; mv ${b%.bam}_1pct.bam_ ${b%.bam}_1pct.bam1; done

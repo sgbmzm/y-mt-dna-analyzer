@@ -1128,6 +1128,8 @@ def main(keep=None):
         status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
         tab_y.build(parent=f_y_in)
         parts["y"] = tab_y
+        if cram_executable().is_file():  # קריאת BAM של Y מהירה דרך samtools (אותן תוצאות; בלעדיו - בפייתון)
+            tab_y._core.SAMTOOLS = str(cram_executable())
         fill_menus()
         root.after(1500, update_home)
         root.after(8000, check_updates)

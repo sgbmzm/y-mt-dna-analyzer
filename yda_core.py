@@ -2133,6 +2133,57 @@ def bam_count_alleles(file_path, y_index, positions_1based, progress=None):
     return result
 
 
+SAMTOOLS = os.environ.get("YDA_SAMTOOLS")  # נתיב ל-samtools (נקבע בחלון הראשי). כשיש - קריאת BAM מהירה דרך mpileup
+
+
+def bam_count_alleles_samtools(file_path, y_name, positions_1based, executable, progress=None):
+    """
+    אותן ספירות כמו bam_count_alleles, דרך samtools mpileup (בשפת C - מהיר פי כמה).
+    אותם ספים: MAPQ>=30, BaseQ>=20, בלי קריאות לא ממופות/משניות/QC/כפולות/משלימות.
+    -B: בלי BAQ. -x: בלי טיפול בחפיפה של זוג קריאות. -A: גם זוגות "יתומים". -d 0: בלי הגבלת עומק
+    """
+    import subprocess
+    import tempfile
+    targets = sorted(set(positions_1based))
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+        for p in targets:
+            f.write(f"{y_name}\t{p}\n")
+        pos_file = f.name
+    command = [str(executable), "mpileup", "-B", "-x", "-A", "-d", "0", "-q", str(BAM_MIN_MAPQ), "-Q", str(BAM_MIN_BASEQ),
+               "--ff", str(BAM_SKIP_FLAGS), "-l", pos_file, "-r", y_name, "--no-output-ins", "--no-output-ins",
+               "--no-output-del", "--no-output-del", "--no-output-ends", str(file_path)]
+    kwargs = {}
+    if sys.platform == "win32":
+        kwargs["creationflags"] = 0x08000000  # בלי חלון שחור
+    result = {}
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kwargs)
+    try:
+        for n, line in enumerate(proc.stdout):
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 5 or parts[3] == "0":
+                continue
+            c = {}
+            for ch in parts[4].upper():
+                if ch in "ACGT":
+                    c[ch] = c.get(ch, 0) + 1
+            if c:
+                result[int(parts[1])] = c
+            if progress and n % 200000 == 0 and n:
+                try:
+                    progress(n, "positions")
+                except TypeError:
+                    pass
+        err = proc.stderr.read()
+        if proc.wait() != 0:
+            raise RuntimeError(f"samtools mpileup failed: {err.strip()[-300:]}")
+    finally:
+        try:
+            os.remove(pos_file)
+        except OSError:
+            pass
+    return result
+
+
 def bam_call_allele(base_counts):
     """מחליט מה האלל במיקום לפי הספירות. מחזיר את האלל או None אם אין מספיק קריאות או שאין הסכמה"""
     if not base_counts:
@@ -2216,7 +2267,16 @@ def process_bam_file(file_path, bam_info, ref_type, reference_positions_dict, pr
     קורא קובץ BAM ומחזיר (positive_snps, user_snps_dict) באותו מבנה שמשמש לשאר סוגי הקבצים.
     בודק את הקריאות רק במיקומים שיש ברפרנס הטעון. progress(n_reads) נקרא כל 50,000 קריאות
     """
-    allele_counts = bam_count_alleles(file_path, bam_info["y_index"], reference_positions_dict.keys(), progress=progress)
+    allele_counts = None
+    if SAMTOOLS and bam_find_index(file_path) and bam_info.get("y_name"):
+        try:  # מהיר: samtools mpileup. בכל תקלה - חזרה לקריאה הרגילה (בפייתון), עם אותן תוצאות
+            allele_counts = bam_count_alleles_samtools(file_path, bam_info["y_name"], reference_positions_dict.keys(),
+                                                       SAMTOOLS, progress=progress)
+        except Exception as e:
+            print("samtools mpileup:", e, file=sys.stderr)
+            allele_counts = None
+    if allele_counts is None:
+        allele_counts = bam_count_alleles(file_path, bam_info["y_index"], reference_positions_dict.keys(), progress=progress)
 
     positive_snps = []
     negative_snps = []  # ווריאנטים שהנבדק שלילי בהם (משמש רק לבדיקת התוצאה, לא לחישוב הענף)
