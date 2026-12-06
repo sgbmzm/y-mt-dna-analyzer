@@ -2753,7 +2753,7 @@ def load_kl(yfull_tree_data):
     return rows
 
 
-def kl_match(clade, kl_rows, yfull_tree_data):
+def kl_match(clade, kl_rows, yfull_tree_data, user=None):
     """
     הענפים של כהנים / לוויים שקשורים לענף: [(מצב, שורה)].
     in - הענף בתוך ענף מוגדר. maybe - בתוך ענף זמני, או בתוך ענף שהאשכול נמצא איפשהו מתחתיו.
@@ -2768,8 +2768,17 @@ def kl_match(clade, kl_rows, yfull_tree_data):
         return []
     ancestors = nx.ancestors(graph, clade) | {clade}
     out = []
+    pos = {s.rstrip("+") for s in (getattr(user, "positive_snps", None) or [])}
+    neg = set(getattr(user, "negative_snps", None) or [])
     for row in kl_rows:
         c = row["clade"]
+        snp = (row.get("ftdna") or "").split("-")[-1]
+        if row.get("approx") and snp and (snp in pos or snp in neg):
+            # ה-SNP שמגדיר את האשכול ב-FTDNA נבדק בקובץ (המיקום שלו ב-Msnps_hg38): חיובי - בתוך; שלילי - לא
+            if snp in pos:
+                sure = row.get("status") == "confirmed" and not row.get("below")
+                out.append(("in" if sure else "maybe", row))
+            continue
         if row.get("approx"):
             # האשכול לא קיים בעץ של YFull, ו-c הוא רק הענף הקרוב ביותר מעליו (לפי המסלול ב-FTDNA).
             # מי שנמצא בדיוק ב-c - ייתכן שהוא באשכול, אבל הקובץ לא יכול לדעת. מי שבתת-ענף אחר של c - לא באשכול

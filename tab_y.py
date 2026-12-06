@@ -440,7 +440,8 @@ def _load_user_dna_file(file_path=None):
         last_positive_snp_string = user.positive_snp_string
         progress_bar.work(L("Preparing the Y-DNA result ...", "מכין את התוצאה של Y-DNA ..."))
         # הווריאנטים החיוביים והשליליים בשמות של עץ YFull, לבדיקת התוצאה (לא משתתפים בחישוב הענף)
-        global user_evidence
+        global user_evidence, last_user_data
+        last_user_data = user  # גם לבדיקת אשכולות הכוהנים לפי ה-SNP של FTDNA
         import ui_wait  # בקובץ BAM יש מיליוני שמות: החישוב בתהליך צדדי, והחלון ממשיך להתעדכן
         user_evidence = ui_wait.run(root, lambda: (canonical_snps(user.positive_snps, yfull_tree_data),
                                                    canonical_snps(user.negative_snps, yfull_tree_data)))
@@ -576,7 +577,7 @@ def _run_calculate_clade(Final_clade_index = 0):
                 verdict, _ = _core.ab_verdict(name, last_ab_data, yfull_tree_data)
                 last_group_details += f"\n\n{name}: {verdict}"
         last_full_details = result.get("full_details", "")
-        kl = _core.kl_match(result["name"], kl_rows, yfull_tree_data)
+        kl = _core.kl_match(result["name"], kl_rows, yfull_tree_data, last_user_data)
         kl_line, kl_state = _core.kl_text(kl)
         if kl:
             last_full_details = _core.kl_details(kl) + "\n\n" + last_full_details
@@ -700,6 +701,7 @@ last_dna_display = None
 last_quality = None
 last_home = {}
 kl_rows = []  # ענפי כוהנים ולוויים (לבית אבותם)
+last_user_data = None
 KL_COLORS = {"in": "dark green", "maybe": "#1f4fa0", "above": "gray35"}
 display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
