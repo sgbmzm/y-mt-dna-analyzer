@@ -78,6 +78,8 @@ class MainActivity : Activity() {
                 val testMt = intent.getStringExtra("test_line") == "mt"
                 intent.getStringExtra("test_path")?.let { openPaths(listOf(it)) { if (testMt) showLine(1) } }
                 intent.getStringExtra("test_snps")?.let { showLine(0); y.analyzeSnps(it) }
+                if (intent.getStringExtra("test_line") == "jew")  // לבדיקה: הלשונית "שושלות יהודיות" אחרי החישוב
+                    Handler(Looper.getMainLooper()).postDelayed({ showLine(2) }, 60_000)
                 intent.getStringExtra("test_mutations")?.let {
                     showLine(1); mt.analyze(emptyList(), it, intent.getStringExtra("test_coverage") ?: "listed")
                 }

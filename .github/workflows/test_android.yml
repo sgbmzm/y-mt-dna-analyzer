@@ -61,6 +61,10 @@ jobs:
           adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang en --es test_mutations "'73G 263G 16126C 16294T'" --es test_coverage listed --ei test_tab 0
           sleep 40
           adb exec-out screencap -p > shots/android_en_mutations_mt.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_snps "'ZS222'" --es test_line jew
+          sleep 90
+          adb exec-out screencap -p > shots/android_he_jewish.png
           adb logcat -d | grep -i -E "python|chaquopy|ymtdna|AndroidRuntime" | tail -80 > shots/logcat.txt || true
     - name: Save to branch android-test-results
       if: always()
