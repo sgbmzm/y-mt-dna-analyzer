@@ -2583,6 +2583,7 @@ def read_user_dna_file(file_path, file_info, is_bam, ref_type, reference, choose
                 # לקובץ ויסיאף יש סדר מסויים ומוקפד לעמודות
                 # הסטריפים מנקים רווחים ומרכאות
                 chrom, pos_str, rsid, ref, alt = (p.strip().strip('"') for p in parts[:5])
+                vcf_filter = parts[6].strip() if len(parts) > 6 else ""
                 pos = int(pos_str) # המרת המיקום הגנומי למספר
                 format_fields = [f.strip().strip('"') for f in parts[8].split(":")]   # לדוגמה ["GT","AD","DP","GQ","PL"]
                 #sample_index נקבע כבר למעלה וזה אומר מה הטור שבו עמודת הדגימה של הנבדק שאותו אנו רוצים
@@ -2631,6 +2632,7 @@ def read_user_dna_file(file_path, file_info, is_bam, ref_type, reference, choose
                 pos = int(pos_str) # המרת המיקום הגנומי למספר
                 ad_str = ""
                 is_positive = "?"
+                ref, vcf_filter = "", ""
 
             # עושה אלל אחד גדול גם היה קטן וגם אם היו שניים יחד
             allele_str = alleles_str.upper().strip()[0] if alleles_str else ""
@@ -2651,6 +2653,9 @@ def read_user_dna_file(file_path, file_info, is_bam, ref_type, reference, choose
 
             # הוספת השורה למילון המשתמש לאחר שוודאנו שמובר בשורה של Y
             user_snps_dict[pos] = {"chrom": chrom, "pos": pos, "ref_type": ref_type, "snp_name": "?", "allele": allele_str, "is_positive": is_positive, "ad-R/A": ad_str}
+            if is_vcf_file:  # למוטציות הפרטיות: האלל ברפרנס, הסינון של הקובץ, והאם המיקום מוכר (יש לו שם)
+                user_snps_dict[pos].update({"ref": ref.upper()[:1], "filter": vcf_filter,
+                                            "known": bool(reference_positions_dict.get(pos))})
 
             # זה בודק האם יש מפתח מיקום גנומי כזה במילון הרפרנס ומחזיר רשימה של מילון אחד או יותר עבור מיקום גנומי זה
             # לפעמים יש למיקום גנומי אחד כמה ווריאנטים ואז מקבלים רשימה עם כמה איברים
@@ -2965,4 +2970,68 @@ def kl_details(matches):
             lines.append("   " + r["where"])
     lines.append(T("Genetic information only - it does not determine lineage status. " + KL_SITE,
                    "מידע גנטי בלבד – אינו קובע יחוס. " + KL_SITE))
+    return "\n".join(lines)
+
+
+
+# ---------------------------------------------------------------------------------------------
+# מוטציות פרטיות (קובצי VCF, למשל Big Y): מיקומים שבהם הנבדק שונה מהרפרנס, ושאינם בעץ של YFull.
+#   unnamed - מיקומים בלי שם בכלל (לא ברשימת המיקומים Msnps): מועמדים למוטציה פרטית / ענף חדש
+#   named   - ווריאנטים שיש להם שם (YBrowse / FTDNA), אבל אינם בעץ של YFull - כנראה בעץ של FTDNA או ממתינים
+# רק שורות שעברו את הסינון של הקובץ (PASS או "."), ועם 3 קריאות לפחות ו-80% מהקריאות לאלל החלופי כשיש AD.
+# זה לא מחליף בדיקה של YFull / FTDNA: מוטציה יכולה להיות גם טעות קריאה או אזור לא אמין.
+
+def _yfull_snp_names(tree):
+    names = getattr(tree, "_all_snp_names", None)
+    if names is None:
+        names = set(tree.snp_aliases.keys())
+        for group in tree.clade_snps.values():
+            for g in group:
+                names.update(x for x in str(g).split("/") if x)
+        tree._all_snp_names = names
+    return names
+
+
+def private_mutations(user, tree):
+    if user is None or not getattr(user, "is_vcf_file", False):
+        return None
+    unnamed = []
+    for pos, row in sorted(user.user_snps_dict.items()):
+        if row.get("is_positive") != "Yes" or row.get("known") or row.get("filter") not in ("PASS", ".", ""):
+            continue
+        ad = row.get("ad-R/A") or ""
+        try:
+            nums = [int(x) for x in ad.split(",")]
+            ref_n, alt_n = nums[0], sum(nums[1:])
+            if alt_n < 3 or alt_n < 0.8 * (ref_n + alt_n):
+                continue
+            reads = f"{alt_n}/{ref_n + alt_n}"
+        except ValueError:
+            reads = ""
+        unnamed.append((pos, row.get("ref") or "?", row.get("allele") or "?", reads))
+    known = _yfull_snp_names(tree)
+    named = sorted({s.rstrip("+") for s in user.positive_snps} - known)
+    return {"unnamed": unnamed, "named": named}
+
+
+def private_mutations_text(pm, limit=60):
+    if pm is None:
+        return ""
+    lines = [T("■ Your mutations that are not on the YFull tree (from the VCF file)",
+               "■ המוטציות שלך שאינן בעץ של YFull (מקובץ ה-VCF)")]
+    lines.append(T(f"With a name, but not on the YFull tree (probably on the FTDNA tree, or waiting): {len(pm['named'])}",
+                   f"עם שם, אבל לא בעץ של YFull (כנראה בעץ של FTDNA, או ממתינות): {len(pm['named'])}"))
+    if pm["named"]:
+        lines.append("   " + ", ".join(pm["named"][:limit]) + (" ..." if len(pm["named"]) > limit else ""))
+    lines.append(T(f"Without any name - candidates for a private mutation (hg38 position, change, reads): {len(pm['unnamed'])}",
+                   f"בלי שום שם – מועמדות למוטציה פרטית (מיקום hg38, השינוי, קריאות): {len(pm['unnamed'])}"))
+    for pos, ref, alt, reads in pm["unnamed"][:limit]:
+        lines.append(f"   {pos}  {ref}>{alt}" + (f"  ({reads})" if reads else ""))
+    if len(pm["unnamed"]) > limit:
+        lines.append(T(f"   ... and {len(pm['unnamed']) - limit} more (all of them in the saved report)",
+                       f"   ... ועוד {len(pm['unnamed']) - limit} (כולן בדוח השמור)"))
+    lines.append(T("Not every one is real: some can be read errors or unreliable regions of Y. "
+                   "When the tree is updated, an analysis of the same file may find some of them in a new branch.",
+                   "לא כל אחת אמיתית: חלק יכולות להיות טעויות קריאה או אזורים לא אמינים של Y. "
+                   "כשהעץ מתעדכן, ניתוח חוזר של אותו קובץ עשוי למצוא חלק מהן בענף חדש."))
     return "\n".join(lines)

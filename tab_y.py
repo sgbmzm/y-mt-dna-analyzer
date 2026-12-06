@@ -581,6 +581,15 @@ def _run_calculate_clade(Final_clade_index = 0):
         kl_line, kl_state = _core.kl_text(kl)
         if kl:
             last_full_details = _core.kl_details(kl) + "\n\n" + last_full_details
+        global last_private
+        last_private = None
+        if user_loaded and last_user_data is not None and getattr(last_user_data, "is_vcf_file", False):
+            try:  # מוטציות שאינן בעץ של YFull (רק VCF)
+                last_private = _core.private_mutations(last_user_data, yfull_tree_data)
+                if last_private:
+                    last_full_details += "\n\n" + _core.private_mutations_text(last_private)
+            except Exception as e:
+                print("private mutations:", e)
         if conflict:
             last_full_details = result["warning"] + "\n\n" + last_full_details
         show_result(result["name"] + ("*" if result.get("paragroup") else ""), warning=result.get("warning", ""),
@@ -667,6 +676,8 @@ def save_clades_to_file():
                                            os.path.basename(last_dna_file) if last_dna_file else ""))
             f.write(clades_report_text(last_dna_file, last_reference_file, last_positive_snp_string, last_clades,
                                        getattr(yfull_tree_data, "version", "")))
+            if last_private:  # כל המוטציות שאינן בעץ, בלי הגבלה
+                f.write("\n\n" + _core.private_mutations_text(last_private, limit=10 ** 7) + "\n")
         messagebox.showinfo(L("Success"), L(f"Results saved to {file_path}", f"התוצאות נשמרו בקובץ {file_path}"))
     except Exception as e:
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
@@ -702,6 +713,7 @@ last_quality = None
 last_home = {}
 kl_rows = []  # ענפי כוהנים ולוויים (לבית אבותם)
 last_user_data = None
+last_private = None  # מוטציות שאינן בעץ (VCF)
 KL_COLORS = {"in": "dark green", "maybe": "#1f4fa0", "above": "gray35"}
 display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
