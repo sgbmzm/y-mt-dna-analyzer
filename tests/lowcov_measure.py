@@ -21,6 +21,8 @@ def clade_of(bam):
                          text=True, encoding="utf-8", errors="replace", cwd=ROOT,
                          env={**os.environ, "PYTHONIOENCODING": "utf-8"}).stdout
     found = re.search(r"SUMMARY:\s+(\S+)", out)
+    deeper = re.search(r"LIKELY DEEPER:\s+(\S+)\s+\((\d+)%\)", out)
+    clade_of.deeper = (deeper.group(1), int(deeper.group(2))) if deeper else None
     return found.group(1) if found else None
 
 
@@ -35,8 +37,8 @@ def main():
     import yda_core
     tree = yda_core.load_yfull_tree(yda_core.find_required_files())
     graph = tree.graph
-    lines = ["| sample | fraction | seed | Y reads | approx. Y depth | branch | result | branches lost |",
-             "|---|---|---|---|---|---|---|---|"]
+    lines = ["| sample | fraction | seed | Y reads | approx. Y depth | branch | result | branches lost | likely deeper | deeper result |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     summary = {}
     for bam in bams:
         name = os.path.basename(bam).split(".")[0]
@@ -51,8 +53,9 @@ def main():
                     subprocess.run(["samtools", "view", "-b", "-s", f"{seed}{str(frac)[1:]}", "-o", sub, bam], check=True)
                     subprocess.run(["samtools", "index", sub], check=True)
                     clade, n = clade_of(sub), reads(sub)
+                    deeper = clade_of.deeper
                 else:
-                    clade, n = full, total
+                    clade, n, deeper = full, total, None
                 depth = n * 150 / 23_000_000  # כ-23 מיליון בסיסים ניתנים למיפוי ב-Y
                 c = (clade or "").replace("*", "")
                 if not clade:
@@ -64,14 +67,25 @@ def main():
                     verdict = "correct (shallower)"
                 else:
                     verdict, lost = "WRONG", ""
-                lines.append(f"| {name} | {frac} | {seed or '-'} | {n:,} | {depth:.2f}x | {clade} | {verdict} | {lost} |")
-                summary.setdefault(frac, []).append((verdict, lost))
+                dv = ""
+                if deeper:
+                    d = deeper[0]
+                    if d == full_clean or (d in graph and full_clean in graph and d in nx.ancestors(graph, full_clean)):
+                        dv = f"correct (+{nx.shortest_path_length(graph, c, d) if c in graph and d in graph and nx.has_path(graph, c, d) else '?'})"
+                    else:
+                        dv = "WRONG"
+                lines.append(f"| {name} | {frac} | {seed or '-'} | {n:,} | {depth:.2f}x | {clade} | {verdict} | {lost} | "
+                             f"{(deeper[0] + ' ' + str(deeper[1]) + '%') if deeper else ''} | {dv} |")
+                summary.setdefault(frac, []).append((verdict, lost, dv))
                 print(lines[-1], flush=True)
-    lines += ["", "| fraction | runs | wrong | no result | average branches lost (correct runs) |", "|---|---|---|---|---|"]
+    lines += ["", "| fraction | runs | wrong | no result | average branches lost (correct runs) | likely deeper: shown | correct | WRONG |",
+              "|---|---|---|---|---|---|---|---|"]
     for frac, rows in summary.items():
-        ok = [l for v, l in rows if v.startswith("correct")]
-        lines.append(f"| {frac} | {len(rows)} | {sum(v == 'WRONG' for v, _ in rows)} | {sum(v == 'no result' for v, _ in rows)} | "
-                     f"{(sum(ok) / len(ok)):.1f} |" if ok else f"| {frac} | {len(rows)} | - | - | - |")
+        ok = [l for v, l, _ in rows if v.startswith("correct")]
+        shown = [d for _, _, d in rows if d]
+        lines.append(f"| {frac} | {len(rows)} | {sum(v == 'WRONG' for v, _, _ in rows)} | {sum(v == 'no result' for v, _, _ in rows)} | "
+                     f"{(sum(ok) / len(ok)):.1f} | {len(shown)} | {sum(d.startswith('correct') for d in shown)} | "
+                     f"{sum(d == 'WRONG' for d in shown)} |" if ok else f"| {frac} | {len(rows)} | - | - | - | - | - | - |")
     text = "\n".join(lines)
     open(out_path, "w", encoding="utf-8").write(text + "\n")
     print(text)

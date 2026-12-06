@@ -2818,6 +2818,13 @@ def run_cli(argv):
         return 0
     result = clade_result(clades, 0, ab_data, yfull_tree_data, ref_type, run_for_user, positives=positives, negatives=negatives)
     print(result["text"])
+    if not args.snps and user.is_bam and SAMTOOLS:
+        try:
+            deeper = likely_deeper(args.file, user.file_info.get("y_name"), result["name"], yfull_tree_data, reference)
+            if deeper:
+                print(f"LIKELY DEEPER: {deeper[0]} ({deeper[1]:.0%})")
+        except Exception as e:
+            print("likely deeper:", e, file=sys.stderr)
     if result["has_tie"]:
         print(MORE_RESULT_WARNING)
     print(f"\n{result['yfull_link']}")
@@ -3035,3 +3042,92 @@ def private_mutations_text(pm, limit=60):
                    "לא כל אחת אמיתית: חלק יכולות להיות טעויות קריאה או אזורים לא אמינים של Y. "
                    "כשהעץ מתעדכן, ניתוח חוזר של אותו קובץ עשוי למצוא חלק מהן בענף חדש."))
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
+# כיסוי נמוך (BAM / CRAM): "כנראה גם ענף צעיר יותר" לפי סבירות, מתחת לענף שנמצא.
+# כל קריאה נספרת לפי הסיכוי שלה לטעות (איכות הבסיס ואיכות המיפוי), בלי ספים קשיחים; רצפה אחת: MAPQ/BaseQ >= 10
+# (מתחת לזה - בעיקר אזורים חוזרניים). הראיות מצטברות לכל תת-ענף מכל ה-SNP השקולים שלו.
+# בכל צעד: p(תת-ענף) = e^S / (1 + Σ e^S) מול "נשארים כאן"; יורדים כל עוד הסבירות המצטברת >= LIKELY_MIN.
+# התוצאה הראשית לא משתנה - זו שורה נוספת בלבד. דורש samtools.
+import math as _math
+LIKELY_MIN = 0.9
+LIKELY_FLOOR_Q = 10
+
+
+def _subtree_positions(clade, tree, reference, max_nodes=4000):
+    import networkx as nx
+    nodes = list(nx.descendants(tree.graph, clade))[:max_nodes]
+    node_pos = {}
+    for n in nodes:
+        ps = set()
+        for group in tree.clade_snps.get(n, []):
+            for name in str(group).split("/"):
+                p = reference.names.get(name) if name else None
+                if p:
+                    ps.add(p)
+        node_pos[n] = ps
+    return node_pos
+
+
+def likely_deeper(bam_path, y_name, clade, tree, reference, executable=None):
+    """מחזיר (ענף, סבירות) כשיש ענף צעיר יותר בסבירות >= LIKELY_MIN, אחרת None"""
+    import subprocess
+    import tempfile
+    executable = executable or SAMTOOLS
+    clade = clade.replace("*", "")
+    if not executable or getattr(reference, "lifted", False) or clade not in tree.graph:
+        return None
+    node_pos = _subtree_positions(clade, tree, reference)
+    positions = sorted(set().union(*node_pos.values())) if node_pos else []
+    if not positions:
+        return None
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+        for p in positions:
+            f.write(f"{y_name}\t{p}\n")
+        pos_file = f.name
+    cmd = [str(executable), "mpileup", "-B", "-x", "-A", "-d", "0", "-q", str(LIKELY_FLOOR_Q), "-Q", str(LIKELY_FLOOR_Q),
+           "--ff", str(BAM_SKIP_FLAGS), "--output-MAPQ", "--no-output-ins", "--no-output-ins", "--no-output-del",
+           "--no-output-del", "--no-output-ends", "-l", pos_file, "-r", y_name, str(bam_path)]
+    kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+    llr = {}
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, **kwargs).stdout
+    finally:
+        try:
+            os.remove(pos_file)
+        except OSError:
+            pass
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 7 or parts[3] == "0":
+            continue
+        pos = int(parts[1])
+        infos = reference.positions.get(pos) or []
+        if not infos:
+            continue
+        ref_a, alt_a = infos[0]["ref"], infos[0]["alt"]
+        s = 0.0
+        for b, bq, mq in zip(parts[4].upper(), parts[5], parts[6]):
+            e = max(10 ** (-(ord(bq) - 33) / 10), 10 ** (-(ord(mq) - 33) / 10), 0.001)
+            w = _math.log((1 - e) / e)
+            if b == alt_a:
+                s += w
+            elif b == ref_a:
+                s -= w
+        llr[pos] = s
+    current, prob = clade, 1.0
+    children = lambda n: list(tree.graph.successors(n))
+    while True:
+        scores = {c: sum(llr.get(p, 0.0) for p in node_pos.get(c, ())) for c in children(current)}
+        scores = {c: s for c, s in scores.items() if s != 0.0}
+        if not scores:
+            break
+        m = max(max(scores.values()), 0.0)
+        z = _math.exp(-m) + sum(_math.exp(s - m) for s in scores.values())
+        best = max(scores, key=scores.get)
+        p_best = _math.exp(scores[best] - m) / z
+        if prob * p_best < LIKELY_MIN:
+            break
+        current, prob = best, prob * p_best
+    return (current, prob) if current != clade else None

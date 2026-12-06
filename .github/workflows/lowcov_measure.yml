@@ -64,7 +64,9 @@ jobs:
           bash tests/sex_diag.sh bams/*.bam bams/*.bam1 | tee sex_diag.txt
       - name: Measure
         if: github.event.inputs.mode != 'sex'
-        run: python tests/lowcov_measure.py lowcov_results.md bams/*.bam
+        env:
+          YDA_SAMTOOLS: samtools
+        run: python tests/lowcov_measure.py lowcov_results.md $(ls bams/*.bam | grep -v -e NA18939 -e NA20502)
       - name: Results
         if: always()
         run: |

@@ -595,6 +595,17 @@ def _run_calculate_clade(Final_clade_index = 0):
         show_result(result["name"] + ("*" if result.get("paragroup") else ""), warning=result.get("warning", ""),
                     level="red" if conflict else result.get("warning_level", "red"), evidence=result.get("evidence", ""))
         result_var.set(result["details"])
+        if (Final_clade_index == 0 and user_loaded and last_user_data is not None and last_user_data.is_bam
+                and _core.SAMTOOLS):
+            try:  # כיסוי נמוך: "כנראה גם ענף צעיר יותר" לפי סבירות (שורה נוספת; התוצאה הראשית לא משתנה)
+                import ui_wait
+                deeper = ui_wait.run(root, _core.likely_deeper, last_user_data.file_path,
+                                     last_user_data.file_info.get("y_name"), result["name"], yfull_tree_data, current_reference)
+                if deeper:
+                    result_var.set(L(f"Probably also a younger branch: {deeper[0]} (likelihood about {deeper[1]:.0%})",
+                                     f"כנראה גם ענף צעיר יותר: {deeper[0]} (סבירות כ־{deeper[1]:.0%})") + "\n" + result_var.get())
+            except Exception as e:
+                print("likely deeper:", e)
         header.set_age(result.get("formed"), result.get("tmrca"))
         header.set_link(kl_line, KL_COLORS.get(kl_state), lambda: webbrowser.open_new(_core.KL_SITE))
         last_home["kl"] = (kl_line, KL_COLORS.get(kl_state)) if kl_line else None
