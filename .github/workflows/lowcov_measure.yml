@@ -29,22 +29,32 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq samtools
           pip install platformdirs yclade networkx certifi
       - name: Download chrY of the samples (only chrY, streamed from EBI)
+        shell: bash {0}
         run: |
           set -x
           mkdir -p bams
           base=https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage
-          curl -sfL $base/1000G_2504_high_coverage.sequence.index -o idx1.txt || true
+          curl -sfL $base/1000G_2504_high_coverage.sequence.index -o idx1.txt || \
+            curl -sfL https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/1000G_2504_high_coverage.sequence.index -o idx1.txt
           curl -sfL $base/additional_698_related/1000G_698_related_high_coverage.sequence.index -o idx2.txt || true
           wc -l idx1.txt idx2.txt || true
           for s in ${{ github.event.inputs.samples }}; do
             url=$(grep -h -P "\t$s\t" idx1.txt idx2.txt | head -1 | cut -f1 | sed 's#^ftp://#https://#')
             if [ -z "$url" ]; then echo "no CRAM for $s"; continue; fi
             echo "$s -> $url"
-            # הרפרנס של chrY לפי ה-MD5 שבכותרת ה-CRAM (מהשרת של EBI) - רק כרומוזום אחד, לא כל הגנום
-            md5=$(samtools view -H "$url" | grep -P "^@SQ\tSN:chrY\t" | grep -o "M5:[0-9a-f]*" | cut -d: -f2)
+            # קודם העותק של 1000 Genomes ב-AWS (מהיר מ-GitHub), ואם לא - EBI
+            err=$(echo "$url" | grep -o "ERR[0-9]*/[^/]*$")
+            s3="https://1000genomes.s3.amazonaws.com/1000G_2504_high_coverage/data/$err"
+            if samtools view -H "$s3" > hdr.txt 2>/dev/null; then url=$s3; else samtools view -H "$url" > hdr.txt || { echo "no access $s"; continue; }; fi
+            echo "using $url"
+            # הרפרנס של chrY: לפי ה-MD5 מ-EBI, ואם לא - רק chrY מהרפרנס של 1000 Genomes ב-AWS
+            md5=$(grep -P "^@SQ\tSN:chrY\t" hdr.txt | grep -o "M5:[0-9a-f]*" | cut -d: -f2)
             if [ ! -s ref_$md5.fa ]; then
-              { echo ">chrY"; curl -sfL "https://www.ebi.ac.uk/ena/cram/md5/$md5" | fold -w 60; } > ref_$md5.fa
-              samtools faidx ref_$md5.fa
+              { echo ">chrY"; curl -sfL --retry 3 "https://www.ebi.ac.uk/ena/cram/md5/$md5" | fold -w 60; } > ref_$md5.fa
+              if [ "$(wc -c < ref_$md5.fa)" -lt 1000000 ]; then
+                samtools faidx https://1000genomes.s3.amazonaws.com/technical/reference/GRCh38_reference_genome/GRCh38_full_analysis_set_plus_decoy_hla.fa chrY > ref_$md5.fa || true
+              fi
+              samtools faidx ref_$md5.fa || { echo "no reference for $s"; continue; }
             fi
             samtools view -T ref_$md5.fa -b -F 0x904 -o bams/$s.bam "$url" chrY || { echo "failed $s"; continue; }
             n=$(samtools view -c bams/$s.bam)
@@ -53,6 +63,7 @@ jobs:
             samtools index bams/$s.bam
           done
           ls -la bams
+          ls bams/*.bam > /dev/null
       - name: FTDNA Discover check works (live)
         continue-on-error: true
         run: python tests/ftdna_live.py | tee -a sex_diag.txt
