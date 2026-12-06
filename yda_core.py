@@ -1051,7 +1051,40 @@ AB_HEADLINE = {
     None: "No known Jewish group",
 }
 
-def ab_window(name, category, verdict, technical_lines):
+def _one_group(text):
+    """דקדוק כשיש קבוצה אחת בלבד בתתי-הענפים"""
+    return (text.replace("יש 1 קבוצות יהודיות, והקובץ לא מגיע עד אף אחת מהן", "יש קבוצה יהודית אחת, והקובץ לא מגיע אליה")
+                .replace("have 1 Jewish groups, and the file does not reach any of them", "have 1 Jewish group, and the file does not reach it")
+                .replace("1 Jewish groups are in its sub-branches, and the file does not reach any of them",
+                         "1 Jewish group is in its sub-branches, and the file does not reach it"))
+
+
+def ab_details(category, rows, yfull_tree_data, notes=()):
+    """הפרטים למומחים של הקו האבהי, מסודרים: אתה בתוך / אפשרי (מתחתיך) / הערות"""
+    title = {"in": T("You are inside:", "אתה בתוך:"),
+             "maybe": T("Probably inside (not verified):", "כנראה בתוך (לא מאומת):"),
+             "old": T("Inside the branch, but it is too old to be all Jewish:", "בתוך הענף, אבל הוא ישן מדי כדי שכולו יהיה יהודי:"),
+             "between": T("In the line of (not yet in its Jewish part - your file does not reach it):",
+                          "בקו של (עדיין לא בחלק היהודי – הקובץ לא מגיע אליו):"),
+             "above": T("Possible (below your branch - your file does not reach):", "אפשרי (מתחתיך – הקובץ לא מגיע):")}.get(category)
+    out = []
+    if title and rows:
+        out.append(title)
+        for r in rows:
+            jc = (r.get("jewish_clades") or r.get("sub_clades") or [""])[0].replace("*", "")
+            age = r.get("jewish_age")
+            line = f"• {r['AB-Group']}{communities_text(r.get('Communities'))}"
+            if jc:
+                line += T(f" – the Jewish branch: {jc}", f" – הענף היהודי: {jc}")
+            if age is not None:
+                line += T(f", common ancestor ~{age} years ago", f", אב משותף לפני כ-{age} שנה")
+            out.append(line)
+    out += ["", T("Notes:", "הערות:")] + [f"• {n}" for n in notes] + [
+        "• " + T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "הנתונים: JewishDNA ‏(jewishdna.net), עם Avotaynu Online")]
+    return "\n".join(out).strip("\n")
+
+
+def ab_window(name, category, verdict, technical_lines, rows=None, yfull_tree_data=None):
     """חלון הקבוצות של הקו האבהי: (מצב, כותרת, מה זה אומר, פרטים טכניים) - בשפה פשוטה"""
     state = {"in": "in", "maybe": "maybe", "between": "unknown", "above": "unknown"}.get(category, "none")
     headline = verdict[:1].upper() + verdict[1:]
@@ -1073,8 +1106,7 @@ def ab_window(name, category, verdict, technical_lines):
     }.get(meaning, T("No Jewish group is known for your branch. This does not rule out Jewish ancestry - only that there "
                       "is no known group for this branch.",
                       "לענף שלך לא ידועה קבוצה יהודית. זה לא שולל מוצא יהודי – רק שאין קבוצה מוכרת לענף הזה."))
-    technical = "\n".join(technical_lines + [T("Data of JewishDNA (jewishdna.net), with Avotaynu Online",
-                                               "הנתונים: JewishDNA ‏(jewishdna.net), עם Avotaynu Online")])
+    technical = ab_details(category, rows or [], yfull_tree_data, technical_lines)
     return state, headline, meaning, technical
 
 
@@ -1316,7 +1348,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
 
     # שורת סיכום בראש התוצאה
     group_names = ", ".join(r['AB-Group'] for r in ab_rows)
-    verdict = T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows))
+    verdict = _one_group(T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows)))
     summary = T(f"SUMMARY: {name} - ", f"סיכום: {name} - ") + verdict
 
     # שורות נוספות מתחת לקבוצות אבותינו
@@ -1450,8 +1482,8 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
 
     # המסך הראשי: השם גדול, הכותרת של הקבוצה היהודית, חיוביים מול שליליים, ושורה או שתיים חשובות.
     # כל השאר בחלון "כל הפרטים", מסודר בפרקים
-    headline = T(AB_HEADLINE, AB_HEADLINE_HE)[ab_category].format(groups=group_names, count=len(ab_rows))
-    for add in (verdict[len(T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows))):],):
+    headline = _one_group(T(AB_HEADLINE, AB_HEADLINE_HE)[ab_category].format(groups=group_names, count=len(ab_rows)))
+    for add in (verdict[len(_one_group(T(AB_SUMMARY, AB_SUMMARY_HE)[ab_category].format(groups=group_names, count=len(ab_rows)))):],):
         headline += add  # תוספת FTDNA (בענף היהודי / לא בו)
     # הגיל מוצג מתחת לשם הענף (ResultHeader.set_age), לא ברשימה
     run_txt = T("User DNA file" if run_for_user else "Y-SNP check", 'קובץ הדנ"א' if run_for_user else "בדיקת ווריאנט")
@@ -1471,7 +1503,7 @@ def clade_result(clades, final_clade_index, ab_data, yfull_tree_data, ref_type, 
         group_parts.append(T("Data of JewishDNA (jewishdna.net), with Avotaynu Online", "נתונים של JewishDNA, באתר jewishdna.net, עם Avotaynu Online"))
     if include_group_details:
         parts += [""] + group_parts
-    group_window = ab_window(name, ab_category, verdict, ab_lines + sec_ab)
+    group_window = ab_window(name, ab_category, verdict, sec_ab, ab_rows, yfull_tree_data)
     if sec_snps:
         parts += ["", H + T("SNPs of the file", "הווריאנטים של הקובץ")] + sec_snps
 

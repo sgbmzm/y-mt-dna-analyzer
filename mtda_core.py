@@ -2360,6 +2360,7 @@ def evaluate_mb_groups(mtree, sample, results):
         item = {"group": g["group"], "haplogroup": g["haplogroup"], "node": mtree.names[gi], "idx": gi,
                 "notes": g.get("notes", ""), "site": site, "plus": [], "minus": [], "untested": []}
         item["kind"], item["share"] = mb_group_kind(g)
+        item["persons"], item["ftdna"] = g.get("persons", ""), g.get("ftdna", "")
         item["community"] = mb_group_community(g)
         if gi in safe_path:
             rel = "inside"
@@ -2573,27 +2574,127 @@ def mb_groups_segments(mtree, sample, results, full=False):
     return seg
 
 
+def _mb_numbers(it):
+    """"9 מתוך 259 שנבדקו (3%)" - או ריק"""
+    try:
+        persons, ftdna = int(it.get("persons") or 0), int(it.get("ftdna") or 0)
+    except ValueError:
+        return ""
+    if not ftdna:
+        return ""
+    persons = min(persons, ftdna)
+    pct = min(100, round(100 * persons / ftdna))
+    return T(f"{persons} of {ftdna} testers in the branch ({pct}%)", f"{persons} מתוך {ftdna} שנבדקו בענף ({pct}%)")
+
+
+def _mb_group_line(mtree, it):
+    """שורה אחת לקבוצה: שם · ענף - סוג, עדה, מספרים, גיל"""
+    parts = [_mb_kind_text(it["kind"])]
+    if it.get("community") and it["kind"] != "few":
+        parts.append(_comm_he("Ashkenazi" if it["community"].startswith("Ashkenazi") else it["community"].replace("non-Ashkenazi: ", "")))
+    nums = _mb_numbers(it)
+    if nums and it["kind"] != "community":
+        parts.append(nums)
+    ex_ = mtree.extra[it["idx"]] if it["idx"] < len(mtree.extra) else {}
+    if ex_.get("tmrca"):
+        parts.append(T(f"common ancestor ~{ex_['tmrca']} years ago", f"אם משותפת לפני כ-{ex_['tmrca']} שנה"))
+    return f"• {it['group']} · {it['haplogroup']} – " + ", ".join(parts)
+
+
+def mb_groups_details(mtree, sample, results):
+    """הפרטים למומחים, מסודרים: אתה בתוך / אפשרי (מתחתיך) / לא / הערות"""
+    ev = evaluate_mb_groups(mtree, sample, results)
+    depth = lambda it: mtree.depth[it["idx"]]
+    out = []
+    if ev["inside"]:
+        out.append(T("You are inside (from the broadest to the narrowest):", "אתה בתוך (מהרחבה לצרה):"))
+        for it in sorted(ev["inside"], key=depth):
+            line = _mb_group_line(mtree, it)
+            site_q = [t for t, st in it["site"] if st == "?"]
+            if site_q:
+                line += T(f". Group marker(s) not tested in your file: {', '.join(site_q)}",
+                          f". סמן הקבוצה {site_q[0]} לא נבדק בקובץ שלך" if len(site_q) == 1 else
+                          f". סמני הקבוצה {', '.join(site_q)} לא נבדקו בקובץ שלך")
+            out.append(line)
+    if ev["possible"]:
+        safe = results.safe["idx"] if results.safe else results[0]["idx"]
+        out += ["", T("Possible (below your branch - your file does not reach):", "אפשרי (מתחתיך – הקובץ לא מגיע):")]
+        for it in sorted(ev["possible"], key=depth):
+            steps = depth(it) - mtree.depth[safe]
+            line = _mb_group_line(mtree, it)
+            line += T(f". {steps} step(s) below your branch", f". {'צעד אחד' if steps == 1 else f'{steps} צעדים'} מתחת לענף שלך")
+            need = ", ".join(m.split(" ")[0] for m in it["untested"][:5])
+            if need:
+                line += T(f". To know, test: {need}", f". כדי לדעת צריך: {need}")
+            out.append(line)
+    if ev["excluded"]:
+        # הקרובות לענף שלך קודם (נפרדות ממנו הכי נמוך בעץ); הרחוקות - רק מספר
+        my_path = mtree.path(results.safe["idx"] if results.safe else results[0]["idx"])
+        mine = set(my_path)
+        near = lambda it: max((mtree.depth[n] for n in mtree.path(it["idx"]) if n in mine), default=0)
+        excluded = sorted(ev["excluded"], key=near, reverse=True)
+        shown, rest = excluded[:5], excluded[5:]
+        out += ["", T("Not (the closest to your branch):", "לא (הקרובות לענף שלך):")]
+        for it in shown:
+            reason = it["reason"].replace("you do not have ", T("you do not have ", "אין לך את ")).replace(
+                "missing the markers that jewishdna.net lists for this group: ", T("no group marker ", "אין לך את סמן הקבוצה "))
+            out.append(f"• {it['group']} · {it['haplogroup']} – {reason}")
+        if rest:
+            out.append(T(f"• and {len(rest)} more groups in other branches of the tree", f"• ועוד {len(rest)} קבוצות בענפים אחרים של העץ"))
+    notes = []
+    if any(st == "-" for it in ev["possible"] for _, st in it["site"]):
+        notes.append(T("The site lists markers you lack for some possible groups (site data is not always accurate).",
+                       "האתר מציין לחלק מהקבוצות האפשריות סמנים שאין לך (הנתונים באתר לא תמיד מדויקים)."))
+    if any("*" in it.get("reason", "") for it in ev["excluded"]):
+        notes.append(T("* a position that recurs often in the tree - a back-mutation there is possible.",
+                       "* מיקום שחוזר הרבה בעץ – ייתכן שם שינוי חוזר, ולכן השלילה פחות ודאית."))
+    notes.append(T("The list is mainly Ashkenazi. Source: jewishdna.net.", "הרשימה בעיקר אשכנזית. מקור: jewishdna.net."))
+    out += ["", T("Notes:", "הערות:")] + ["• " + n for n in notes]
+    return "\n".join(out).strip("\n")
+
+
+MB_TOO_PARTIAL = ("This test is too partial to tell", "הבדיקה הזו חלקית מדי כדי לדעת")
+
+
 def mb_groups_window(mtree, sample, results):
-    """חלון הקבוצות של הקו האימהי: (מצב, כותרת, מה זה אומר, פרטים טכניים) - באותו מבנה כמו בקו האבהי"""
+    """התשובה של הקו האימהי: (מצב, כותרת, מה זה אומר, פרטים למומחים) - באותו מבנה כמו בקו האבהי"""
     safe = (results.safe or results[0])
-    line = ""
-    technical = "".join(t for t, _ in mb_groups_segments(mtree, sample, results, full=True)[1:]).strip("\n")
+    technical = mb_groups_details(mtree, sample, results)
     if too_broad(mtree, safe["idx"]) and not (sample.full or sample.source == "bam"):
-        return ("unknown", T("This test is too partial to tell", "הבדיקה הזו חלקית מדי כדי לדעת"),
+        return ("unknown", T(*MB_TOO_PARTIAL),
                 T("The test covers too little of the mitochondrial DNA to reach the branches of the Jewish groups. "
                   "A full mtDNA test can answer this.",
                   "הבדיקה מכסה מעט מדי מהדנ״א המיטוכונדריאלי, ולכן לא מגיעה לענפים של הקבוצות היהודיות. "
                   "בדיקת mtDNA מלאה יכולה לענות על השאלה."), technical)
     ev = evaluate_mb_groups(mtree, sample, results)
-    verified = [x for x in ev["inside"] if x["kind"] == "verified"]
-    if verified:
-        it = verified[0]
+    depth = lambda it: mtree.depth[it["idx"]]
+    verified_in = sorted((x for x in ev["inside"] if x["kind"] == "verified"), key=depth)
+    verified_below = sorted((x for x in ev["possible"] if x["kind"] == "verified"), key=depth)
+
+    def below_text(it):
+        steps = depth(it) - mtree.depth[safe["idx"]]
+        need = ", ".join(m.split(" ")[0] for m in it["untested"][:3])
+        where = T("one step below your branch" if steps == 1 else f"{steps} steps below your branch",
+                  "צעד אחד מתחת לענף שלך" if steps == 1 else f"{steps} צעדים מתחת לענף שלך")
+        return (T(f"There is a verified Jewish group {where}: {it['group']} ({it['haplogroup']}), {_mb_numbers(it)}. ",
+                  f"{where} יש קבוצה יהודית מאומתת: {it['group']} ({it['haplogroup']}), {_mb_numbers(it)}. ")
+                + (T(f"A test that includes {need} can tell if you are in it.", f"בדיקה שכוללת את {need} יכולה לומר אם אתה בתוכה.")
+                   if need else T("A more detailed test can tell if you are in it.", "בדיקה מפורטת יותר יכולה לומר אם אתה בתוכה.")))
+
+    if verified_in:
+        it = verified_in[-1]
         return ("in", T(f"In a verified Jewish group: {it['group']} ({it['haplogroup']})",
-                               f"נמצא בקבוצה יהודית מאומתת: {it['group']} ({it['haplogroup']})"),
-                T("Almost everyone known in this branch is Jewish, so your direct maternal line is probably Jewish too.",
-                  "כמעט כל מי שידוע בענף הזה יהודי, ולכן כנראה גם הקו האימהי הישיר שלך יהודי."), technical)
+                        f"נמצא בקבוצה יהודית מאומתת: {it['group']} ({it['haplogroup']})"),
+                T(f"Almost everyone known in this branch is Jewish: {_mb_numbers(it)}. So your direct maternal line is probably Jewish too.",
+                  f"כמעט כל מי שידוע בענף הזה יהודי: {_mb_numbers(it)}. לכן כנראה גם הקו האימהי הישיר שלך יהודי."), technical)
     if ev["inside"]:
-        it = ev["inside"][0]
+        it = sorted(ev["inside"], key=depth)[-1]  # הקבוצה הצרה ביותר שאתה בתוכה
+        if verified_below:
+            v = verified_below[0]
+            return ("maybe", T(f"In {it['group']} ({it['haplogroup']}), and maybe in the verified {v['group']}",
+                               f"נמצא ב־{it['group']} ({it['haplogroup']}), וייתכן שב־{v['group']} המאומתת"),
+                    T(f"{it['group']} is a mixed group: {_mb_numbers(it)}. Not proof of Jewish maternal ancestry. ",
+                      f"{it['group']} היא קבוצה מעורבת: {_mb_numbers(it)}. לא הוכחה למוצא אימהי יהודי. ") + below_text(v), technical)
         return ("maybe", T(f"In {it['group']} ({it['haplogroup']})", f"נמצא ב־{it['group']} ({it['haplogroup']})"),
                 T("There are Jews in this group, but it does not show Jewish maternal ancestry for certain "
                   "(not enough data, or also non-Jews). Details below.",
@@ -2601,7 +2702,8 @@ def mb_groups_window(mtree, sample, results):
                   "לא־יהודים). הפרטים למטה."), technical)
     if ev["possible"]:
         return ("unknown", T("Maybe in a Jewish group - the file does not reach deep enough to tell",
-                                    "אולי בקבוצה יהודית – הקובץ לא מגיע עמוק מספיק כדי לדעת"),
+                             "אולי בקבוצה יהודית – הקובץ לא מגיע עמוק מספיק כדי לדעת"),
+                below_text(verified_below[0]) if verified_below else
                 T("Jewish groups are found in the sub-branches of your branch. A more detailed test can tell if you are in one.",
                   "בתתי־הענפים של הענף שלך יש קבוצות יהודיות. בדיקה מפורטת יותר יכולה לומר אם אתה באחת מהן."), technical)
     return ("none", T("No Jewish maternal group was found", "לא נמצאה קבוצה אימהית יהודית"),

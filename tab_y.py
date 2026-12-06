@@ -734,7 +734,9 @@ def group_info():
         return None
     state, headline, meaning, technical = last_group_window
     if last_alternatives:  # סתירה: שתי האפשרויות
-        technical += "".join(f"\n{name}: {_core.ab_verdict(name, last_ab_data, yfull_tree_data)[0]}" for name, *_ in last_alternatives)
+        technical = (L("Two possibilities (the negative SNPs disagree):", "שתי אפשרויות (הווריאנטים השליליים סותרים):") + "".join(
+            f"\n• {name}: {_core.ab_verdict(name, last_ab_data, yfull_tree_data)[0]}" for name, *_ in last_alternatives)
+            + "\n\n" + technical)
     link = (lambda: open_result_links(3)) if (last_ab_link or any(a[3] for a in last_alternatives)) else None
     return state, headline, meaning, technical, link
 

@@ -159,9 +159,12 @@ class JewishTab:
         self._state_line(f, state, headline)
         if meaning:
             self._label(f, meaning)
+        # כלל אחד לשני הקווים: קבוצה מסוימת - הדף שלה; אי אפשר לדעת - דף הרשימה; אין קבוצה - בלי כפתור לאתר
         buttons = []
         if link:
             buttons.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), link))
+        elif state == "unknown":
+            buttons.append((L("The groups on JewishDNA", "הקבוצות באתר JewishDNA"), lambda: webbrowser.open_new(AB_SITE)))
         self._buttons_expert(f, buttons, technical)
 
     def _maternal(self, mt, info):
@@ -186,8 +189,13 @@ class JewishTab:
         self._state_line(f, state, headline)
         if meaning:
             self._label(f, meaning)
-        self._buttons_expert(f, [(L("Open the maternal groups on JewishDNA", "פתח את קבוצות אמותינו באתר JewishDNA"),
-                                  lambda: webbrowser.open_new(MB_SITE))], technical)
+        import mtda_core
+        buttons = []
+        if state in ("in", "maybe"):  # אין קישור לדף של קבוצה מסוימת - דף הרשימה
+            buttons.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), lambda: webbrowser.open_new(MB_SITE)))
+        elif state == "unknown" and headline not in mtda_core.MB_TOO_PARTIAL:
+            buttons.append((L("The groups on JewishDNA", "הקבוצות באתר JewishDNA"), lambda: webbrowser.open_new(MB_SITE)))
+        self._buttons_expert(f, buttons, technical)
 
     def _kohanim(self, y, y_name):
         f = self._section(L("Kohen and Levite branches (Leveitavotam)", "ענפי כוהנים ולוויים (לבית אבותם)"))
