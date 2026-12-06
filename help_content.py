@@ -27,7 +27,6 @@ Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את 
 כפתורים נוספים בלשונית Y-DNA, כשנפתח קובץ:
 - "בדיקת הענף בעץ FTDNA Discover (דורש אינטרנט)": ממשיך מהענף שנמצא ב-YFull לענפים צעירים יותר שיש רק בעץ של FTDNA. נשלח רק שם הענף, לא הקובץ.
 - בקובצי BAM ו-CRAM בכיסוי נמוך ייתכן שתופיע גם השורה "כנראה גם ענף צעיר יותר: ... (סבירות כ-...%)". התוצאה הראשית לא משתנה.
-- בקובצי VCF (למשל Big Y), בפירוט (למומחים) מופיעות גם המוטציות שלך שאינן בעץ של YFull: עם שם (כנראה בעץ של FTDNA) ובלי שם (מועמדות למוטציה פרטית).
 - קובץ BAM או CRAM של אישה מקבל "אין בקובץ כרומוזום Y", ולא ענף.
 
 חיפוש בעץ: מקלידים שם של מוטציה (למשל M253), מיקום גנומי או שם של ענף, ומקבלים איפה הוא נמצא בעץ. כשנפתח קובץ, מופיע גם מה מצבו אצלך. כשמקלידים כמה ענפים מופרדים בפסיק, מוצג הענף המשותף שלהם."""),
@@ -85,7 +84,6 @@ Y-DNA (paternal line) and mtDNA (maternal line) have the same layout:
 More in the Y-DNA tab, when a file is open:
 - "Check the branch on the FTDNA Discover tree (needs internet)": continues from your YFull branch to younger branches that exist only on the FTDNA tree. Only the branch name is sent, not your file.
 - In low-coverage BAM and CRAM files a line "Probably also a younger branch: ... (likelihood about ...%)" may appear. The main result does not change.
-- In VCF files (for example Big Y), the details (experts) also list your mutations that are not on the YFull tree: with a name (probably on the FTDNA tree) and without a name (private mutation candidates).
 - A woman's BAM or CRAM file gets "no Y chromosome in this file", not a branch.
 
 Search the tree: type a mutation name (for example M253), a genomic position or a branch name, and see where it sits on the tree. When a file is open, you also see its state in your sample. Type several branches separated by commas to see their common branch."""),

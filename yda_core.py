@@ -3024,69 +3024,6 @@ def kl_details(matches):
 
 
 # ---------------------------------------------------------------------------------------------
-# מוטציות פרטיות (קובצי VCF, למשל Big Y): מיקומים שבהם הנבדק שונה מהרפרנס, ושאינם בעץ של YFull.
-#   unnamed - מיקומים בלי שם בכלל (לא ברשימת המיקומים Msnps): מועמדים למוטציה פרטית / ענף חדש
-#   named   - ווריאנטים שיש להם שם (YBrowse / FTDNA), אבל אינם בעץ של YFull - כנראה בעץ של FTDNA או ממתינים
-# רק שורות שעברו את הסינון של הקובץ (PASS או "."), ועם 3 קריאות לפחות ו-80% מהקריאות לאלל החלופי כשיש AD.
-# זה לא מחליף בדיקה של YFull / FTDNA: מוטציה יכולה להיות גם טעות קריאה או אזור לא אמין.
-
-def _yfull_snp_names(tree):
-    names = getattr(tree, "_all_snp_names", None)
-    if names is None:
-        names = set(tree.snp_aliases.keys())
-        for group in tree.clade_snps.values():
-            for g in group:
-                names.update(x for x in str(g).split("/") if x)
-        tree._all_snp_names = names
-    return names
-
-
-def private_mutations(user, tree):
-    if user is None or not getattr(user, "is_vcf_file", False):
-        return None
-    unnamed = []
-    for pos, row in sorted(user.user_snps_dict.items()):
-        if row.get("is_positive") != "Yes" or row.get("known") or row.get("filter") not in ("PASS", ".", ""):
-            continue
-        ad = row.get("ad-R/A") or ""
-        try:
-            nums = [int(x) for x in ad.split(",")]
-            ref_n, alt_n = nums[0], sum(nums[1:])
-            if alt_n < 3 or alt_n < 0.8 * (ref_n + alt_n):
-                continue
-            reads = f"{alt_n}/{ref_n + alt_n}"
-        except ValueError:
-            reads = ""
-        unnamed.append((pos, row.get("ref") or "?", row.get("allele") or "?", reads))
-    known = _yfull_snp_names(tree)
-    named = sorted({s.rstrip("+") for s in user.positive_snps} - known)
-    return {"unnamed": unnamed, "named": named}
-
-
-def private_mutations_text(pm, limit=60):
-    if pm is None:
-        return ""
-    lines = [T("■ Your mutations that are not on the YFull tree (from the VCF file)",
-               "■ המוטציות שלך שאינן בעץ של YFull (מקובץ ה-VCF)")]
-    lines.append(T(f"With a name, but not on the YFull tree (probably on the FTDNA tree, or waiting): {len(pm['named'])}",
-                   f"עם שם, אבל לא בעץ של YFull (כנראה בעץ של FTDNA, או ממתינות): {len(pm['named'])}"))
-    if pm["named"]:
-        lines.append("   " + ", ".join(pm["named"][:limit]) + (" ..." if len(pm["named"]) > limit else ""))
-    lines.append(T(f"Without any name - candidates for a private mutation (hg38 position, change, reads): {len(pm['unnamed'])}",
-                   f"בלי שום שם – מועמדות למוטציה פרטית (מיקום hg38, השינוי, קריאות): {len(pm['unnamed'])}"))
-    for pos, ref, alt, reads in pm["unnamed"][:limit]:
-        lines.append(f"   {pos}  {ref}>{alt}" + (f"  ({reads})" if reads else ""))
-    if len(pm["unnamed"]) > limit:
-        lines.append(T(f"   ... and {len(pm['unnamed']) - limit} more (all of them in the saved report)",
-                       f"   ... ועוד {len(pm['unnamed']) - limit} (כולן בדוח השמור)"))
-    lines.append(T("Not every one is real: some can be read errors or unreliable regions of Y. "
-                   "When the tree is updated, an analysis of the same file may find some of them in a new branch.",
-                   "לא כל אחת אמיתית: חלק יכולות להיות טעויות קריאה או אזורים לא אמינים של Y. "
-                   "כשהעץ מתעדכן, ניתוח חוזר של אותו קובץ עשוי למצוא חלק מהן בענף חדש."))
-    return "\n".join(lines)
-
-
-# ---------------------------------------------------------------------------------------------
 # כיסוי נמוך (BAM / CRAM): "כנראה גם ענף צעיר יותר" לפי סבירות, מתחת לענף שנמצא.
 # כל קריאה נספרת לפי הסיכוי שלה לטעות (איכות הבסיס ואיכות המיפוי), בלי ספים קשיחים; רצפה אחת: MAPQ/BaseQ >= 10
 # (מתחת לזה - בעיקר אזורים חוזרניים). הראיות מצטברות לכל תת-ענף מכל ה-SNP השקולים שלו.
@@ -3173,3 +3110,66 @@ def likely_deeper(bam_path, y_name, clade, tree, reference, executable=None):
             break
         current, prob = best, prob * p_best
     return (current, prob) if current != clade else None
+
+
+# ---------------------------------------------------------------------------------------------
+# בדיקה ידנית של מיקום (לשונית "חיפוש בעץ"): האות ברפרנס (מהרצף של Y שבתוכנה, cram_assets/ref),
+# ומה יש בקובץ הפתוח במיקום הזה - גם במיקום שאין לו שם, וגם במוטציה שאינה בעץ של YFull.
+BUNDLED_Y = {"hg38": "ce3e31103314a704255f3cd90369ecce", "hg19": "1fa3474750af0948bdf97d5a0ee52e51"}
+
+
+def reference_letter(pos, build):
+    import gzip
+    md5 = BUNDLED_Y.get(build)
+    here = os.path.dirname(os.path.abspath(__file__))
+    for d in (resource_path(os.path.join("cram_assets", "ref")), os.path.join(here, "cram_assets", "ref")):
+        path = os.path.join(d, f"{md5}.gz") if md5 else ""
+        if path and os.path.exists(path):
+            with gzip.open(path, "rb") as f:
+                f.seek(pos - 1)
+                b = f.read(1)
+            return b.decode("ascii", "replace").upper() if b else None
+    return None
+
+
+def bam_counts_at(file_path, bam_info, pos):
+    """ספירת האותיות בקריאות במיקום אחד (אותם ספים כמו בניתוח). מהיר עם samtools ואינדקס"""
+    if SAMTOOLS and bam_find_index(file_path) and bam_info.get("y_name"):
+        try:
+            return bam_count_alleles_samtools(file_path, bam_info["y_name"], [pos], SAMTOOLS).get(pos, {})
+        except Exception as e:
+            print("samtools:", e, file=sys.stderr)
+    return bam_count_alleles(file_path, bam_info["y_index"], [pos]).get(pos, {})
+
+
+def position_in_file(user, pos, ref_letter, alt=None):
+    """
+    מה יש בקובץ במיקום (במערכת המיקומים של הקובץ). מחזיר (מצב, פירוט):
+    מצב: "derived" (שונה מהרפרנס / יש את המוטציה), "ancestral" (כמו הרפרנס), "unclear", "not tested"
+    """
+    if user.is_bam:
+        counts = bam_counts_at(user.file_path, user.file_info, pos)
+        total = sum(counts.values())
+        if not total:
+            return "not tested", ""
+        detail = ", ".join(f"{b}: {n}" for b, n in sorted(counts.items(), key=lambda x: -x[1]))
+        top, n = max(counts.items(), key=lambda x: x[1])
+        if n < BAM_MIN_ALLELE_FRACTION * total:
+            return "unclear", detail
+        if alt and top == alt or (not alt and ref_letter and top != ref_letter):
+            return "derived", detail
+        if top == ref_letter:
+            return "ancestral", detail
+        return "unclear", detail
+    row = user.user_snps_dict.get(pos)
+    if not row:
+        return "not tested", ""
+    allele = (row.get("allele") or "").strip("?")
+    detail = allele + (f"  (AD {row['ad-R/A']})" if row.get("ad-R/A") else "")
+    if row.get("is_positive") == "Yes" and user.is_vcf_file:
+        return "derived", detail
+    if alt and allele == alt or (not alt and ref_letter and allele and allele != ref_letter):
+        return "derived", detail
+    if allele and allele == ref_letter:
+        return "ancestral", detail
+    return "unclear", detail

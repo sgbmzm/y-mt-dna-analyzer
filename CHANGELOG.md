@@ -32,7 +32,6 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - **FTDNA Discover button** under the Y result (internet, only on click): continues from the YFull branch down the
   FTDNA tree. Only the branch name is sent.
 - **Kohen clusters defined only on FTDNA** are tested by their defining SNP (position from `Msnps_hg38`, offline).
-- **Private mutations** (VCF): named-but-not-on-YFull and unnamed candidates, in the details and the saved report.
 - **Woman's BAM / CRAM:** "no Y chromosome in this file" instead of a fake branch (male-specific regions, hg38;
   measured on 1000 Genomes).
 - **Fast Y BAM reading** through samtools (same counts as before; falls back to the old reader).

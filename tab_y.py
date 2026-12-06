@@ -587,15 +587,6 @@ def _run_calculate_clade(Final_clade_index = 0):
         kl_line, kl_state = _core.kl_text(kl)
         if kl:
             last_full_details = _core.kl_details(kl) + "\n\n" + last_full_details
-        global last_private
-        last_private = None
-        if user_loaded and last_user_data is not None and getattr(last_user_data, "is_vcf_file", False):
-            try:  # מוטציות שאינן בעץ של YFull (רק VCF)
-                last_private = _core.private_mutations(last_user_data, yfull_tree_data)
-                if last_private:
-                    last_full_details += "\n\n" + _core.private_mutations_text(last_private)
-            except Exception as e:
-                print("private mutations:", e)
         if conflict:
             last_full_details = result["warning"] + "\n\n" + last_full_details
         show_result(result["name"] + ("*" if result.get("paragroup") else ""), warning=result.get("warning", ""),
@@ -693,8 +684,6 @@ def save_clades_to_file():
                                            os.path.basename(last_dna_file) if last_dna_file else ""))
             f.write(clades_report_text(last_dna_file, last_reference_file, last_positive_snp_string, last_clades,
                                        getattr(yfull_tree_data, "version", "")))
-            if last_private:  # כל המוטציות שאינן בעץ, בלי הגבלה
-                f.write("\n\n" + _core.private_mutations_text(last_private, limit=10 ** 7) + "\n")
         messagebox.showinfo(L("Success"), L(f"Results saved to {file_path}", f"התוצאות נשמרו בקובץ {file_path}"))
     except Exception as e:
         tb_str = traceback.format_exc() # תופס את כל הפרטים אודות השגיאה ולא רק את נוסח השגיאה עצמה שזה e
@@ -730,7 +719,6 @@ last_quality = None
 last_home = {}
 kl_rows = []  # ענפי כוהנים ולוויים (לבית אבותם)
 last_user_data = None
-last_private = None  # מוטציות שאינן בעץ (VCF)
 KL_COLORS = {"in": "dark green", "maybe": "#1f4fa0", "above": "gray35"}
 display_name = None  # שם הקובץ להצגה, כשהקובץ שנקרא הוא קובץ ביניים (Y ו-MT שחולצו מ-CRAM)
 last_full_details = ""  # הטקסט של חלון "כל הפרטים"
@@ -887,6 +875,38 @@ def _path_of(t, clade):
     return path[::-1]
 
 
+def _file_lines(pos, build, ref_letter, alt):
+    """שורות "בקובץ שלך" למיקום (בכל מצב: גם מיקום בלי שם, וגם מוטציה שאינה בעץ)"""
+    if not (user_loaded and last_user_data is not None):
+        return []
+    user = last_user_data
+    file_build = user.ref_type or (user.file_info or {}).get("ref")
+    fpos = pos
+    if file_build != build:
+        lift = _search_ref.get("lift")
+        hit = lift.convert(pos) if (lift and build == "hg38" and file_build == "hg19") else None
+        if not hit:
+            return ["", L(f"In your file: cannot be compared (the file is {file_build}, the position is {build})",
+                          f"בקובץ שלך: אי אפשר להשוות (הקובץ ב־{file_build}, המיקום ב־{build})")]
+        fpos = hit[0]
+    try:
+        import ui_wait
+        state, detail = ui_wait.run(root, _core.position_in_file, user, fpos, ref_letter, alt)
+    except Exception as e:
+        return ["", L(f"In your file: could not be checked ({e})", f"בקובץ שלך: לא ניתן לבדוק ({e})")]
+    text = {"derived": L("In your file: ✓ different from the reference (you have a mutation here)",
+                         "בקובץ שלך: ✓ שונה מהרפרנס (יש לך מוטציה כאן)") if not alt else
+                       L("In your file: ✓ you have it", "בקובץ שלך: ✓ יש לך את המוטציה הזו"),
+            "ancestral": L("In your file: ✗ like the reference (no mutation here)", "בקובץ שלך: ✗ כמו ברפרנס (אין כאן מוטציה)"),
+            "unclear": L("In your file: not clear (the reads do not agree)", "בקובץ שלך: לא ברור (הקריאות לא מסכימות)"),
+            "not tested": L("In your file: this position was not tested", "בקובץ שלך: המיקום הזה לא נבדק")}[state]
+    out = ["", text]
+    if detail:
+        out.append(L("Reads / letter in the file:", "הקריאות / האות בקובץ:"))
+        out.append(f"{detail}")
+    return out
+
+
 def search_lookup(query, build="hg38"):
     """חיפוש בעץ (לשונית "חיפוש בעץ"): לאיזה ענף שייכת מוטציה / מיקום / שם ענף, האם יהודי, ומה בקובץ שלך.
     לא משנה את התוצאה של המשתמש. build: הרפרנס של מיקום שהוקלד. מחזיר (טקסט, [(שם קישור, כתובת)])"""
@@ -914,8 +934,13 @@ def search_lookup(query, build="hg38"):
         lines.append(f"hg38: {pos38:,}   ·   hg19: {hit[0]:,}" if hit else f"hg38: {pos38:,}   ·   hg19: -")
         if change:
             lines[-1] += f"   ·   {change}"
-    elif q.isdigit():
-        return L(f"No known Y mutation at position {q} ({build}).", f"אין מוטציה ידועה של Y במיקום {q} ({build})."), []
+    if q.isdigit() and not rows:
+        # מיקום בלי שם: האות ברפרנס, ומה יש בקובץ הפתוח (אם יש)
+        letter = _core.reference_letter(int(q), build)
+        lines = [L(f"No known Y mutation at position {q} ({build}).", f"אין מוטציה ידועה של Y במיקום {q} ({build})."),
+                 L("The letter in the reference:", "האות ברפרנס:"), f"{build}: {int(q):,}   ·   {letter or '?'}"]
+        lines += _file_lines(int(q), build, letter, None)
+        return "\n".join(lines), []
     clades, snp = ([q], None) if q in t.graph else ([], None)
     for name in [q] + [r["name"] for r in rows if r.get("name")]:
         if clades:
@@ -923,6 +948,13 @@ def search_lookup(query, build="hg38"):
         canon = t.snp_aliases.get(name, name)
         if canon in _snp_to_clades:
             clades, snp = list(_snp_to_clades[canon]), canon.split("/")[0]
+    if not clades and pos38 and rows:
+        # מוטציה עם שם ומיקום, שאינה בעץ של YFull (למשל רק בעץ של FTDNA): המיקום, השינוי, ומה יש בקובץ
+        lines.insert(0, L(f"'{q}' is not on the YFull tree (it may be on the FTDNA tree).",
+                          f"'{q}' לא נמצא בעץ של YFull (ייתכן שהוא בעץ של FTDNA)."))
+        lines += _file_lines(pos38, "hg38", rows[0].get("ref"), rows[0].get("alt"))
+        return "\n".join(lines), [(L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"),
+                                   f"https://discover.familytreedna.com/y-dna/{q[:1].upper()}-{q}/tree/")] if q[:1].isalpha() else []
     if not clades:
         return L(f"'{q}' was not found in the YFull tree. Type a SNP name (for example Y3088), a position, or a branch "
                  "(for example J-FT245638).",
