@@ -42,10 +42,10 @@ jobs:
     - name: Build onefile and onedir
       run: |
         DATA="--add-data required_files/mtda_mtree.json:. --add-data required_files/mtda_mtree_version.txt:. --add-data required_files/mtda_population_summary.csv:."
-        pyinstaller --noconsole --onefile --name mt-dna-analyzer $DATA tab_mt.py
+        pyinstaller --noconsole --onefile --name mt-dna-analyzer $DATA mtda_core.py
         mv dist/mt-dna-analyzer onefile_bin
         rm -rf build dist
-        pyinstaller --noconsole --name mt-dna-analyzer $DATA tab_mt.py
+        pyinstaller --noconsole --name mt-dna-analyzer $DATA mtda_core.py
 
     - name: Run the built programs (same files)
       run: |
