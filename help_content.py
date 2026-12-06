@@ -112,3 +112,27 @@ A CRAM file needs the exact reference it was made with. If it is missing, the pr
 
 Do not attach the DNA file itself. If it is needed, the developer will ask."""),
 ]
+
+
+# בלי קובצי הקבוצות (אבותינו / אמותינו) - העזרה מתארת רק מה שמופיע בפועל
+NO_GROUPS_HE = """בלשונית "שושלות יהודיות" מופיעים הענף שלך בכל אחד מהקווים, וכפתורים לאתרים שבהם אפשר לבדוק:
+- הקבוצות היהודיות בקו האבהי ובקו האימהי: באתר JewishDNA ‏(jewishdna.net). מחפשים שם את הענף שלך.
+- ענפי כוהנים ולוויים: התוכנה בודקת אם הענף שלך נמצא בתוך ענף שמשויך לכוהנים או ללוויים לפי האתר "לבית אבותם", ומציגה את התפוצה והגיל.
+בלשונית "חיפוש בעץ" מופיע המידע על ענפי הכוהנים והלוויים במסגרת נפרדת, "שושלות יהודיות", בתחתית התשובה.
+
+זה מידע גנטי על הקו הישיר בלבד (אבא של אבא..., או אמא של אמא...). הוא לא קובע שום דבר מעבר לזה."""
+NO_GROUPS_EN = """The "Jewish lineages" tab shows your branch on each line, and buttons to the sites where you can check:
+- The Jewish groups on the paternal and maternal lines: on the JewishDNA site (jewishdna.net). Look for your branch there.
+- Kohen and Levite branches: the program checks whether your branch is inside a branch linked to Kohanim or Levites on the "Leveitavotam" site, with its distribution and age.
+In the "Search the tree" tab the Kohen and Levite information appears in a separate "Jewish lineages" frame at the bottom of the answer.
+
+This is genetic information about the direct line only (father's father..., or mother's mother...). It does not determine anything beyond that."""
+
+
+def sections(he, groups_present):
+    """פרקי העזרה. groups_present: יש במחשב לפחות אחד מקובצי הקבוצות"""
+    out = list(HE if he else EN)
+    if not groups_present:
+        title = "שושלות יהודיות" if he else "Jewish lineages"
+        out = [(t, (NO_GROUPS_HE if he else NO_GROUPS_EN) if t == title else body) for t, body in out]
+    return out

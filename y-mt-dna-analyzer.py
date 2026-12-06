@@ -706,7 +706,9 @@ def main(keep=None):
     def show_help():
         import help_window
         import help_content
-        sections = list(help_content.HE if he else help_content.EN)
+        import tab_jewish
+        groups_present = tab_jewish.mb_available() or ("y" in parts and tab_jewish.ab_available(parts["y"]))
+        sections = help_content.sections(he, groups_present)
         selected = 1 if notebook.select() in (str(f_y), str(f_mt)) else 0
         help_window.show_help(root, he, sections, select=selected)
 
