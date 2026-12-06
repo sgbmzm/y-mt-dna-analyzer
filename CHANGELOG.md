@@ -11,6 +11,12 @@ A result can be reproduced with: program version + YTree version + MTree version
 ## Planned / open
 The current state of the project and the open items: `docs/STATUS.md`.
 
+## 1.2.1 - Android
+- **Android** at the level of the computer version: a "Jewish lineages" tab (paternal and maternal groups with
+  "More details (experts)" opening in place, Kohen and Levite branches from Leveitavotam), mtDNA tree search,
+  a woman's BAM recognized (no Y chromosome), typed mtDNA mutations clear the previous Y result.
+  The Y-DNA tab shows no group information (as on the computer).
+
 ## 1.2.0 - first public version
 - **My results**: the first tab shows both lines side by side (branch, short note, groups, all details), and a
   welcome screen before a file is opened. The Y-DNA and mtDNA tabs keep all the details.
@@ -44,7 +50,6 @@ The current state of the project and the open items: `docs/STATUS.md`.
   links); the examples and the hg19/hg38 choice follow the chosen line.
 - Typed or pasted mtDNA mutations are a new input: the Y result of the previous file is cleared.
 - Opening a file while the tree is still loading waits for it; the first search no longer freezes.
-- Android is not part of this version (planned for 1.2.1).
 - One daily update check (program, both trees, Kohen and Levite list) with a bar at the top of the window.
 - The tree version appears in both tabs, in About and in every saved report, with a clear note when a newer tree exists.
   Saved reports start with the program version, the date, the tree version and the data quality.

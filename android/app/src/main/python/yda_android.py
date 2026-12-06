@@ -30,9 +30,11 @@ def _init(files_dir):
     _set_progress("YFull tree ...")
     tree = m.load_yfull_tree(paths)
     _set_progress("Avotaynu groups ...")
-    ab = m.load_ab_data(paths["ab_groups_snp_path"], tree)
+    ab = m.load_ab_data(paths["ab_groups_snp_path"], tree)  # רק כשיש את הקובץ (לא מופץ עם התוכנה)
+    m.yda_dir_path = files_dir  # ענפי כוהנים ולוויים (kohanim_leviim.csv) נמצאים שם
+    kl = m.load_kl(tree)
     _s.clear()
-    _s.update(m=m, dir=files_dir, paths=paths, tree=tree, ab=ab, ref_key=None, reference=None, user=None)
+    _s.update(m=m, dir=files_dir, paths=paths, tree=tree, ab=ab, kl=kl, ref_key=None, reference=None, user=None)
     return m
 
 
@@ -91,7 +93,34 @@ def _result(lang, idx):
             "alternatives": alternatives,
             "text": text, "has_tie": r["has_tie"], "index": idx + 1, "count": len(clades),
             "yfull": r["yfull_link"] or "", "ftdna": r["ftdna_link"] or "", "ab": r["ab_link"] or "",
-            "file": user.summary_text() if user else ""}
+            "file": user.summary_text() if user else "",
+            "group": _group(r), "kohen": _kohen(lang, r["name"], user)}
+
+
+def _group(r):
+    """הקבוצה היהודית בקו האבהי - כמו הלשונית "שושלות יהודיות" במחשב. בלי רשימת הקבוצות: רק קישור לאתר"""
+    if not _s.get("ab"):
+        return {"available": False}
+    state, headline, meaning, technical = r["group_window"]
+    return {"available": True, "state": state, "headline": headline, "meaning": meaning, "technical": technical,
+            "link": r.get("ab_link") or ""}
+
+
+def _kohen(lang, name, user):
+    """ענפי כוהנים ולוויים (לבית אבותם) - כמו tab_y.kohen_info במחשב"""
+    m = _s["m"]
+    found = m.kl_match(name, _s.get("kl") or [], _s["tree"], user)
+    if not found:
+        return {"state": "none"}
+    state = found[0][0]
+    rows = [r for s, r in found if s == state]
+    headline = {"in": _he(lang, "Your branch is inside a Kohen / Levite branch:", "הענף שלך נמצא בתוך ענף של כוהנים / לוויים:"),
+                "maybe": _he(lang, "Your branch may belong to a Kohen / Levite branch:", "ייתכן שהענף שלך שייך לענף של כוהנים / לוויים:"),
+                "above": _he(lang, "Below your branch there is a Kohen / Levite branch - your file does not reach deep enough to tell:",
+                             "מתחת לענף שלך יש ענף של כוהנים / לוויים – הקובץ לא מגיע מספיק עמוק כדי לדעת:")}[state]
+    details = "\n".join((r.get("where") or "") + (f"  ·  TMRCA ~{r['tmrca']}" if r.get("tmrca") else "") for r in rows)
+    return {"state": {"in": "in", "maybe": "maybe", "above": "unknown"}[state], "headline": headline,
+            "ids": ", ".join(m.kl_name(r) for r in rows), "details": details}
 
 
 def _run_clades(lang, snp_string, run_for_user):
@@ -139,6 +168,14 @@ def analyze_file(files_dir, lang, path, ref_choice, sample):
                                     progress=lambda n: _set_progress(f"Reading BAM: {n:,} Y-reads ..."))
         _s["user"] = user
         _s["ref_type"] = reference.info["ref"]
+        if user.looks_female():  # BAM / CRAM של אישה: לא מציגים ענף מזויף
+            return json.dumps({"ok": True, "female": True, "clade": "", "headline": "", "category": "", "count": 0,
+                               "file": user.summary_text(),
+                               "text": _he(lang, "There is no Y chromosome in this file - it is probably a woman's file.\n"
+                                                 "(The few reads on Y are from regions that resemble X, so the paternal branch cannot be found.)",
+                                           "אין בקובץ הזה כרומוזום Y – כנראה שזה קובץ של אישה.\n"
+                                           "(הקריאות המעטות על Y הן מאזורים שדומים ל־X, ולכן אי אפשר לקבוע ענף אבהי.)")},
+                              ensure_ascii=False)
         _s["evidence"] = (m.canonical_snps(user.positive_snps, _s["tree"]), m.canonical_snps(user.negative_snps, _s["tree"]))
         if len(user.positive_snps) < m.MIN_POSITIVE_SNPS_FOR_CLADE:
             return json.dumps({"ok": True, "clade": "", "headline": "", "category": "", "count": 0, "file": user.summary_text(),

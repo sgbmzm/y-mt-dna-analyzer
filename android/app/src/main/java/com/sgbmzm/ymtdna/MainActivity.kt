@@ -57,8 +57,9 @@ class MainActivity : Activity() {
     private lateinit var statusView: TextView
     private lateinit var yPanel: LinearLayout
     private lateinit var mtPanel: LinearLayout
+    private lateinit var jewPanel: ScrollView
     private lateinit var lineButtons: List<Button>
-    private var line = 0  // 0 = Y-DNA, 1 = mtDNA
+    private var line = 0  // 0 = Y-DNA, 1 = mtDNA, 2 = שושלות יהודיות
     private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -219,7 +220,8 @@ class MainActivity : Activity() {
         root.addView(HorizontalScrollView(this).apply { addView(cramActions) })
 
         val lines = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        lineButtons = listOf(t("Y-DNA (paternal)", "Y-DNA (אבהי)"), t("mtDNA (maternal)", "mtDNA (אימהי)")).mapIndexed { i, n ->
+        lineButtons = listOf(t("Y-DNA (paternal)", "Y-DNA (אבהי)"), t("mtDNA (maternal)", "mtDNA (אימהי)"),
+                             t("Jewish lineages", "שושלות יהודיות")).mapIndexed { i, n ->
             button(n) { showLine(i) }.also { lines.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
         }
         root.addView(lines)
@@ -231,6 +233,8 @@ class MainActivity : Activity() {
         val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         root.addView(yPanel, params)
         root.addView(mtPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        jewPanel = ScrollView(this)
+        root.addView(jewPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showLine(line)
     }
@@ -239,6 +243,8 @@ class MainActivity : Activity() {
         line = i
         yPanel.visibility = if (i == 0) View.VISIBLE else View.GONE
         mtPanel.visibility = if (i == 1) View.VISIBLE else View.GONE
+        jewPanel.visibility = if (i == 2) View.VISIBLE else View.GONE
+        if (i == 2) jewish.render()
         lineButtons.forEachIndexed { k, b ->
             b.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL)
             b.setTextColor(if (k == i) green else Color.DKGRAY)
@@ -252,7 +258,8 @@ class MainActivity : Activity() {
             t("Y-DNA: type SNPs", "Y-DNA: הקלד ווריאנטים"),
             t("Y-DNA: search SNP", "Y-DNA: חפש ווריאנט"),
             t("Y-DNA: next result", "Y-DNA: התוצאה הבאה"),
-            t("mtDNA: type mutations", "mtDNA: הקלד מוטציות"))
+            t("mtDNA: type mutations", "mtDNA: הקלד מוטציות"),
+            t("mtDNA: search the tree", "mtDNA: חיפוש בעץ"))
         AlertDialog.Builder(this).setItems(items) { _, k ->
             when (k) {
                 0 -> pick(REQ_OPEN_Y)
@@ -261,6 +268,7 @@ class MainActivity : Activity() {
                 3 -> { showLine(0); y.searchDialog() }
                 4 -> { showLine(0); y.nextResult() }
                 5 -> { showLine(1); mt.manualInput() }
+                6 -> { showLine(1); mt.searchDialog() }
             }
         }.show()
     }
@@ -673,13 +681,14 @@ class MainActivity : Activity() {
         private lateinit var bodyView: TextView
         private lateinit var bodyScroll: ScrollView
         private var last: JSONObject? = null
+        var noYNote = ""  // למה אין תוצאה בקו האבהי (קובץ של אישה, מוטציות מיטו שהוקלדו ...)
+        fun result() = last
 
         fun build(): LinearLayout {
             val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val links = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
             links.addView(button("YFull") { openLink("yfull") })
             links.addView(button("FTDNA") { openLink("ftdna") })
-            links.addView(button("jewishdna") { openLink("ab") })
             panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(links) })
             cladeView = TextView(this@MainActivity).apply {
                 textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green); textDirection = View.TEXT_DIRECTION_LTR
@@ -708,6 +717,7 @@ class MainActivity : Activity() {
 
         fun clear(note: String = "") {
             last = null
+            noYNote = note
             cladeView.text = ""; headlineView.text = ""; bodyView.text = ""
             evidenceView.text = ""; warningView.text = ""; briefView.text = ""
             infoView.text = note; infoView.setTextColor(Color.RED)
@@ -816,8 +826,10 @@ class MainActivity : Activity() {
 
         private fun show(r: JSONObject) {
             last = r
+            noYNote = if (r.optBoolean("female")) r.optString("text") else ""
             cladeView.text = r.optString("clade")
-            headlineView.text = r.optString("headline")
+            headlineView.text = ""  // הקבוצה היהודית: בלשונית "שושלות יהודיות", כמו במחשב
+            headlineView.visibility = View.GONE
             headlineView.setTextColor(when (r.optString("category")) {
                 "in" -> green
                 "maybe" -> Color.rgb(230, 120, 0)
@@ -882,13 +894,48 @@ class MainActivity : Activity() {
         private var last: JSONObject? = null
         private var lastInput: Triple<List<String>, String, String>? = null
         private var tab = 0
+        fun result() = last
+
+        /** חיפוש בעץ לקו האימהי: ענף, מוטציה או מיקום - כמו במחשב */
+        fun searchDialog() {
+            val edit = EditText(this@MainActivity).apply {
+                hint = "T8286C · 16519 · K1a · H1b2a"; textDirection = View.TEXT_DIRECTION_LTR; isSingleLine = true
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(t("mtDNA: search the tree", "mtDNA: חיפוש בעץ"))
+                .setMessage(t("A mutation, a position or a branch", "מוטציה, מיקום או ענף"))
+                .setView(edit)
+                .setPositiveButton(t("Search", "חפש")) { _, _ ->
+                    val q = edit.text.toString().trim()
+                    if (q.isNotEmpty()) runPython(t("Searching ...", "מחפש ..."),
+                        { py.callAttr("search", filesDirPath(), lang, q).toString() }) { r -> showSearch(r) }
+                }
+                .setNegativeButton(t("Cancel", "ביטול"), null).show()
+        }
+
+        private fun showSearch(r: JSONObject) {
+            if (!r.optBoolean("ok")) { status(t("mtDNA: error", "mtDNA: שגיאה"), Color.RED); return }
+            status(t("mtDNA: done.", "mtDNA: הסתיים."), Color.rgb(0, 120, 0))
+            val box = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), 0) }
+            box.addView(TextView(this@MainActivity).apply {
+                text = r.optString("text"); textSize = 14f; setTextIsSelectable(true)
+                textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+            })
+            val links = r.optJSONArray("links") ?: JSONArray()
+            for (k in 0 until links.length()) {
+                val l = links.getJSONArray(k)
+                box.addView(button(l.getString(0)) { openUrl(l.getString(1)) })
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setView(ScrollView(this@MainActivity).apply { addView(box) })
+                .setPositiveButton(t("Close", "סגור"), null).show()
+        }
 
         fun build(): LinearLayout {
             val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val links = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
             links.addView(button("YFull") { openUrl(last?.optString("yfull").orEmpty()) })
             links.addView(button("FTDNA") { openUrl(last?.optString("ftdna").orEmpty()) })
-            links.addView(button("jewishdna") { openUrl("https://jewishdna.net/Mtdna.html") })
             panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(links) })
             resultView = TextView(this@MainActivity).apply { textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green) }
             maybeView = TextView(this@MainActivity).apply { textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.rgb(31, 79, 160)) }
@@ -955,6 +1002,9 @@ class MainActivity : Activity() {
                 .setTitle(t("Type mutations", "הקלדת מוטציות"))
                 .setView(ScrollView(this@MainActivity).apply { addView(box) })
                 .setPositiveButton(t("Find haplogroup", "מצא הפלוגרופ")) { _, _ ->
+                    // קלט חדש: אין בו Y, והתוצאה של Y מהקובץ הקודם (אולי של אדם אחר) נמחקת
+                    y.clear(t("Typed mutations have only mtDNA, so there is no paternal line.",
+                              "במוטציות שהוקלדו יש רק mtDNA, ולכן אין בהן את הקו האבהי."))
                     analyze(emptyList(), edit.text.toString(), options[group.checkedRadioButtonId - 100].first)
                 }
                 .setNegativeButton(t("Cancel", "ביטול"), null).show()
@@ -1040,6 +1090,165 @@ class MainActivity : Activity() {
                 }
             }
             return sb
+        }
+    }
+
+    // =====================================================================================
+    // שושלות יהודיות - כמו הלשונית במחשב: הקו האבהי, הקו האימהי, וענפי כוהנים ולוויים
+    // =====================================================================================
+    private val jewish = JewishPart()
+
+    inner class JewishPart {
+        private val AB_SITE = "https://jewishdna.net/index.html"
+        private val MB_SITE = "https://jewishdna.net/Mtdna.html"
+        private val KL_SITE = "https://sgbmzm.github.io/leveitavotam/"
+        private val orange = Color.rgb(192, 88, 0)
+        private lateinit var box: LinearLayout
+
+        private fun label(parent: LinearLayout, text: String, size: Float = 14f, bold: Boolean = false, color: Int = Color.BLACK) {
+            if (text.isEmpty()) return
+            parent.addView(TextView(this@MainActivity).apply {
+                this.text = text; textSize = size; setTextColor(color); setTextIsSelectable(true)
+                if (bold) setTypeface(null, Typeface.BOLD)
+                textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+                setPadding(0, dp(2), 0, dp(2))
+            })
+        }
+
+        private fun section(title: String): LinearLayout {
+            label(box, title, 15f, true, Color.rgb(31, 79, 160))
+            val f = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(4), dp(10), dp(10))
+                setBackgroundColor(Color.rgb(245, 245, 245))
+            }
+            box.addView(f, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            })
+            return f
+        }
+
+        private fun stateColor(state: String) = when (state) {
+            "in" -> green; "maybe" -> orange; "unknown" -> orange; else -> Color.DKGRAY
+        }
+
+        private fun stateLine(f: LinearLayout, state: String, headline: String) {
+            val icon = when (state) { "in" -> "✓ "; "maybe" -> "? "; "unknown" -> "⚠ "; else -> "" }
+            label(f, icon + headline, 16f, true, stateColor(state))
+        }
+
+        /** כפתורים + "פרטים נוספים (למומחים)" שנפתחים כאן, בתוך המסגרת */
+        private fun buttons(f: LinearLayout, items: List<Pair<String, () -> Unit>>, technical: String = "") {
+            val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            items.forEach { (text, action) -> row.addView(button(text) { action() }) }
+            val details = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+            if (technical.isNotBlank()) {
+                label(details, t("Why this is not certain: your branch is an estimate (less certain in a low-quality file); the group is built from those who tested and joined; and DNA shows only one biological line out of thousands of ancestors. An estimate only, not proof of ancestry.",
+                                 "למה זה לא ודאי: הענף שלך הוא הערכה (בקובץ באיכות נמוכה – פחות ודאי); הקבוצה נבנית ממי שנבדק והצטרף; והדנ״א מראה רק קו ביולוגי אחד מתוך אלפי אבות קדמונים. זו הערכה בלבד, לא הוכחה למוצא."),
+                      12f, false, Color.DKGRAY)
+                label(details, technical, 13f)
+                val more = t("More details (experts)", "פרטים נוספים (למומחים)")
+                val less = t("Hide the details", "הסתר את הפרטים")
+                row.addView(button(more) {}.apply {
+                    setOnClickListener {
+                        val open = details.visibility != View.VISIBLE
+                        details.visibility = if (open) View.VISIBLE else View.GONE
+                        text = if (open) less else more
+                    }
+                })
+            }
+            if (row.childCount > 0) f.addView(HorizontalScrollView(this@MainActivity).apply { addView(row) })
+            f.addView(details)
+        }
+
+        fun render() {
+            box = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(8), dp(4), dp(40))
+                layoutDirection = if (he) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            }
+            jewPanel.removeAllViews()
+            jewPanel.addView(box)
+            label(box, t("Information on relevant Jewish lineages", "מידע על שושלות יהודיות רלוונטיות"), 18f, true, Color.rgb(31, 79, 160))
+            val yr = y.result()
+            val yName = yr?.optString("clade").orEmpty().trimEnd('*')
+            val mr = mt.result()
+            val mName = mr?.optString("safe").orEmpty()
+            if (yName.isEmpty() && mName.isEmpty() && y.noYNote.isEmpty()) {
+                label(box, t("After you open a DNA file, this tab shows the Jewish groups related to your branches, and whether your branch is in a Kohen or Levite branch.",
+                             "אחרי שתפתח קובץ דנ״א, יופיעו כאן הקבוצות היהודיות שקשורות לענפים שלך, והאם הענף שלך נמצא בענף של כוהנים או לוויים."),
+                      14f, false, Color.DKGRAY)
+                return
+            }
+            val noY = t("This file has no Y-DNA, so there is no information on the paternal line.", "בקובץ הזה אין Y-DNA, ולכן אין מידע על הקו האבהי.")
+            val notYet = t("No result yet on the paternal line.", "עוד אין תוצאה בקו האבהי.")
+
+            // הקו האבהי
+            var f = section(t("Paternal line · Avotaynu groups (JewishDNA)", "הקו האבהי · קבוצות אבותינו (JewishDNA)"))
+            val g = yr?.optJSONObject("group")
+            when {
+                yName.isEmpty() -> label(f, if (y.noYNote.isNotEmpty()) noY else notYet, 14f, false, Color.DKGRAY)
+                g == null || !g.optBoolean("available") -> {
+                    label(f, t("The paternal-line groups can be checked on the JewishDNA site.", "את קבוצות הקו האבהי אפשר לבדוק באתר JewishDNA."))
+                    label(f, t("Your branch, to search on the site: ", "הענף שלך, לחיפוש באתר: ") + yName, 13f, false, Color.DKGRAY)
+                    buttons(f, listOf(t("Paternal groups on JewishDNA", "קבוצות הקו האבהי באתר JewishDNA") to { openUrl(AB_SITE) }))
+                }
+                else -> {
+                    val state = g.optString("state")
+                    stateLine(f, state, g.optString("headline"))
+                    label(f, g.optString("meaning"))
+                    val link = g.optString("link")
+                    val items = when {
+                        link.isNotEmpty() -> listOf(t("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA") to { openUrl(link) })
+                        state == "unknown" -> listOf(t("The groups on JewishDNA", "הקבוצות באתר JewishDNA") to { openUrl(AB_SITE) })
+                        else -> emptyList()
+                    }
+                    buttons(f, items, g.optString("technical"))
+                }
+            }
+
+            // הקו האימהי
+            f = section(t("Maternal line · maternal groups (JewishDNA)", "הקו האימהי · קבוצות אמותינו (JewishDNA)"))
+            val mg = mr?.optJSONObject("group")
+            when {
+                mName.isEmpty() -> label(f, t("No result yet on the maternal line.", "עוד אין תוצאה בקו האימהי."), 14f, false, Color.DKGRAY)
+                mg == null || !mg.optBoolean("available") -> {
+                    label(f, t("The maternal-line groups can be checked on the JewishDNA site.", "את קבוצות הקו האימהי אפשר לבדוק באתר JewishDNA."))
+                    label(f, t("Your branch, to search on the site: ", "הענף שלך, לחיפוש באתר: ") + mName, 13f, false, Color.DKGRAY)
+                    buttons(f, listOf(t("Maternal groups on JewishDNA", "קבוצות הקו האימהי באתר JewishDNA") to { openUrl(MB_SITE) }))
+                }
+                else -> {
+                    val state = mg.optString("state")
+                    label(f, t("Your branch: ", "הענף שלך: ") + mName, 13f, false, Color.DKGRAY)
+                    stateLine(f, state, mg.optString("headline"))
+                    label(f, mg.optString("meaning"))
+                    val items = when {
+                        state == "in" || state == "maybe" -> listOf(t("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA") to { openUrl(MB_SITE) })
+                        state == "unknown" && !mg.optBoolean("too_partial") -> listOf(t("The groups on JewishDNA", "הקבוצות באתר JewishDNA") to { openUrl(MB_SITE) })
+                        else -> emptyList()
+                    }
+                    buttons(f, items, mg.optString("technical"))
+                }
+            }
+
+            // ענפי כוהנים ולוויים
+            f = section(t("Kohen and Levite branches (Leveitavotam)", "ענפי כוהנים ולוויים (לבית אבותם)"))
+            val k = yr?.optJSONObject("kohen")
+            when {
+                yName.isEmpty() && y.noYNote.isNotEmpty() -> label(f, noY, 14f, false, Color.DKGRAY)
+                yName.isEmpty() -> label(f, notYet, 14f, false, Color.DKGRAY)
+                k == null || k.optString("state") == "none" -> {
+                    label(f, t("Your branch is not in one of the Kohen and Levite branches listed on the 'Leveitavotam' site.",
+                               "הענף שלך לא נמצא באחד מענפי הכוהנים והלוויים שמופיעים באתר 'לבית אבותם'."))
+                    buttons(f, listOf(t("Open Leveitavotam", "פתח את 'לבית אבותם'") to { openUrl(KL_SITE) }))
+                }
+                else -> {
+                    stateLine(f, k.optString("state"), k.optString("headline"))
+                    label(f, k.optString("ids"), 15f, true)
+                    label(f, k.optString("details"), 13f, false, Color.DKGRAY)
+                    buttons(f, listOf(t("Open Leveitavotam", "פתח את 'לבית אבותם'") to { openUrl(KL_SITE) }))
+                }
+            }
+            label(box, t("Genetic information on the direct lines only. It does not determine lineage or status.",
+                         "מידע גנטי על הקווים הישירים בלבד. הוא אינו קובע יחוס או מעמד."), 12f, false, Color.DKGRAY)
         }
     }
 }

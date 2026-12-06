@@ -10,6 +10,7 @@ _cache = {}
 def _base(files_dir):
     import mtda_core as m
     if _cache.get("dir") != files_dir:
+        m.mtda_dir_path = files_dir  # mb_groups.csv - רק כשהמשתמש שם אותו שם (לא מופץ עם התוכנה)
         rcrs, mtree = m.load_base_data(files_dir)
         _cache.update(dir=files_dir, rcrs=rcrs, mtree=mtree, pop=m.load_population_summary(files_dir, mtree))
     return m, _cache["rcrs"], _cache["mtree"], _cache["pop"]
@@ -34,7 +35,15 @@ def analyze(files_dir, lang, paths_json, mutations, coverage):
         else:
             sample = m.parse_mutation_list(mutations, rcrs, coverage=coverage or "listed")
         results = m.score_tree(mtree, sample, top_n=15)
+        _cache.update(sample=sample, results=results)
         out = {"ok": True, "tree": mtree.version, "sample": sample.name}
+        if results:  # הקבוצה היהודית בקו האימהי - כמו הלשונית "שושלות יהודיות" במחשב
+            if m.mb_groups_path():
+                state, headline, meaning, technical = m.mb_groups_window(mtree, sample, results)
+                out["group"] = {"available": True, "state": state, "headline": headline, "meaning": meaning,
+                                "technical": technical, "too_partial": headline in m.MB_TOO_PARTIAL}
+            else:
+                out["group"] = {"available": False}
         if results:
             best = results[0]
             safe = results.safe or {"idx": best["idx"], "name": best["name"]}
@@ -58,6 +67,29 @@ def analyze(files_dir, lang, paths_json, mutations, coverage):
         return json.dumps(out, ensure_ascii=False)
     except Exception as e:
         return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+
+
+def search(files_dir, lang, query):
+    """חיפוש בעץ לקו האימהי - כמו במחשב: (טקסט, קישורים, שושלות יהודיות)"""
+    try:
+        m, rcrs, mtree, pop = _base(files_dir)
+        m.LANG = lang
+        results = _cache.get("results")
+        result_idx = (results.safe or results[0])["idx"] if results else None
+        text, links, jewish = m.mt_search_lookup(mtree, _cache.get("sample"), query, result_idx,
+                                                 with_groups=bool(m.mb_groups_path()))
+        if jewish:
+            text += "\n\n" + "\n".join(["── " + m.T("Jewish lineages", "שושלות יהודיות") + " ──"] + jewish)
+        return json.dumps({"ok": True, "text": text, "links": links}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+
+
+def clear():
+    """קלט חדש: שוכחים את הדגימה הקודמת"""
+    _cache.pop("sample", None)
+    _cache.pop("results", None)
+    return "ok"
 
 
 def info(lang):
