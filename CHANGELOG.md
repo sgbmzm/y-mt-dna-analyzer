@@ -29,8 +29,6 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - **Kohen and Levite branches** from the "Leveitavotam" site (sections 11, 11b and 14): a line under the Y-DNA
   result, on My results and in the tree search, with a link to the site. The data are in `kohanim_leviim.csv` and
   update by themselves. Genetic information only - not a determination of lineage status.
-- **FTDNA Discover button** under the Y result (internet, only on click): continues from the YFull branch down the
-  FTDNA tree. Only the branch name is sent.
 - **Kohen clusters defined only on FTDNA** are tested by their defining SNP (position from `Msnps_hg38`, offline).
 - **Woman's BAM / CRAM:** "no Y chromosome in this file" instead of a fake branch (male-specific regions, hg38;
   measured on 1000 Genomes).

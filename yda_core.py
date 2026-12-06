@@ -47,9 +47,12 @@ try:
 except ImportError:
     APP_NAME, APP_VERSION = "y-mt-dna-analyzer", "unknown"
 
-# בדיקת הענף היהודי בעץ FTDNA (העמודה "FTDNA branch" בקובץ הקבוצות).
-# כרגע כבויה: לא מורידים כלום מ-FTDNA ולא מציגים כלום. כדי להפעיל - לשנות ל-True
+# בדיקת הענף היהודי בעץ FTDNA (העמודה "FTDNA branch" בקובץ הקבוצות), והכפתור "בדיקת הענף בעץ FTDNA Discover".
+# שתיהן כבויות: תנאי השימוש של FamilyTreeDNA אוסרים גישה אוטומטית לאתר ("robot, spider, or other devices or any
+# other means to access, scrape, or crawl"). לא להפעיל לפני שמתקבלת רשות מפורשת מ-FTDNA.
+# כדי להפעיל אחרי שתהיה רשות - לשנות ל-True (וגם לבדוק את ftdna_descend: 404 נחשב בטעות "אין אינטרנט")
 FTDNA_CHECK_ENABLED = False
+FTDNA_DESCEND_ENABLED = False
 
 # משתנה מאוד חשוב שקובע האם מערכת ההפעלה הנוכחית היא ווינדוס כי אם היא לא אז אי אפשר לעשות חלק מהפעולות
 is_windows = platform.system() == "Windows"

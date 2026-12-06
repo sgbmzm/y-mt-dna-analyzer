@@ -25,7 +25,6 @@ Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את 
 - הגרסה של העץ שבשימוש מופיעה בתחתית הלשונית.
 
 כפתורים נוספים בלשונית Y-DNA, כשנפתח קובץ:
-- "בדיקת הענף בעץ FTDNA Discover (דורש אינטרנט)": ממשיך מהענף שנמצא ב-YFull לענפים צעירים יותר שיש רק בעץ של FTDNA. נשלח רק שם הענף, לא הקובץ.
 - בקובצי BAM ו-CRAM בכיסוי נמוך ייתכן שתופיע גם השורה "כנראה גם ענף צעיר יותר: ... (סבירות כ-...%)". התוצאה הראשית לא משתנה.
 - קובץ BAM או CRAM של אישה מקבל "אין בקובץ כרומוזום Y", ולא ענף.
 
@@ -82,7 +81,6 @@ Y-DNA (paternal line) and mtDNA (maternal line) have the same layout:
 - The tree version in use is shown at the bottom of the tab.
 
 More in the Y-DNA tab, when a file is open:
-- "Check the branch on the FTDNA Discover tree (needs internet)": continues from your YFull branch to younger branches that exist only on the FTDNA tree. Only the branch name is sent, not your file.
 - In low-coverage BAM and CRAM files a line "Probably also a younger branch: ... (likelihood about ...%)" may appear. The main result does not change.
 - A woman's BAM or CRAM file gets "no Y chromosome in this file", not a branch.
 

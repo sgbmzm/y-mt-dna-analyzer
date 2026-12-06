@@ -795,7 +795,7 @@ def show_result_buttons():
     # הבדיקה בעץ FTDNA - רק כשיש קובץ דנ"א (בלי קובץ אין מה לבדוק)
     btn_ftdna_check.pack_forget()
     header.show_buttons((btn_ab, btn_details), (btn_yfull, btn_ftdna, btn_save_results) +
-                        ((btn_ftdna_check,) if user_loaded and user_evidence else ()))
+                        ((btn_ftdna_check,) if user_loaded and user_evidence and _core.FTDNA_DESCEND_ENABLED else ()))
     details_nb.pack(fill="both", expand=True, pady=(10, 0))
 
 
