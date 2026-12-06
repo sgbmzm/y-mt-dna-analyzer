@@ -25,7 +25,7 @@ of a testing company - on the YFull trees, with the Jewish groups of Avotaynu an
 - פותחים קובץ אחד (BAM, CRAM, VCF, או קובץ גולמי של 23andMe / FTDNA / MyHeritage / Ancestry), ושני הקווים מוצגים
   יחד במסך **התוצאות שלי**. סנגר AB1, FASTA או מוטציות מוקלדות - ל־mtDNA.
 - הכל מחושב במחשב שלך. שום מידע מקובץ הדנ״א שלך לא נשלח לשום מקום.
-- עברית ואנגלית. ווינדוס, לינוקס, מק ואנדרואיד.
+- עברית ואנגלית. ווינדוס, לינוקס ומק (אנדרואיד – בהמשך).
 
 <p align="center"><img src="docs/images/results_he.png" width="720" alt="התוצאות שלי"></p>
 
