@@ -53,6 +53,9 @@ jobs:
             samtools index bams/$s.bam
           done
           ls -la bams
+      - name: FTDNA Discover check works (live)
+        continue-on-error: true
+        run: python tests/ftdna_live.py | tee -a sex_diag.txt
       - name: Fast BAM reading (samtools) gives the same counts as the Python reader
         run: python tests/bam_samtools_check.py $(ls bams/*.bam | head -3) | tee -a sex_diag.txt
       - name: Sex diagnosis

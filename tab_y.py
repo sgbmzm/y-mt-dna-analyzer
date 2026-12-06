@@ -744,6 +744,27 @@ def show_reference_info(ref_path, info):
         f"קובץ: {os.path.basename(ref_path)}\nמספר ווריאנטים: {len(reference_positions_dict):,}\nסוג: {info['ref']}\nתאריך: {info['creation_date']}"))
 
 
+def check_on_ftdna():
+    """כפתור: ממשיכים לרדת בעץ של FTDNA מהענף שנמצא ב-YFull. נשלח רק שם הענף"""
+    if not (last_home or {}).get("name") or not user_evidence:
+        return
+    import ui_wait
+    positives, negatives = user_evidence
+    progress_bar.work(L("Checking on the FTDNA Discover tree ...", "בודק בעץ של FTDNA Discover ..."))
+    try:
+        res = ui_wait.run(root, _core.ftdna_descend, last_home["name"], positives, negatives, yfull_tree_data)
+    except Exception:
+        progress_bar.idle()
+        show_failure("The FTDNA Discover check failed.", "הבדיקה בעץ FTDNA Discover נכשלה.", traceback.format_exc())
+        return
+    progress_bar.idle()
+    text = _core.ftdna_descend_text(res)
+    if res["start"] and messagebox.askyesno("FTDNA Discover", text + "\n\n" + L("Open the branch on the FTDNA site?", "לפתוח את הענף באתר של FTDNA?")):
+        webbrowser.open_new(f"https://discover.familytreedna.com/y-dna/{res['node']['name']}/tree/")
+    elif not res["start"]:
+        messagebox.showinfo("FTDNA Discover", text)
+
+
 def show_details():
     """"כל הפרטים": הלשונית הפנימית של הפירוט (כמו בלשונית mtDNA)"""
     try:
@@ -754,13 +775,16 @@ def show_details():
 
 def show_result_buttons():
     """שורות הכפתורים מתחת לתוצאה (באותו סדר כמו בלשונית mtDNA): הקבוצות צמוד לתוצאה"""
-    header.show_buttons((btn_ab, btn_details), (btn_yfull, btn_ftdna, btn_save_results))
+    # הבדיקה בעץ FTDNA - רק כשיש קובץ דנ"א (בלי קובץ אין מה לבדוק)
+    btn_ftdna_check.pack_forget()
+    header.show_buttons((btn_ab, btn_details), (btn_yfull, btn_ftdna, btn_save_results) +
+                        ((btn_ftdna_check,) if user_loaded and user_evidence else ()))
     details_nb.pack(fill="both", expand=True, pady=(10, 0))
 
 
 def hide_result_buttons():
     try:
-        header.hide_buttons((btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results))
+        header.hide_buttons((btn_ab, btn_details, btn_yfull, btn_ftdna, btn_save_results, btn_ftdna_check))
         details_nb.pack_forget()
     except NameError:
         pass
@@ -1004,6 +1028,9 @@ def build(parent):
     details_nb.add(f_branches, text=L("  Candidate branches (experts)  ", "  ענפים מועמדים (למומחים)  "))
     btn_yfull = tk.Button(root, text=L("Open in YFull", "פתח ב־YFull"), command=lambda: open_result_links(1))
     btn_ftdna = tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=lambda: open_result_links(2))
+    global btn_ftdna_check
+    btn_ftdna_check = tk.Button(root, text=L("Check the branch on the FTDNA Discover tree\n(needs internet)",
+                                             "בדיקת הענף בעץ FTDNA Discover\n(דורש אינטרנט)"), command=check_on_ftdna)
     btn_save_results = tk.Button(root, text=L("Save branches to TXT", "שמור ענפים לקובץ TXT"), command=save_clades_to_file)
 
     def side_title(text):

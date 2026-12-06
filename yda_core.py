@@ -1156,13 +1156,77 @@ def _ftdna_year(tmrca):
     year = (tmrca or {}).get("mean")
     if year is None or not (tmrca or {}).get("known", True):
         return ""
-    return f"{-year} BCE" if year < 0 else f"{year} CE"
+    return T(f"{-year} BCE", f"שנת {-year} לפנה״ס") if year < 0 else T(f"{year} CE", f"שנת {year} לספירה")
 
 
 def ftdna_node_counts(node, positives, negatives, yfull_tree_data):
     """כמה מהווריאנטים של ענף FTDNA חיוביים וכמה שליליים בקובץ הדנ"א"""
     names = canonical_snps(list(node.get("variants") or []) + list(node.get("synonyms") or []), yfull_tree_data)
     return len(names & positives), len(names & negatives)
+
+
+def ftdna_descend(clade, positives, negatives, yfull_tree_data, max_tries=25):
+    """
+    הכפתור "בדיקת הענף בעץ FTDNA Discover": מוריד את הענף של התוצאה מעץ FTDNA (לפי שם הענף ב-YFull, או לפי ה-SNP
+    שלו), ויורד בעץ של FTDNA כל עוד הקובץ חיובי לענף צעיר יותר (ובלי שליליים בו).
+    מחזיר מילון: start, path [שמות], node (הענף האחרון), status. start=None כשלא נמצא ענף ב-FTDNA
+    """
+    clade = clade.replace("*", "")
+    letter = clade.split("-")[0]
+    snps = [x for group in sorted(yfull_tree_data.clade_snps.get(clade, [])) for x in group.split("/") if x]
+    names = [clade] + [f"{letter}-{x}" for x in snps][:max_tries]  # השמות השקולים (S8223/ZS222 -> J-S8223, J-ZS222)
+    node, status, start = None, "", None
+    for name in dict.fromkeys(names):
+        node, status = get_ftdna_tree(name)
+        if node:
+            start = name
+            break
+        if "no internet" in status:
+            break
+    if not node:
+        return {"start": None, "path": [], "node": None, "status": status}
+    path = [node["name"]]
+    while True:
+        best, best_p = None, 0
+        for c in node.get("children") or []:
+            p, n = ftdna_node_counts(c, positives, negatives, yfull_tree_data)
+            if p > best_p and n == 0:
+                best, best_p = c, p
+        if not best:
+            break
+        node = best
+        path.append(node["name"])
+    return {"start": start, "path": path, "node": node, "status": status}
+
+
+def ftdna_descend_text(res):
+    """הטקסט לחלון התוצאה של הכפתור"""
+    if not res["start"]:
+        if "no internet" in (res["status"] or ""):
+            return T("The FTDNA Discover check is not available now (no internet, or the site did not answer).",
+                     "הבדיקה בעץ FTDNA Discover לא זמינה כרגע (אין אינטרנט, או שהאתר לא ענה).")
+        return T("This branch was not found on the FTDNA Discover tree.", "הענף הזה לא נמצא בעץ של FTDNA Discover.")
+    node = res["node"]
+    year = _ftdna_year(node.get("tmrca"))
+    modern = node.get("modern") or []
+    countries = {}
+    for m in modern:
+        c = m.get("country_name") or "?"
+        countries[c] = countries.get(c, 0) + 1
+    top = ", ".join(f"{c} ({n})" for c, n in sorted(countries.items(), key=lambda x: -x[1])[:5])
+    lines = []
+    if len(res["path"]) == 1:
+        lines.append(T(f"FTDNA Discover: {node['name']} - your file has no younger branch below it on the FTDNA tree.",
+                       f"לפי העץ של FTDNA Discover: {node['name']} – בקובץ שלך אין ענף צעיר יותר מתחתיו בעץ של FTDNA."))
+    else:
+        lines.append(T(f"FTDNA Discover: {node['name']}", f"לפי העץ של FTDNA Discover: {node['name']}"))
+        lines.append(T("Path below your YFull branch: ", "המסלול מתחת לענף שלך ב-YFull: ") + " > ".join(res["path"]))
+    if year:
+        lines.append(T(f"Common ancestor about {year} (FTDNA estimate)", f"אב משותף בערך {year} (הערכה של FTDNA)"))
+    if modern:
+        lines.append(T(f"Testers in this branch: {len(modern)}", f"נבדקים בענף הזה: {len(modern)}") + (f"  ·  {top}" if top else ""))
+    lines.append(T("Only the branch name was sent to FTDNA - not your file.", "ל-FTDNA נשלח רק שם הענף – לא הקובץ שלך."))
+    return "\n".join(lines)
 
 
 def ftdna_check_group(row, positives, negatives, yfull_tree_data, online=True, max_lines=8):
