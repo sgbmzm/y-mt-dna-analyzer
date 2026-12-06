@@ -2479,13 +2479,13 @@ class UserDnaData:
         self.positive_snps = positive_snps    # רשימת הווריאנטים החיוביים כגון "M172+"
         self.negative_snps = negative_snps or []  # שמות הווריאנטים השליליים (רק לבדיקת התוצאה)
 
-    @property
     def looks_female(self):
         """BAM / CRAM (hg38) שבו כמעט אין קריאות איכותיות באזורים הייחודיים לזכר: קובץ של אישה (ענף Y מזויף)"""
         q30, msy = (self.file_info or {}).get("msy") or (0, 0)
         ref = self.ref_type or (self.file_info or {}).get("ref")
         return bool(self.is_bam and ref == "hg38" and q30 >= MSY_MIN_READS and msy < MSY_MIN_FRACTION * q30)
 
+    @property
     def positive_snp_string(self):
         return ", ".join(self.positive_snps)
 
