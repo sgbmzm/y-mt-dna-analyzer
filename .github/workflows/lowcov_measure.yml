@@ -72,7 +72,7 @@ jobs:
       - name: Sex diagnosis
         run: |
           for b in bams/*.bam; do samtools view -b -s 11.01 -o ${b%.bam}_1pct.bam_ $b; mv ${b%.bam}_1pct.bam_ ${b%.bam}_1pct.bam1; done
-          bash tests/sex_diag.sh bams/*.bam bams/*.bam1 | tee sex_diag.txt
+          bash tests/sex_diag.sh bams/*.bam bams/*.bam1 | tee -a sex_diag.txt
       - name: Women files get "No Y", men keep their branch (also at 1%)
         env:
           YDA_SAMTOOLS: samtools

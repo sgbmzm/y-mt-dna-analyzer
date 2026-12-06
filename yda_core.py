@@ -3035,18 +3035,24 @@ LIKELY_FLOOR_Q = 10
 
 
 def _subtree_positions(clade, tree, reference, max_nodes=4000):
+    """לכל תת-ענף מתחת ל-clade: קבוצת המיקומים של ה-SNP שלו (מעבר אחד על הרפרנס, בלי חיפוש שם-שם)"""
     import networkx as nx
     nodes = list(nx.descendants(tree.graph, clade))[:max_nodes]
-    node_pos = {}
-    for n in nodes:
-        ps = set()
-        for group in tree.clade_snps.get(n, []):
-            for name in str(group).split("/"):
-                p = reference.names.get(name) if name else None
-                if p:
-                    ps.add(p)
-        node_pos[n] = ps
-    return node_pos
+    node_names = {n: {x for g in tree.clade_snps.get(n, []) for x in str(g).split("/") if x} for n in nodes}
+    wanted = set().union(*node_names.values()) if node_names else set()
+    name_pos = {}
+    data = getattr(reference.positions, "data", None)
+    if data is not None:  # מעבר אחד על תוכן קובץ הרפרנס (VCF): chrom, pos, name
+        for line in data.split(b"\n"):
+            parts = line.split(b"\t", 3)
+            if len(parts) > 2:
+                try:
+                    nm = parts[2].decode("ascii")
+                except UnicodeDecodeError:
+                    continue
+                if nm in wanted:
+                    name_pos[nm] = int(parts[1])
+    return {n: {name_pos[x] for x in names if x in name_pos} for n, names in node_names.items()}
 
 
 def likely_deeper(bam_path, y_name, clade, tree, reference, executable=None):
