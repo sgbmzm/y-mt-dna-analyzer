@@ -66,19 +66,7 @@ jobs:
         grep -h -m1 -i "confirmed\|haplogroup" out/src_*.txt || true
         grep -q "THE POPULATION OF YOUR BRANCH" out/one_k1.txt && echo "OK population data inside the onefile build"
 
-    - name: Open the window and take screenshots
-      run: |
-        ./onefile_bin > out/gui_onefile.log 2>&1 &
-        PID=$!
-        sleep 25
-        screencapture -x out/screen_onefile.png || true
-        if kill -0 $PID 2>/dev/null; then echo "onefile window still running after 25 s - OK"; kill $PID; else echo "onefile window CLOSED"; cat out/gui_onefile.log; exit 1; fi
-        dist/mt-dna-analyzer/mt-dna-analyzer > out/gui_onedir.log 2>&1 &
-        PID=$!
-        sleep 15
-        screencapture -x out/screen_onedir.png || true
-        if kill -0 $PID 2>/dev/null; then echo "onedir window still running - OK"; kill $PID; else echo "onedir window CLOSED"; cat out/gui_onedir.log; exit 1; fi
-
+    # החלון נבדק בתוכנה המלאה (.app) למטה. mtda_core.py לבד הוא תוכנת שורת פקודה
     - name: Build the combined program as a normal Mac app (.app, like the release) and open it like a user
       run: |
         rm -rf build dist
