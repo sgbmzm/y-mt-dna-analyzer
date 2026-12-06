@@ -823,22 +823,38 @@ def main(keep=None):
         row.pack(anchor=anchor)
         line = tk.StringVar(value="y")
         for value, text in (("y", L("Paternal line (Y-DNA)", "קו אבהי (Y-DNA)")), ("mt", L("Maternal line (mtDNA)", "קו אימהי (mtDNA)"))):
-            tk.Radiobutton(row, text=text, variable=line, value=value).pack(side=side, padx=6)
+            tk.Radiobutton(row, text=text, variable=line, value=value, command=lambda: line_changed()).pack(side=side, padx=6)
         build = tk.StringVar(value="hg38")
         build_chosen = [False]  # המשתמש בחר hg19/hg38 בעצמו - לא לדרוס לפי הקובץ
-        tk.Label(row, text=L("   A position is on:", "   מיקום שמוקלד הוא לפי:"), fg=ui_style.MUTED).pack(side=side, padx=(16, 2))
+        build_box = tk.Frame(row)  # רק לקו האבהי: במיטו יש מערכת מיקומים אחת
+        build_box.pack(side=side)
+        tk.Label(build_box, text=L("   A position is on:", "   מיקום שמוקלד הוא לפי:"), fg=ui_style.MUTED).pack(side=side, padx=(16, 2))
         for value in ("hg38", "hg19"):
-            tk.Radiobutton(row, text=value, variable=build, value=value,
+            tk.Radiobutton(build_box, text=value, variable=build, value=value,
                            command=lambda: build_chosen.__setitem__(0, True)).pack(side=side)
         row2 = tk.Frame(box)
         row2.pack(anchor=anchor, pady=(6, 0))
         entry = hebrew_ui.entry(tk.Entry(row2, width=34, font=(ui_style.FONT, 12)), he)
         entry.pack(side=side, padx=4)
-        for hint in (L("A mutation, a position or a branch, for example: Y3088 · J-FT245638 · T152C · K1a",
-                       "מוטציה, מיקום או ענף, למשל: Y3088 · J-FT245638 · T152C · K1a"),
-                     L("Several Y branches separated by commas: their most recent common ancestor",
-                       "כמה ענפי Y מופרדים בפסיק: האב המשותף האחרון שלהם")):
-            tk.Label(box, text=hint, fg=ui_style.MUTED, font=ui_style.SMALL).pack(anchor=anchor, padx=4)
+        hints = {"y": L("A mutation, a position or a branch, for example: Y3088 · J-FT245638 · J-L283",
+                        "מוטציה, מיקום או ענף, למשל: Y3088 · J-FT245638 · J-L283"),
+                 "mt": L("A mutation, a position or a branch, for example: T8286C · 16519 · K1a · H1b2a",
+                         "מוטציה, מיקום או ענף, למשל: T8286C · 16519 · K1a · H1b2a")}
+        hint = tk.Label(box, text=hints["y"], fg=ui_style.MUTED, font=ui_style.SMALL)
+        hint.pack(anchor=anchor, padx=4)
+        hint_y = tk.Label(box, text=L("Several Y branches separated by commas: their most recent common ancestor",
+                                      "כמה ענפי Y מופרדים בפסיק: האב המשותף האחרון שלהם"), fg=ui_style.MUTED, font=ui_style.SMALL)
+        hint_y.pack(anchor=anchor, padx=4)
+
+        def line_changed():
+            """הדוגמאות וההגדרות לפי הקו שנבחר"""
+            hint.config(text=hints[line.get()])
+            if line.get() == "y":
+                build_box.pack(side=side)
+                hint_y.pack(anchor=anchor, padx=4, after=hint)
+            else:
+                build_box.pack_forget()
+                hint_y.pack_forget()
         links = tk.Frame(box)
         frame = tk.Frame(box)
         result = tk.Text(frame, height=22, wrap="none" if he else "word", font=(ui_style.FONT, 11), padx=10, pady=8,
@@ -909,7 +925,9 @@ def main(keep=None):
                         text += "\n" + "\n".join(extra)
                         found = list(found) + extra_links
             else:
-                text, found = (parts["mt"]["search_text"](q) if "mt" in parts else ""), []
+                text, found, jewish = parts["mt"]["search_lookup"](q) if "mt" in parts else ("", [], [])
+                if jewish:  # "שושלות יהודיות": מסגרת נפרדת בתחתית התשובה, כמו בקו האבהי
+                    text += "\n\n" + "\n".join(["── " + L("Jewish lineages", "שושלות יהודיות") + " ──"] + jewish)
             show(text)
             import webbrowser
             seen = set()

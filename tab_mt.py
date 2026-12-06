@@ -784,6 +784,10 @@ def run_gui(state=None, parent=None, on_result=None):
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
            "no_data": no_data, "search_text": search_text, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,
            "group_info": lambda: _core.mb_groups_window(g["mtree"], g["sample"], g["results"]) if g.get("results") else None,
+           "search_lookup": lambda q: _core.mt_search_lookup(
+               g["mtree"], g["sample"], q,
+               ((g["results"].safe or g["results"][0])["idx"] if g.get("results") else None),
+               with_groups=bool(_core.mb_groups_path())) if g.get("mtree") else ("", [], []),
            "manual_input": manual_input, "toggle_experts": toggle_experts, "experts_shown": lambda: experts_shown[0], "save_report": save_report,
            "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir,
            "update_files": update_required_files, "details": lambda: notebook.select(f_details),

@@ -2712,6 +2712,102 @@ def mb_groups_window(mtree, sample, results):
               "הרשימה בעיקר אשכנזית, ולכן זה לא שולל מוצא יהודי – רק שאין קבוצה מוכרת לענף הזה."), technical)
 
 
+def mt_search_groups(mtree, idx):
+    """קבוצות אמותינו שקשורות לענף: (בתוך - הענף בתוך הקבוצה, מתחת - קבוצות בתתי-הענפים)"""
+    path = set(mtree.path(idx))
+    inside, below = [], []
+    for g in load_mb_groups():
+        gi = mtree.find(g["yfull"])
+        if gi is None:
+            continue
+        kind, share = mb_group_kind(g)
+        it = {"group": g["group"], "haplogroup": g["haplogroup"], "idx": gi, "kind": kind, "share": share,
+              "community": mb_group_community(g), "persons": g.get("persons", ""), "ftdna": g.get("ftdna", "")}
+        if gi in path:
+            inside.append(it)
+        elif idx in mtree.path(gi):
+            below.append(it)
+    depth = lambda it: mtree.depth[it["idx"]]
+    return sorted(inside, key=depth), sorted(below, key=depth)
+
+
+def mt_search_lookup(mtree, sample, q, result_idx=None, with_groups=True):
+    """
+    "חיפוש בעץ" לקו האימהי - באותו מבנה כמו בקו האבהי. מחזיר (טקסט, קישורים, שורות של שושלות יהודיות).
+    q: שם ענף, מוטציה (למשל A12720G) או מיקום (1-16569)
+    """
+    q = q.strip()
+    if q.isdigit() and 1 <= int(q) <= 16569:
+        return position_details(mtree, sample, int(q)), [], []
+    idx = mtree.find(q)
+    head = []
+    if idx is None:
+        hits = [i for i in range(len(mtree.names)) for m in mtree.muts[i] if m.raw.upper().rstrip("!") == q.upper().rstrip("!")]
+        if not hits:
+            return (T(f"'{q}' was not found (type a haplogroup name, a position, or a mutation like A12720G)",
+                      f"'{q}' לא נמצא (אפשר להקליד שם של ענף, מיקום, או מוטציה כמו A12720G)"), [], [])
+        if len(hits) > 1:  # מוטציה שחוזרת בכמה ענפים
+            return (T(f"Mutation {q} appears on {len(hits)} branches (it recurs in the tree):",
+                      f"המוטציה {q} מופיעה ב-{len(hits)} ענפים (היא חוזרת בעץ):") + "\n" +
+                    "\n".join(f"  {mtree.names[i]}" for i in hits[:30]) +
+                    (T(f"\n  ... and {len(hits) - 30} more", f"\n  ... ועוד {len(hits) - 30}") if len(hits) > 30 else "") +
+                    T("\nType a branch name to see its details.", "\nהקלד שם של ענף כדי לראות את הפרטים שלו."), [], [])
+        idx = hits[0]
+        head.append(T(f"{q} defines the branch {mtree.names[idx]}", f"{q} מגדירה את הענף {mtree.names[idx]}"))
+    name = mtree.names[idx]
+    if not head:
+        head.append("■ " + T(f"The branch {name}", f"הענף {name}"))
+    ex_ = mtree.extra[idx] if idx < len(mtree.extra) else {}
+    ages = []
+    if ex_.get("formed"):
+        ages.append(T(f"formed ~{ex_['formed']} years ago", f"נוצר לפני כ-{ex_['formed']} שנה"))
+    if ex_.get("tmrca"):
+        ages.append(T(f"common ancestor ~{ex_['tmrca']} years ago", f"אם משותפת לפני כ-{ex_['tmrca']} שנה"))
+    lines = head + (["; ".join(ages)] if ages else [])
+    path = mtree.path(idx)
+    names = [mtree.names[n] for n in path]
+    shown = names if len(names) <= 6 else names[:2] + ["…"] + names[-3:]
+    lines.append(T("Path in the tree: ", "המסלול בעץ: ") + " > ".join(shown) + T(f"  ({len(names)} branches)", f"  ({len(names)} ענפים)"))
+    muts = ", ".join(m.raw for m in mtree.muts[idx])
+    if muts:
+        lines.append(T("Defining mutations: ", "המוטציות שמגדירות אותו: ") + muts)
+    if sample is not None:
+        marks = [mk for n, _m, mk in path_marks(mtree, sample, idx) if n != 0]
+        lines += ["", T(f"In your file: {marks.count('+')} positive, {marks.count('-')} negative, {marks.count('?')} not tested on its path",
+                        f"בקובץ שלך: {marks.count('+')} חיוביות, {marks.count('-')} שליליות, {marks.count('?')} לא נבדקו במסלול שלו")]
+        own = ", ".join(f"{mk}{m.raw}" for n, m, mk in path_marks(mtree, sample, idx) if n == idx and mk in "+-?")
+        if own:
+            lines.append(T("Its defining mutations in your file: ", "המוטציות המגדירות שלו בקובץ שלך: ") + own)
+        if result_idx is not None:
+            mine = mtree.names[result_idx]
+            if idx in mtree.path(result_idx):
+                rel = T(f"Your branch ({mine}) is inside this branch.", f"הענף שלך ({mine}) נמצא בתוך הענף הזה.")
+            elif result_idx in path:
+                rel = T(f"This branch is below your branch ({mine}).", f"הענף הזה נמצא מתחת לענף שלך ({mine}).")
+            else:
+                rel = T(f"This branch is on another line of the tree, not on the line of your branch ({mine}).",
+                        f"הענף הזה נמצא בקו אחר של העץ, לא בקו של הענף שלך ({mine}).")
+            lines.append(T("Relation to your branch: ", "הקשר לענף שלך: ") + rel)
+    links = [(T("Open in YFull", "פתח ב-YFull"), yfull_mtree_link(name))]
+    fname, flink = ftdna_branch(mtree, idx)
+    if flink:
+        links.append((T("Open in FTDNA Mitotree", "פתח ב-FTDNA Mitotree"), flink))
+    jewish = []
+    if with_groups:
+        inside, below = mt_search_groups(mtree, idx)
+        if inside:
+            jewish.append(T("This branch is inside (from the broadest to the narrowest):", "הענף הזה נמצא בתוך (מהרחבה לצרה):"))
+            jewish += [_mb_group_line(mtree, it) for it in inside]
+        if below:
+            jewish.append(T("In its sub-branches:", "בתתי-הענפים שלו:"))
+            jewish += [_mb_group_line(mtree, it) for it in below[:5]]
+            if len(below) > 5:
+                jewish.append(T(f"• and {len(below) - 5} more", f"• ועוד {len(below) - 5}"))
+        if jewish:
+            links.append((T("The groups on JewishDNA", "הקבוצות באתר JewishDNA"), MB_GROUPS_URL))
+    return "\n".join(lines), links, jewish
+
+
 def sample_quality(sample):
     """איכות הנתונים במילים פשוטות: (רמה, טקסט) או None. רמה: low / medium / good / chip"""
     if sample is None:
