@@ -21,7 +21,7 @@ Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את 
 - שם הענף בגדול.
 - מתחתיו שורת הגיל: מתי הענף נוצר, ומתי חי האב המשותף האחרון (או האם המשותפת האחרונה) של כל מי שנבדק בו.
 - שורת האמינות: ירוק כשהנתונים מתאימים לענף בלי סתירות. כתום כשכדאי לשים לב. אדום רק כשיש בעיה ממשית.
-- כפתורים: בדיקת השתייכות לקבוצות יהודיות, כל הפרטים, פתיחת הענף באתרי YFull ו-FTDNA, ושמירה לקובץ.
+- כפתורים: כל הפרטים, פתיחת הענף באתרי YFull ו-FTDNA, ושמירה לקובץ.
 - הגרסה של העץ שבשימוש מופיעה בתחתית הלשונית.
 
 כפתורים נוספים בלשונית Y-DNA, כשנפתח קובץ:
@@ -29,15 +29,16 @@ Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את 
 - קובץ BAM או CRAM של אישה מקבל "אין בקובץ כרומוזום Y", ולא ענף.
 
 חיפוש בעץ: מקלידים שם של מוטציה (למשל M253), מיקום גנומי או שם של ענף, ומקבלים איפה הוא נמצא בעץ. כשנפתח קובץ, מופיע גם מה מצבו אצלך. כשמקלידים כמה ענפים מופרדים בפסיק, מוצג הענף המשותף שלהם."""),
-("קבוצות יהודיות", """הכפתור "בדיקת השתייכות לקבוצות יהודיות" בודק אם הענף שלך שייך לאחת הקבוצות שבאתר jewishdna.net:
+("שושלות יהודיות", """כל המידע על שושלות יהודיות נמצא בלשונית "שושלות יהודיות". בה נבדק אם הענף שלך שייך לאחת הקבוצות שבאתר jewishdna.net:
 - בקו האבהי: הקבוצות של פרויקט "אבותינו" (AB).
 - בקו האימהי: הקבוצות של JewishDNA.
 
 התשובה היא אחת מאלה: שייך, אולי שייך, לא שייך, או שהענף שלך ישן מדי כדי לדעת (כשהקבוצות נמצאות בענפים צעירים יותר, והקובץ לא מגיע עד אליהם).
 ליד כל קבוצה כתובות העדות של חבריה (אשכנזים, ספרדים, מזרחים ועוד), כמו באתר.
-בכפתור "פרטים נוספים (למומחים)" מופיע ההסבר המלא: איזה ענף נבדק, ולמה התשובה ודאית או לא ודאית.
+בכפתור "פרטים נוספים (למומחים)" שבלשונית מופיע ההסבר המלא: איזה ענף נבדק, ולמה התשובה ודאית או לא ודאית.
 
-ענפי כוהנים ולוויים: כשהענף שלך נמצא בתוך ענף שמשויך לכוהנים או ללוויים לפי האתר "לבית אבותם", מופיעה שורה מתחת לתוצאה. לחיצה עליה פותחת את האתר, ובפירוט (למומחים) מופיעים הגיל והתפוצה של הענף.
+ענפי כוהנים ולוויים: באותה לשונית מופיע גם אם הענף שלך נמצא בתוך ענף שמשויך לכוהנים או ללוויים לפי האתר "לבית אבותם", עם התפוצה והגיל.
+בלשונית "חיפוש בעץ" מופיע המידע הזה במסגרת נפרדת, "שושלות יהודיות", בתחתית התשובה.
 
 זה מידע גנטי על הקו הישיר בלבד (אבא של אבא..., או אמא של אמא...). הוא לא קובע שום דבר מעבר לזה."""),
 ("עדכונים ונתונים", """פעם ביום, כשיש אינטרנט, התוכנה בודקת אם יש גרסה חדשה של התוכנה, של העצים או של רשימות הקבוצות. כשיש, מופיע פס עדכון בראש החלון.
@@ -77,7 +78,7 @@ Y-DNA (paternal line) and mtDNA (maternal line) have the same layout:
 - The branch name in large letters.
 - Below it the age line: when the branch formed, and when the last common ancestor of everyone tested in it lived.
 - The reliability line: green when the data fit the branch without contradictions, orange when something deserves attention, red only for a real problem.
-- Buttons: Jewish groups check, all details, open the branch on YFull and FTDNA, and save to a file.
+- Buttons: all details, open the branch on YFull and FTDNA, and save to a file.
 - The tree version in use is shown at the bottom of the tab.
 
 More in the Y-DNA tab, when a file is open:
@@ -85,15 +86,16 @@ More in the Y-DNA tab, when a file is open:
 - A woman's BAM or CRAM file gets "no Y chromosome in this file", not a branch.
 
 Search the tree: type a mutation name (for example M253), a genomic position or a branch name, and see where it sits on the tree. When a file is open, you also see its state in your sample. Type several branches separated by commas to see their common branch."""),
-("Jewish groups", """The "Check membership in Jewish groups" button checks whether your branch belongs to one of the groups listed on jewishdna.net:
+("Jewish lineages", """All the information on Jewish lineages is in the "Jewish lineages" tab. It checks whether your branch belongs to one of the groups listed on jewishdna.net:
 - Paternal line: the "Avotaynu" (AB) project groups.
 - Maternal line: the JewishDNA groups.
 
 The answer is one of: belongs, may belong, does not belong, or your branch is too old to tell (the groups sit on younger branches that your file does not reach).
 Each group lists the communities of its members (Ashkenazi, Sephardic, Mizrahi and others), as on the site.
-"More details (experts)" shows the full explanation: which branch was checked, and why the answer is or is not certain.
+"More details (experts)" in that tab shows the full explanation: which branch was checked, and why the answer is or is not certain.
 
-Kohen and Levite branches: when your branch is inside a branch linked to Kohanim or Levites on the "Leveitavotam" site, a line appears under the result. Clicking it opens the site; the details (experts) show the age and distribution of the branch.
+Kohen and Levite branches: the same tab shows whether your branch is inside a branch linked to Kohanim or Levites on the "Leveitavotam" site, with its distribution and age.
+In the "Search the tree" tab this information appears in a separate "Jewish lineages" frame at the bottom of the answer.
 
 This is genetic information about the direct line only (father's father..., or mother's mother...). It does not determine anything beyond that."""),
 ("Updates and data", """Once a day, when online, the program checks for a new version of the program, the trees or the group lists. If there is one, an update bar appears at the top of the window.

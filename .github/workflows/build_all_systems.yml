@@ -142,7 +142,7 @@ jobs:
           --add-data cram_assets:cram_assets \
           --add-data assets/app_icon_64.png:assets \
           --icon assets/app_icon.png \
-          --hidden-import tab_mt --hidden-import tab_y --hidden-import help_content \
+          --hidden-import tab_mt --hidden-import tab_y --hidden-import tab_jewish --hidden-import help_content \
           y-mt-dna-analyzer.py
         mkdir -p release
         # ditto שומר על המבנה וההרשאות של אפליקציית Mac בתוך הזיפ
@@ -174,7 +174,7 @@ jobs:
         --add-data cram_assets${{ matrix.sep }}cram_assets \
         --add-data assets/app_icon_64.png${{ matrix.sep }}assets \
         --icon assets/app_icon.ico \
-        --hidden-import tab_mt --hidden-import tab_y --hidden-import help_content
+        --hidden-import tab_mt --hidden-import tab_y --hidden-import tab_jewish --hidden-import help_content
         "
 
         # עכשיו פקודת ייצוא קובץ ההתקנה
@@ -291,7 +291,7 @@ jobs:
         --add-data cram_assets${{ matrix.sep }}cram_assets \
         --add-data assets/app_icon_64.png${{ matrix.sep }}assets \
         --icon assets/app_icon.ico \
-        --hidden-import tab_mt --hidden-import tab_y --hidden-import help_content
+        --hidden-import tab_mt --hidden-import tab_y --hidden-import tab_jewish --hidden-import help_content
         "
 
         # עכשיו פקודת ייצוא קובץ ההתקנה

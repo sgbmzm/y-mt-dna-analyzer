@@ -35,6 +35,10 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - **Fast Y BAM reading** through samtools (same counts as before; falls back to the old reader).
 - **Low coverage:** an extra line "probably also a younger branch (likelihood)", every read weighted by its quality.
 - Everywhere: the result is according to the YFull tree published so far.
+- **"Jewish lineages" tab:** everything about Jewish groups in one place - the Avotaynu groups (paternal), the
+  maternal groups, and the Kohen and Levite branches. The Y-DNA, mtDNA and My results tabs show no group
+  information; the tree search shows it in a separate frame at the bottom. Without the group list files the tab
+  links to the JewishDNA site instead.
 - One daily update check (program, both trees, group lists) with a bar at the top of the window.
 - The tree version appears in both tabs, in About and in every saved report, with a clear note when a newer tree exists.
   Saved reports start with the program version, the date, the tree version and the data quality.

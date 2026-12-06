@@ -185,14 +185,17 @@ def main(keep=None):
     f_home, f_home_in = scroll_tab()
     f_y, f_y_in = scroll_tab()
     f_mt, f_mt_in = scroll_tab()
+    f_jew, f_jew_in = scroll_tab()
     f_search, f_search_in = scroll_tab()
     notebook.add(f_home, text=L("  My results  ", "  התוצאות שלי  "))
     notebook.add(f_y, text=L("  Y-DNA (paternal line)  ", "  Y-DNA (הקו האבהי)  "))
     notebook.add(f_mt, text=L("  mtDNA (maternal line)  ", "  mtDNA (הקו האימהי)  "))
+    notebook.add(f_jew, text=L("  Jewish lineages  ", "  שושלות יהודיות  "))
     notebook.add(f_search, text=L("  Search the tree  ", "  חיפוש בעץ  "))
     if he:  # בעברית הלשוניות מימין לשמאל
         notebook.insert(0, f_y)
         notebook.insert(0, f_mt)
+        notebook.insert(0, f_jew)
         notebook.insert(0, f_search)
 
     parts = {}
@@ -754,6 +757,10 @@ def main(keep=None):
             tk.Label(card, text=L("No result", "אין תוצאה"), fg=ui_style.MUTED, **bg).pack(pady=(18, 22))
 
     def update_home():
+        try:  # הלשונית "שושלות יהודיות" מתעדכנת יחד עם "התוצאות שלי"
+            jewish_tab[0].refresh()
+        except (IndexError, tk.TclError):
+            pass
         for w in f_home_in.winfo_children():
             w.destroy()
         y = {}
@@ -762,8 +769,7 @@ def main(keep=None):
             if last.get("name") and parts["y"].user_loaded:
                 warn = last.get("warning", "")
                 y = {"name": last["name"], "text": warn or last.get("evidence", ""),
-                     "color": ui_style.ORANGE if warn else ui_style.GREEN, "quality": parts["y"].last_quality,
-                     "kl": last.get("kl")}
+                     "color": ui_style.ORANGE if warn else ui_style.GREEN, "quality": parts["y"].last_quality}
             elif last.get("warning") and not last.get("name"):
                 y = {"no_data": last["warning"]}
         mt = parts["mt"]["home"]() if "mt" in parts else {}
@@ -791,11 +797,9 @@ def main(keep=None):
             .grid(row=0, column=0, columnspan=2, pady=(14, 0))
         y_col, mt_col = (1, 0) if he else (0, 1)  # בעברית הקו האבהי מימין
         home_card(y_col, L("Paternal line · Y-DNA", "הקו האבהי · Y-DNA"), y,
-                  L("Check membership in Jewish groups\non the direct paternal line (AB)", "בדיקת השתייכות לקבוצות יהודיות\nבקו האבהי הישיר (AB)"),
-                  lambda: parts["y"].show_avotaynu(), lambda: (notebook.select(f_y), parts["y"].show_details()))
+                  L("Jewish lineages ›", "שושלות יהודיות ›"), lambda: notebook.select(f_jew), lambda: (notebook.select(f_y), parts["y"].show_details()))
         home_card(mt_col, L("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mt,
-                  L("Check membership in Jewish groups\non the direct maternal line (JewishDNA)", "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)"),
-                  lambda: parts["mt"]["groups"](), lambda: (notebook.select(f_mt), parts["mt"]["details"]()))
+                  L("Jewish lineages ›", "שושלות יהודיות ›"), lambda: notebook.select(f_jew), lambda: (notebook.select(f_mt), parts["mt"]["details"]()))
         tk.Label(f_home_in, text=L("Estimates only, according to the YFull trees published so far (a newer tree may give a "
                                    "younger branch). See Help for what the result means.",
                                    "הערכה בלבד, לפי העצים של YFull שפורסמו עד עכשיו (בעץ חדש יותר ייתכן ענף צעיר יותר). "
@@ -818,9 +822,11 @@ def main(keep=None):
         for value, text in (("y", L("Paternal line (Y-DNA)", "קו אבהי (Y-DNA)")), ("mt", L("Maternal line (mtDNA)", "קו אימהי (mtDNA)"))):
             tk.Radiobutton(row, text=text, variable=line, value=value).pack(side=side, padx=6)
         build = tk.StringVar(value="hg38")
+        build_chosen = [False]  # המשתמש בחר hg19/hg38 בעצמו - לא לדרוס לפי הקובץ
         tk.Label(row, text=L("   A position is on:", "   מיקום שמוקלד הוא לפי:"), fg=ui_style.MUTED).pack(side=side, padx=(16, 2))
         for value in ("hg38", "hg19"):
-            tk.Radiobutton(row, text=value, variable=build, value=value).pack(side=side)
+            tk.Radiobutton(row, text=value, variable=build, value=value,
+                           command=lambda: build_chosen.__setitem__(0, True)).pack(side=side)
         row2 = tk.Frame(box)
         row2.pack(anchor=anchor, pady=(6, 0))
         entry = hebrew_ui.entry(tk.Entry(row2, width=34, font=(ui_style.FONT, 12)), he)
@@ -878,9 +884,15 @@ def main(keep=None):
                 if "y" not in parts:
                     return
                 y = parts["y"]
-                if y.user_loaded and y.last_ref_file_info:  # פתוח קובץ: המיקום לפי הרפרנס של הקובץ
+                if y.user_loaded and y.last_ref_file_info and not build_chosen[0]:  # ברירת מחדל: הרפרנס של הקובץ
                     build.set("hg19" if "hg19" in str(y.last_ref_file_info.get("ref", "")) else "hg38")
                 text, found = (y.mrca_text(q), []) if "," in q else y.search_lookup(q, build.get())
+                if "," not in q:  # "שושלות יהודיות": מסגרת נפרדת בתחתית התשובה (נבנית בלשונית שלה)
+                    import tab_jewish
+                    extra, extra_links = tab_jewish.search_section(q, y)
+                    if extra:
+                        text += "\n" + "\n".join(extra)
+                        found = list(found) + extra_links
             else:
                 text, found = (parts["mt"]["search_text"](q) if "mt" in parts else ""), []
             show(text)
@@ -898,6 +910,7 @@ def main(keep=None):
         f_search.focus_entry = entry
 
     build_search()
+    jewish_tab = []  # הלשונית "שושלות יהודיות" (נבנית אחרי ששני החלקים נטענו)
 
     def check_updates(force=False):
         """פעם ביום, ברקע: עץ Y, עץ mtDNA, רשימות הקבוצות והתוכנה. אם יש משהו חדש - שורה אחת בראש החלון"""
@@ -1140,6 +1153,8 @@ def main(keep=None):
         status.say(L("Loading the Y-DNA tree ...", "טוען את העץ של Y-DNA ..."))
         tab_y.build(parent=f_y_in)
         parts["y"] = tab_y
+        import tab_jewish
+        jewish_tab.append(tab_jewish.JewishTab(f_jew_in, parts, he))
         if cram_executable().is_file():  # קריאת BAM של Y מהירה דרך samtools (אותן תוצאות; בלעדיו - בפייתון)
             tab_y._core.SAMTOOLS = str(cram_executable())
         fill_menus()

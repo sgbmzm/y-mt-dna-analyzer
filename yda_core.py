@@ -284,10 +284,15 @@ def find_required_files():
     """
     here = os.path.dirname(os.path.abspath(__file__))
     # תיקיית הנתונים, תוך התוכנה הארוזה (EXE), ליד הקוד, ובתיקיית required_files (כמו במאגר)
-    for base in (yda_dir_path, resource_path(""), here, os.path.join(here, "required_files"),
-                 os.path.join(os.path.abspath("."), "required_files")):
+    bases = (yda_dir_path, resource_path(""), here, os.path.join(here, "required_files"),
+             os.path.join(os.path.abspath("."), "required_files"))
+    for base in bases:
         paths = required_file_paths(lambda name, b=base: os.path.join(b, name))
-        if all(os.path.exists(f) for f in paths.values()):
+        # רשימת קבוצות אבותינו - לא חובה: בלעדיה פשוט אין מידע על הקבוצות (הלשונית "שושלות יהודיות" מפנה לאתר שלהם)
+        if all(os.path.exists(f) for k, f in paths.items() if k != "ab_groups_snp_path"):
+            if not os.path.exists(paths["ab_groups_snp_path"]):
+                paths["ab_groups_snp_path"] = next((os.path.join(b, "ab_groups_snp.csv") for b in bases
+                                                    if b and os.path.exists(os.path.join(b, "ab_groups_snp.csv"))), None)
             return paths
     return None
 
@@ -574,6 +579,8 @@ def ab_jewish_branch(row, yfull_tree_data):
 def load_ab_data(ab_groups_snp_path, yfull_tree_data):
     """טוען מקובץ את הנתונים על קבוצות אבותינו ומוסיף לכל קבוצה את ענפי הצאצאים שלה בעץ הנוכחי"""
     ab_data = []
+    if not ab_groups_snp_path or not os.path.exists(ab_groups_snp_path):
+        return ab_data  # אין רשימת קבוצות
 
     # טעינת כל שורה בקובץ לתוך מילון
     with open(ab_groups_snp_path, newline='', encoding='utf-8') as csvfile:

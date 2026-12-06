@@ -73,6 +73,7 @@ def run_gui(state=None, parent=None, on_result=None):
     import app_lang
     he = app_lang.use(app_lang.LANG or settings.get("lang", "en")) == "he"  # השפה נקבעת בחלון הראשי
     L = app_lang.L
+    _core.REPORT_GROUPS = False  # הקבוצות היהודיות - רק בלשונית "שושלות יהודיות"
 
     root = parent
 
@@ -638,8 +639,7 @@ def run_gui(state=None, parent=None, on_result=None):
                       "בדיקת השתייכות לקבוצות יהודיות\nבקו האימהי הישיר (JewishDNA)")
 
     # שורת הכפתורים מתחת לתוצאה - באותו סדר כמו בלשונית Y: הקבוצות צמוד לתוצאה
-    result_buttons = [
-        tk.Button(root, text=GROUPS_BUTTON, command=show_maternal_groups),
+    result_buttons = [  # הקבוצות היהודיות - בלשונית "שושלות יהודיות"
         tk.Button(root, text=L("Details (for experts)", "פירוט (למומחים)"), command=lambda: notebook.select(f_details)),
         tk.Button(root, text=L("Open in YFull MTree", "פתח ב־YFull MTree"), command=open_yfull),
         tk.Button(root, text=L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), command=open_ftdna),
@@ -647,7 +647,7 @@ def run_gui(state=None, parent=None, on_result=None):
     expert_button = tk.Button(root, text=L("Candidate branches table (experts)", "טבלת ענפים מועמדים (למומחים)"))
 
     def show_result_buttons():  # אותו סידור כמו בלשונית Y-DNA
-        header.show_buttons(result_buttons[:2], result_buttons[2:] + [expert_button])
+        header.show_buttons(result_buttons[:1], result_buttons[1:] + [expert_button])
 
     info = tk.Frame(root)
     info.pack(fill="x", padx=8)
@@ -781,6 +781,7 @@ def run_gui(state=None, parent=None, on_result=None):
 
     api = {"open_paths": open_paths, "choose_file": choose_file, "clear": unload, "is_ready": lambda: bool(g["mtree"]), "state": g,
            "no_data": no_data, "search_text": search_text, "home": lambda: g.get("home") or {}, "groups": show_maternal_groups,
+           "group_info": lambda: _core.mb_groups_window(g["mtree"], g["sample"], g["results"]) if g.get("results") else None,
            "manual_input": manual_input, "toggle_experts": toggle_experts, "experts_shown": lambda: experts_shown[0], "save_report": save_report,
            "save_fasta": save_fasta, "save_hsd": save_hsd, "open_dir": open_dir,
            "update_files": update_required_files, "details": lambda: notebook.select(f_details),

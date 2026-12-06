@@ -2230,6 +2230,7 @@ def uncertain_relevance(mtree, sample, results):
 MB_VERIFIED_RATIO = 0.8
 MB_MIN_FTDNA = 10
 MB_GROUPS_FILE = "mb_groups.csv"
+REPORT_GROUPS = True  # הדוח המלא כולל את הקבוצות היהודיות (בממשק - False)
 MB_GROUPS_URL = "https://jewishdna.net/Mtdna.html"
 # רשימת קבוצות אמותינו נמצאת בקובץ required_files/mb_groups.csv (מקור אחד; מתעדכן גם דרך "בדיקת עדכונים").
 # המשתמש לא עורך אותה: קובץ ישן mtda_mb_groups.csv בתיקיית הנתונים כבר לא נקרא
@@ -3456,7 +3457,7 @@ def plain_summary_segments(mtree, sample, results, include_groups=True, include_
             add(T(f"Possible: {best['name']}  ({pct})", f"אפשרי: {best['name']}  ({pct})"), "maybe")
             add(T(f"Why not certain: it rests on {dec_txt}, which also fit other branches ({comp_txt}).",
                   f"למה לא ודאי: הוא נשען על {dec_txt}, שמתאימות גם לענפים אחרים ({comp_txt})."))
-        for hint in community_hints(mtree, sample, results):
+        for hint in (community_hints(mtree, sample, results) if include_groups else []):  # בממשק: בלשונית "שושלות יהודיות"
             add(hint, "hint")
     add()
 
@@ -3651,8 +3652,9 @@ def full_report(mtree, sample, results):
     if results:
         out.append(node_details(mtree, sample, results[0]["idx"]))
     out.append("")
-    out.append(mb_groups_text(mtree, sample, results, full=True))
-    out.append("")
+    if REPORT_GROUPS:  # בממשק כבוי: הקבוצות היהודיות רק בלשונית "שושלות יהודיות"
+        out.append(mb_groups_text(mtree, sample, results, full=True))
+        out.append("")
     out.append("=" * 30 + " SAMPLE MUTATIONS " + "=" * 30)
     out.append(mutations_text(sample))
     return "\n".join(out)
