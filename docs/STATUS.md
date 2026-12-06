@@ -84,6 +84,21 @@
 - **tk_hebrew_fix** (מאגר נפרד): רעיון לא מפורסם - לזרז את `line_fits` בבדיקת גבולות בבתים לפני החישוב המלא.
   לא נחוץ כרגע (התוכנה כבר לא קוראת לו על כל מילה); אם עושים - גרסה 0.5.3 לפי הכללים של המאגר ההוא.
 
+## Planned (decided 2026-12-06)
+- **30 - Kohen clusters defined only by FTDNA (before release):** test the defining SNP itself (e.g. FTF36387 =
+  chrY:16567397 A>G, from `Msnps_hg38`, offline) instead of "nearest YFull branch". Positive -> inside; negative ->
+  not; not tested in the file -> "your file does not reach deep enough".
+- **31 - Button "Check the branch on the FTDNA Discover tree (internet)" under the Y result (after release):**
+  only on click. Downloads `discover.familytreedna.com/resources/classictree-y/<branch>.json` of the branch already
+  found on YFull (small file; big haplogroups are truncated there), maps the SNP names to positions with
+  `Msnps_hg38`, and goes down while the sample is positive. One extra line: "FTDNA tree: J-FT22684 (2 testers,
+  Ukraine)". Only the branch name is sent, never the file. Not an official API - if it fails: "not available".
+  Check FTDNA's terms of use first.
+- **32 - Private mutations (after release):** VCF and high-coverage BAM: derived positions in reliable Y regions
+  that are not on the YFull tree; mark those that already have a name in `Msnps_hg38` (probably on the FTDNA tree);
+  keep the list and after a tree update say which ones entered the tree.
+- **33 - Reminder to analyze again after a tree update** (VCF / BAM / CRAM, which cover all of Y).
+
 ## Pre-release checklist (1.2.0)
 - [ ] **29 - BAM/CRAM of a woman gets a fake Y branch.** In the 1000 Genomes measurement (`lowcov_measure.yml`)
       NA18939 and NA20502 (~1M reads mis-mapped to chrY, vs ~6M in men) got J-Z8344 / C-F2613, and a different
