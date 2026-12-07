@@ -1,6 +1,6 @@
 # מצב הפרויקט - y-mt-dna-analyzer
 
-עודכן: 2026-12-02. קובץ זה מתאר איפה הפרויקט עומד ומה עוד פתוח, כדי שמי שממשיך (אדם או בינה מלאכותית) לא יתחיל מאפס.
+עודכן: 2026-12-07. קובץ זה מתאר איפה הפרויקט עומד ומה עוד פתוח, כדי שמי שממשיך (אדם או בינה מלאכותית) לא יתחיל מאפס.
 רשימת השינויים לפי גרסה: `CHANGELOG.md`.
 
 ## המאגר
@@ -13,9 +13,9 @@
 - **Releases:**
   - `required_large_files` - קבצי הנתונים הגדולים (עץ YFull ל-Y ול-mtDNA, Msnps_hg38 והגרסה הקודמת שלו).
     מתעדכנים אוטומטית (`update_yfull_tree.yml`, `update_yfull_mtree.yml`, `update_Msnps_hg38.yml`).
-  - `v1.0.0` - הגרסה הרשמית הראשונה (Windows, Linux, Mac). גרסה רשמית לא נדרסת: לבנייה רשמית הבאה מעלים קודם את
-    `APP_VERSION` ב-`app_version.py`.
-  - `auto-build` - בנייה לא רשמית (Windows, Linux), כל בנייה מחליפה את הקודמת. ייווצר בבנייה הלא רשמית הראשונה.
+  - `vX.Y.Z` - גרסאות רשמיות (Windows, Linux, Mac, Android). גרסה רשמית לא נדרסת: לבנייה רשמית הבאה מעלים קודם את
+    `APP_VERSION` ב-`app_version.py`. הגרסה האחרונה: `releases/latest`.
+  - `auto-build` - בנייה לא רשמית (Windows, Linux), כל בנייה מחליפה את הקודמת.
 - **בנייה:** `build_all_systems.yml` (official = true / false), `build_android.yml` (APK). לא מריצים בנייה בלי
   שהמשתמש ביקש.
 
@@ -49,14 +49,15 @@
   הייחוס נבדק לפי MD5. אין אפליקציה או ענף נפרדים ("Plus" מוזג ל־main). קבוצות היהודיות בחלון נפרד; תנאי השימוש - פס בראש החלון.
   רצף ייחוס חסר: הורדה מ־EBI רק אחרי הודעה ואישור (נשלח רק ה־MD5); לכן לאנדרואיד יש הרשאת אינטרנט.
 
-- **קבוצות אבותינו / אמותינו - בחלון נפרד, בכפתור צמוד לתוצאה (לא במסך הראשי).** הסיבה: לחלק מהמשתמשים הקבוצות
-  לא מעניינות, והתוצאה הראשית צריכה להישאר נקייה. לא להחזיר אותן למסך הראשי.
+- **שושלות יהודיות (קבוצות אבותינו / אמותינו, ענפי כוהנים ולוויים) - בלשונית נפרדת בלבד**, לא במסך "התוצאות שלי"
+  ולא בלשוניות של Y / mtDNA. הסיבה: לחלק מהמשתמשים זה לא מעניין, והתוצאה הראשית צריכה להישאר נקייה.
+  רשימות הקבוצות של JewishDNA לא מופצות עם התוכנה; בלעדיהן - קישורים לאתר.
 - **מבנה הלשוניות:** התוצאה למעלה, מתחתיה שורת כפתורים אחידה בשתי הלשוניות (הקבוצות ראשון), פרטים טכניים בצד / בקטן.
   מה שלמומחים (טבלת הענפים המועמדים) - נפתח בכפתור. משתמש פשוט רואה תוצאה; מי שמבין - מוצא הכל בלחיצה.
 - **שפה:** בפתיחה הראשונה - שפת מערכת ההפעלה; אחר כך מה שהמשתמש בחר.
 
-- **אנדרואיד מוקפא (החלטה מ־5.12.2026):** לא מקדמים את אפליקציית האנדרואיד עד שהתוכנה למחשב תסתיים ותהיה יציבה.
-  עד אז לא מפרסמים גרסה חדשה של האנדרואיד. מנועי החישוב משותפים, אבל המסכים והניסוחים של אנדרואיד עדיין ישנים.
+- **אנדרואיד (מ־1.2.1):** מתקדם יחד עם התוכנה למחשב, ומטרתו להיות ברמה שלה (ראה "Now" למטה).
+  מנועי החישוב משותפים; המסכים כתובים בנפרד (Kotlin).
 
 ## מה נבדק ואיך
 - `tests/freeze_timing.py` - מדידה איזה שלב עוצר את החלון (קובץ 23andMe מלאכותי, ונתונים בגודל BAM גדול). רץ גם
@@ -84,30 +85,25 @@
 - **tk_hebrew_fix** (מאגר נפרד): רעיון לא מפורסם - לזרז את `line_fits` בבדיקת גבולות בבתים לפני החישוב המלא.
   לא נחוץ כרגע (התוכנה כבר לא קוראת לו על כל מילה); אם עושים - גרסה 0.5.3 לפי הכללים של המאגר ההוא.
 
-## Planned (decided 2026-12-06)
-- **30 - Kohen clusters defined only by FTDNA (before release):** test the defining SNP itself (e.g. FTF36387 =
-  chrY:16567397 A>G, from `Msnps_hg38`, offline) instead of "nearest YFull branch". Positive -> inside; negative ->
-  not; not tested in the file -> "your file does not reach deep enough".
-- **31 - Button "Check the branch on the FTDNA Discover tree (internet)" under the Y result (after release):**
-  only on click. Downloads `discover.familytreedna.com/resources/classictree-y/<branch>.json` of the branch already
-  found on YFull (small file; big haplogroups are truncated there), maps the SNP names to positions with
-  `Msnps_hg38`, and goes down while the sample is positive. One extra line: "FTDNA tree: J-FT22684 (2 testers,
-  Ukraine)". Only the branch name is sent, never the file. Not an official API - if it fails: "not available".
-  Check FTDNA's terms of use first.
-- **32 - Private mutations (after release):** VCF and high-coverage BAM: derived positions in reliable Y regions
-  that are not on the YFull tree; mark those that already have a name in `Msnps_hg38` (probably on the FTDNA tree);
-  keep the list and after a tree update say which ones entered the tree.
+## Done
+- 1.2.0 (2026-12-06): first public version - Windows, Linux, Mac. 1.2.1: Android (Jewish lineages tab, mtDNA search).
+  1.2.2: "My results" without the Jewish lineages button.
+- Kohen clusters defined only by FTDNA: checked by the defining SNP itself.
+- Woman's BAM/CRAM recognized (no Y). BAM reading through samtools (same counts, faster).
 
-## Pre-release checklist (1.2.0)
-- [ ] **29 - BAM/CRAM of a woman gets a fake Y branch.** In the 1000 Genomes measurement (`lowcov_measure.yml`)
-      NA18939 and NA20502 (~1M reads mis-mapped to chrY, vs ~6M in men) got J-Z8344 / C-F2613, and a different
-      branch in every downsampling. Fix: count reads in the male-specific (X-degenerate) regions of Y; almost none ->
-      "no Y in the file (probably a woman's file)". Then re-run a short measurement: the 2 women at full coverage,
-      3 men at full and 1% (~15-20 minutes).
-- [ ] Windows at 125% and 150% display scaling: nothing cut off (tabs, buttons, groups window, Help).
-- [ ] Mac build opens and analyzes a file (test_mac.yml).
-- [ ] The owner's real files: 23andMe / MyHeritage chip, Big Y VCF, WGS BAM and CRAM - same results as before.
-- [ ] `tests/results_check.py` prints "results unchanged".
-- [ ] English UI pass: no Hebrew-only or English-only messages.
-- [ ] README screenshots match the current window.
-- [ ] Official build only after the owner says to publish (desktop only; Android stays frozen).
+## Now - version 1.2.3 (Android at the level of the computer version)
+- [ ] 1. Android: About, with the data sources (YFull CC BY 4.0, YBrowse, JewishDNA, Leveitavotam).
+- [ ] 2. Android: a menu like the computer (File / Tools / Data & settings / Help). One "Open DNA file" button that
+      also takes CRAM (+ a note: choosing the CRAI too is faster); "Save extracted BAM" moves to the File menu.
+- [ ] 3. Android: a "My results" tab (both lines side by side, the file source).
+- [ ] 4. Android: one "Search the tree" screen for Y and mtDNA, like the computer (Y search moves to the shared code).
+- [ ] 5. Android: "Add a data file" (group lists, private mtDNA database).
+- [ ] 6. Android: Help, saving reports (Y branches, mtDNA report, FASTA, HSD), "Clear the sample", error log (share).
+- [ ] 7. Android: the expert details the same as the computer; a "new version" notice.
+- [ ] 8. Computer: "Type Y-DNA SNPs" (File menu), a new input like typed mtDNA. Android: the candidate branches list
+      instead of "Next result".
+- [ ] 9. Emulator check with screenshots, `tests/results_check.py`, official build 1.2.3.
+
+## Later
+- Windows at 125% and 150% display scaling; the owner's real files (chip, Big Y VCF, WGS BAM / CRAM).
+- Sanger (.ab1) files: a note that they cover only a small part of the mtDNA.
