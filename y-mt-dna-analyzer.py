@@ -751,7 +751,6 @@ def main(keep=None):
             row = tk.Frame(card, **bg)
             row.pack(pady=(4, 16))
             side = "right" if he else "left"
-            tk.Button(row, text=groups_text, command=groups, justify="center").pack(side=side, padx=4)
             tk.Button(row, text=L("All details", "לכל הפרטים"), command=details).pack(side=side, padx=4)
         elif info.get("no_data"):
             tk.Label(card, text=info["no_data"], font=ui_style.BODY_BOLD, fg=ui_style.ORANGE, wraplength=420,
@@ -800,9 +799,9 @@ def main(keep=None):
             .grid(row=0, column=0, columnspan=2, pady=(14, 0))
         y_col, mt_col = (1, 0) if he else (0, 1)  # בעברית הקו האבהי מימין
         home_card(y_col, L("Paternal line · Y-DNA", "הקו האבהי · Y-DNA"), y,
-                  L("Jewish lineages ›", "שושלות יהודיות ›"), lambda: notebook.select(f_jew), lambda: (notebook.select(f_y), parts["y"].show_details()))
+                  None, None, lambda: (notebook.select(f_y), parts["y"].show_details()))
         home_card(mt_col, L("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mt,
-                  L("Jewish lineages ›", "שושלות יהודיות ›"), lambda: notebook.select(f_jew), lambda: (notebook.select(f_mt), parts["mt"]["details"]()))
+                  None, None, lambda: (notebook.select(f_mt), parts["mt"]["details"]()))
         tk.Label(f_home_in, text=L("Estimates only, according to the YFull trees published so far (a newer tree may give a "
                                    "younger branch). See Help for what the result means.",
                                    "הערכה בלבד, לפי העצים של YFull שפורסמו עד עכשיו (בעץ חדש יותר ייתכן ענף צעיר יותר). "

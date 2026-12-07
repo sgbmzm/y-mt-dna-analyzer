@@ -11,6 +11,9 @@ A result can be reproduced with: program version + YTree version + MTree version
 ## Planned / open
 The current state of the project and the open items: `docs/STATUS.md`.
 
+## 1.2.2
+- "My results" shows only the two results and "All details"; Jewish lineage information is in its own tab.
+
 ## 1.2.1 - Android
 - **Android** at the level of the computer version: a "Jewish lineages" tab (paternal and maternal groups with
   "More details (experts)" opening in place, Kohen and Levite branches from Leveitavotam), mtDNA tree search,
