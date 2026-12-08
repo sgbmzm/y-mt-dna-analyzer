@@ -132,7 +132,7 @@
       (choose one to show it), and the experts items of the computer's Tools menu.)
 - [x] 9. Emulator check with screenshots, `tests/results_check.py`, official build 1.2.3.
   - 2026-12-08: emulator check passed (run 48020470375): My results, Search the tree for Y and mtDNA, file, SNPs, Jewish lineages; no errors in logcat. `results_check` - results unchanged. Left: official build 1.2.3.
-  - 2026-12-08: after the fixes list - emulator check again (no errors), Windows GUI test incl. "Type Y-DNA SNPs", official build v1.2.3 for all systems (`build_all_systems.yml` + `build_android.yml`, official=true). Not tried by hand: typed mtDNA ranges and the Cancel button on a real phone.
+  - 2026-12-08: after the fixes list - emulator check again (no errors), Windows GUI test incl. "Type Y-DNA SNPs", official build v1.2.3 for all systems (`build_all_systems.yml` + `build_android.yml`, official=true). Released: https://github.com/sgbmzm/y-mt-dna-analyzer/releases/tag/v1.2.3 (Windows x3, Linux x2, Mac, Android). The first Android run stopped on a bug in `build_android.yml` (a release that did not exist yet = "already released") - fixed, and run again. Not tried by hand: typed mtDNA ranges and the Cancel button on a real phone.
 
 ## Later
 - Windows at 125% and 150% display scaling; the owner's real files (chip, Big Y VCF, WGS BAM / CRAM).
