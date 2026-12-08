@@ -6,6 +6,12 @@ import traceback
 
 _s = {}               # מצב: m, dir, paths, tree, ab, ref_key, reference, user, clades, idx ...
 _progress = [""]      # טקסט ההתקדמות, האפליקציה קוראת אותו כל שנייה בזמן חישוב ארוך
+_samtools = [None]    # samtools של האפליקציה (libymt_samtools.so) - רק לשורה "כנראה גם ענף צעיר יותר" (BAM בכיסוי נמוך)
+
+
+def set_samtools(path):
+    _samtools[0] = path if path and os.path.exists(path) else None
+    return "ok"
 
 
 def progress():
@@ -87,7 +93,24 @@ def _result(lang, idx):
         text = r["warning"] + "\n\n" + text
     if r["has_tie"]:
         text += m.more_result_warning()
+    deeper = ""
+    if idx == 0 and user is not None and user.is_bam and _samtools[0]:
+        try:  # כיסוי נמוך: "כנראה גם ענף צעיר יותר" לפי סבירות - כמו במחשב (שורה נוספת; התוצאה הראשית לא משתנה)
+            _set_progress(_he(lang, "Checking younger branches ...", "בודק ענפים צעירים יותר ..."))
+            found = m.likely_deeper(user.file_path, user.file_info.get("y_name"), r["name"], tree, _s.get("reference"),
+                                    executable=_samtools[0])
+            if found:
+                deeper = _he(lang, f"Probably also a younger branch: {found[0]} (likelihood about {found[1]:.0%})",
+                             f"כנראה גם ענף צעיר יותר: {found[0]} (סבירות כ־{found[1]:.0%})")
+        except Exception as e:
+            print("likely deeper:", e)
     return {"ok": True, "clade": r["name"] + ("*" if r.get("paragroup") else ""), "category": r.get("ab_category") or "",
+            "formed": str(r.get("formed") or ""), "tmrca": str(r.get("tmrca") or ""), "deeper": deeper,
+            # "ענפים מועמדים (למומחים)" - כמו הלשונית הפנימית במחשב: כל הענפים שחזרו מ-yclade
+            "candidates_text": m.clades_report_text(
+                (user.display_name or os.path.basename(user.file_path)) if user is not None else "",
+                ((_s.get("ref_key") or ("",))[0] or "") if user is not None else "",
+                _s.get("snp_string", ""), clades, getattr(tree, "version", "")),
             "headline": r.get("headline") or r.get("verdict", ""),
             "warning": r.get("warning", ""), "warning_level": r.get("warning_level", ""),
             "evidence": r.get("evidence", ""), "brief": r.get("details", ""),

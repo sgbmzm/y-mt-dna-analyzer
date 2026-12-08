@@ -22,6 +22,9 @@ The current state of the project and the open items: `docs/STATUS.md`.
   by their content; "Added data files" shows and removes them.
 - Android: Help (the same text as the computer), saving the reports (Y branches, full mtDNA report, FASTA, HSD) like the
   File menu of the computer, "Clear the sample", and an error log that can be sent to the developer.
+- Android: the result screens like the computer: the age line, the data quality, "probably also a younger branch"
+  (low-coverage BAM), the expert tabs (Y: candidate branches; mtDNA: sample mutations). A notice when a new version
+  is available (checked once a day; only the version number is read).
 
 ## 1.2.2
 - "My results" shows only the two results and "All details"; Jewish lineage information is in its own tab.

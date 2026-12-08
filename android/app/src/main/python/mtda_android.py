@@ -57,6 +57,8 @@ def analyze(files_dir, lang, paths_json, mutations, coverage):
             note = m.broad_note(mtree, sample, results)
             if note:
                 out["maybe"] = note
+            ex = mtree.extra[safe["idx"]] if safe.get("idx") is not None and safe["idx"] < len(mtree.extra) else {}
+            out["formed"], out["tmrca"] = str(ex.get("formed") or ""), str(ex.get("tmrca") or "")  # שורת הגיל
             out["yfull"] = m.yfull_mtree_link(safe["name"])
             out["ftdna"] = m.ftdna_branch(mtree, safe["idx"])[1] or ""
         out["summary"] = m.plain_summary_segments(mtree, sample, results)
@@ -64,6 +66,7 @@ def analyze(files_dir, lang, paths_json, mutations, coverage):
             [[m.T("The population summary is not available. ", "סיכום האוכלוסיות לא זמין. ") + m.POPULATION_LOAD_ERROR, ""]]
         out["own"] = m.private_segments(sample, files_dir)
         out["details"] = m.full_report(mtree, sample, results)
+        out["mutations"] = m.mutations_text(sample)  # "המוטציות בדגימה" - כמו במחשב
         out["candidates"] = [[r["name"], f"{r['score']:.4f}", f"{r['found']}/{r['expected']}"] for r in results]
         return json.dumps(out, ensure_ascii=False)
     except Exception as e:

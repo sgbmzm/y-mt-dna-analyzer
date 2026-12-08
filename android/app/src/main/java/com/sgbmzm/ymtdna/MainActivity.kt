@@ -59,6 +59,8 @@ class MainActivity : Activity() {
     private lateinit var mtPanel: LinearLayout
     private lateinit var jewPanel: ScrollView
     private lateinit var homePanel: ScrollView
+    private lateinit var updateBar: TextView
+    private var newVersion: String? = null
     private lateinit var lineButtons: Map<Int, Button>
     private var line = 3  // 0 = Y-DNA, 1 = mtDNA, 2 = שושלות יהודיות, 3 = התוצאות שלי (הלשונית הראשונה, כמו במחשב)
     private val pathNames = mutableMapOf<String, String>()  // קובץ זמני -> השם שהמשתמש בחר (BAM שחולץ מ-CRAM)
@@ -84,6 +86,11 @@ class MainActivity : Activity() {
         status(t("Preparing the data files ...", "מכין את קבצי הנתונים ..."), Color.BLUE)
         thread {
             copyRequiredFiles()
+            // samtools של האפליקציה - לשורה "כנראה גם ענף צעיר יותר" ב-BAM בכיסוי נמוך (כמו במחשב)
+            runCatching {
+                Python.getInstance().getModule("yda_android")
+                    .callAttr("set_samtools", File(applicationInfo.nativeLibraryDir, "libymt_samtools.so").path)
+            }
             main.post {
                 status(t("Ready. Open a DNA file.", "מוכן. פתח קובץ DNA."), Color.rgb(0, 120, 0))
                 // לבדיקה אוטומטית (adb)
@@ -96,6 +103,7 @@ class MainActivity : Activity() {
                     showLine(1); mt.analyze(emptyList(), it, intent.getStringExtra("test_coverage") ?: "listed")
                 }
                 if (testMt) showLine(1)
+                if (intent.getStringExtra("test_lang") == null) checkNewVersion(force = false)
                 // לבדיקה: "חיפוש בעץ" עם שאילתה (test_search_line: y / mt)
                 intent.getStringExtra("test_search")?.let { search.open(it, intent.getStringExtra("test_search_line") ?: "y") }
             }
@@ -229,6 +237,14 @@ class MainActivity : Activity() {
             top.addView(button("$name ▾") {}.apply { setOnClickListener { menu(this, key) } })
         }
         root.addView(HorizontalScrollView(this).apply { addView(top) })
+        // הודעה על גרסה חדשה (כמו השורה שבראש החלון במחשב). מוסתרת כשאין
+        updateBar = TextView(this).apply {
+            textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(31, 79, 160)); setPadding(dp(10), dp(6), dp(10), dp(6))
+            visibility = View.GONE
+        }
+        root.addView(updateBar)
+        newVersion?.let { showUpdateBar(it) }
 
         val lines = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         lineButtons = listOf(3 to t("My results", "התוצאות שלי"), 0 to t("Y-DNA (paternal)", "Y-DNA (אבהי)"),
@@ -298,6 +314,8 @@ class MainActivity : Activity() {
             Item(t("Add a data file (Jewish groups lists, private mtDNA database)...",
                    "הוסף קובץ נתונים (רשימות קבוצות יהודיות, מאגר mtDNA פרטי)...")) { pick(REQ_DB) },
             Item(t("Added data files...", "קבצי נתונים שנוספו...")) { addedDataFiles() },
+            null,
+            Item(t("Check for a new version", "בדיקת גרסה חדשה")) { checkNewVersion(force = true) },
             null,
             Item(if (he) "English" else "עברית") { switchLanguage() })
         else -> listOf(
@@ -667,6 +685,67 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---------- גרסה חדשה: פעם ביום, ברקע - כמו במחשב (updates.py). נקרא רק מספר הגרסה האחרונה מ-GitHub,
+    // ורק גרסה שיש בה אפליקציית אנדרואיד. שום מידע מהמשתמש לא נשלח ----------
+    private val RELEASES_API = "https://api.github.com/repos/sgbmzm/y-mt-dna-analyzer/releases/latest"
+    private val DOWNLOAD_PAGE = "https://github.com/sgbmzm/y-mt-dna-analyzer/releases/latest"
+
+    private fun versionTuple(text: String): List<Int> =
+        Regex("\\d+(\\.\\d+)*").find(text)?.value?.split(".")?.map { it.toInt() } ?: emptyList()
+
+    private fun newer(a: List<Int>, b: List<Int>): Boolean {
+        for (k in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(k) { 0 }; val y = b.getOrElse(k) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    private fun checkNewVersion(force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && now - prefs.getLong("update_checked", 0L) < 24L * 3600 * 1000) {
+            prefs.getString("update_found", null)?.let { showUpdateBar(it) }  // מה שנמצא בבדיקה הקודמת
+            return
+        }
+        if (force) status(t("Checking for a new version ...", "בודק אם יש גרסה חדשה ..."), Color.BLUE)
+        thread {
+            val found: String? = try {
+                val c = java.net.URL(RELEASES_API).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 15000; c.readTimeout = 20000
+                c.setRequestProperty("User-Agent", "y-mt-dna-analyzer")
+                c.setRequestProperty("Accept", "application/vnd.github+json")
+                val release = try { JSONObject(c.inputStream.bufferedReader().use { it.readText() }) } finally { c.disconnect() }
+                val tag = release.optString("tag_name")
+                val assets = release.optJSONArray("assets") ?: JSONArray()
+                val hasApk = (0 until assets.length()).any { assets.getJSONObject(it).optString("name").startsWith("y-mt-dna-analyzer_android") }
+                val mine = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+                prefs.edit().putLong("update_checked", now).apply()
+                (if (hasApk && newer(versionTuple(tag), versionTuple(mine))) tag.removePrefix("v") else null)
+                    .also { prefs.edit().putString("update_found", it).apply() }
+            } catch (e: Exception) {
+                main.post { if (force) status(t("Could not check (no internet?).", "לא הצלחתי לבדוק (אין אינטרנט?)."), Color.RED) }
+                return@thread
+            }
+            main.post {
+                if (found != null) showUpdateBar(found)
+                else if (force) status(t("You have the latest version.", "יש לך את הגרסה האחרונה."), Color.rgb(0, 120, 0))
+            }
+        }
+    }
+
+    private fun showUpdateBar(version: String) {
+        newVersion = version
+        updateBar.text = t("A new version is available: $version  -  tap to download   ✕", "יש גרסה חדשה: $version  -  הקש להורדה   ✕")
+        updateBar.visibility = View.VISIBLE
+        updateBar.setOnClickListener {
+            AlertDialog.Builder(this).setTitle(t("New version", "גרסה חדשה"))
+                .setMessage(t("Version $version is available. Open the download page?", "גרסה $version זמינה. לפתוח את דף ההורדה?"))
+                .setPositiveButton(t("Open", "פתח")) { _, _ -> openUrl(DOWNLOAD_PAGE) }
+                .setNeutralButton(t("Hide", "הסתר")) { _, _ -> updateBar.visibility = View.GONE; newVersion = null }
+                .setNegativeButton(t("Close", "סגור"), null).show()
+        }
+    }
+
     // ---------- שמירת דוחות (כמו בתפריט "קובץ" במחשב): הטקסט מפייתון, והמשתמש בוחר איפה לשמור ----------
     private fun saveText(make: () -> String) {
         runPython(t("Preparing the file ...", "מכין את הקובץ ..."), call = make) { r ->
@@ -851,8 +930,9 @@ class MainActivity : Activity() {
         val text = t(
             "Y-mt DNA Analyzer $ver (Android)\nBy Dr. Simcha-Gershon Bohrer (PhD)\n\n" +
             "Finds the branch of the direct paternal line (Y-DNA) and of the direct maternal line (mtDNA) from a DNA file.\n\n" +
-            "Privacy: everything is calculated on the phone. The app uses the internet only - after you agree - to download " +
-            "a missing reference sequence for a CRAM file (only its MD5 identifier is sent). Nothing from your DNA file is sent.\n\n" +
+            "Privacy: everything is calculated on the phone. The app uses the internet only to check once a day for a new " +
+            "version (only the version number is read), and - only after you agree - to download a missing reference " +
+            "sequence for a CRAM file (only its MD5 identifier is sent). Nothing from your DNA file is sent.\n\n" +
             "Data sources:\n" +
             "- YTree and MTree © YFull (https://github.com/YFullTeam), licensed under CC BY 4.0 " +
             "(https://creativecommons.org/licenses/by/4.0/). The trees are used as published, converted to the app's format.\n" +
@@ -865,8 +945,8 @@ class MainActivity : Activity() {
             "The results are estimates only. Use at your own risk.",
             "Y-mt DNA Analyzer $ver (אנדרואיד)\nמאת ד\"ר שמחה־גרשון בורר\n\n" +
             "האפליקציה מוצאת את הענף בקו האבהי הישיר (Y-DNA) ובקו האימהי הישיר (mtDNA) מתוך קובץ דנ״א.\n\n" +
-            "פרטיות: הכל מחושב בטלפון. האפליקציה משתמשת באינטרנט רק באישורך – כדי להוריד רצף ייחוס חסר לקובץ CRAM " +
-            "(נשלח רק המזהה MD5 שלו). שום מידע מקובץ הדנ״א שלך לא נשלח.\n\n" +
+            "פרטיות: הכל מחושב בטלפון. האפליקציה משתמשת באינטרנט רק כדי לבדוק פעם ביום אם יש גרסה חדשה (נקרא רק מספר " +
+            "הגרסה), ורק באישורך – כדי להוריד רצף ייחוס חסר לקובץ CRAM (נשלח רק המזהה MD5 שלו). שום מידע מקובץ הדנ״א שלך לא נשלח.\n\n" +
             "מקורות הנתונים:\n" +
             "- העצים YTree ו־MTree © YFull ‏(https://github.com/YFullTeam), ברישיון CC BY 4.0 " +
             "(https://creativecommons.org/licenses/by/4.0/). העצים משמשים כפי שפורסמו, אחרי המרה לפורמט של האפליקציה.\n" +
@@ -917,6 +997,28 @@ class MainActivity : Activity() {
         }
     }
 
+    /** שורת הגיל, כמו במחשב (ui_parts.set_age): מתי הענף נוצר, ומתי חי האב / האם המשותפים האחרונים */
+    private fun ageText(formed: String, common: String, maternal: Boolean): String {
+        val bad = listOf("", "?", "None", "Unknown", "null")
+        val parts = mutableListOf<String>()
+        if (formed !in bad) parts.add(t("The branch formed about $formed years ago", "הענף נוצר לפני כ־$formed שנה"))
+        if (common !in bad) parts.add(if (he) "${if (maternal) "האם המשותפת האחרונה" else "האב המשותף האחרון"} של כל מי שנבדק בו חי${if (maternal) "תה" else ""} לפני כ־$common שנה"
+                                      else "${if (maternal) "the most recent common maternal ancestor" else "the most recent common paternal ancestor"} of everyone tested in it lived about $common years ago")
+        val text = parts.joinToString(" · ")
+        return if (he) text else text.replaceFirstChar { it.uppercase() }
+    }
+
+    private fun qualityColor(level: String) = when (level) {
+        "low" -> Color.rgb(192, 88, 0); "medium" -> Color.rgb(31, 79, 160); "good" -> green; else -> Color.DKGRAY
+    }
+
+    /** איכות הנתונים (רמה, טקסט) בשורה צבעונית; ריק - השורה מוסתרת */
+    private fun showQuality(view: TextView, quality: JSONArray?) {
+        if (quality != null && quality.length() == 2) {
+            view.text = quality.getString(1); view.setTextColor(qualityColor(quality.getString(0))); view.visibility = View.VISIBLE
+        } else { view.text = ""; view.visibility = View.GONE }
+    }
+
     private fun openUrl(url: String) {
         if (url.isEmpty()) toast(t("No result yet", "אין עדיין תוצאה"))
         else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -937,6 +1039,10 @@ class MainActivity : Activity() {
         private lateinit var infoView: TextView
         private lateinit var bodyView: TextView
         private lateinit var bodyScroll: ScrollView
+        private lateinit var ageView: TextView
+        private lateinit var qualityView: TextView
+        private val detailTabs = mutableListOf<Button>()
+        private var detailTab = 0
         private var last: JSONObject? = null
         var noYNote = ""  // למה אין תוצאה בקו האבהי (קובץ של אישה, מוטציות מיטו שהוקלדו ...)
         var source = ""   // מאיפה התוצאה: שם הקובץ, או TYPED
@@ -957,8 +1063,16 @@ class MainActivity : Activity() {
             warningView = TextView(this@MainActivity).apply { textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(Color.RED) }
             briefView = TextView(this@MainActivity).apply { textSize = 13f; setTextColor(Color.DKGRAY) }
             infoView = TextView(this@MainActivity).apply { textSize = 13f }
-            panel.addView(cladeView); panel.addView(headlineView); panel.addView(evidenceView); panel.addView(warningView)
-            panel.addView(briefView); panel.addView(infoView)
+            ageView = TextView(this@MainActivity).apply { textSize = 13f; setTextColor(Color.DKGRAY) }
+            qualityView = TextView(this@MainActivity).apply { textSize = 13f }
+            panel.addView(cladeView); panel.addView(ageView); panel.addView(headlineView); panel.addView(evidenceView); panel.addView(warningView)
+            panel.addView(qualityView); panel.addView(briefView); panel.addView(infoView)
+            // כמו במחשב: לשוניות פנימיות מתחת לתוצאה - "פירוט (למומחים)" ו"ענפים מועמדים (למומחים)"
+            val tabs = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            detailTabs.clear()
+            listOf(t("Details (for experts)", "פירוט (למומחים)"), t("Candidate branches (experts)", "ענפים מועמדים (למומחים)"))
+                .forEachIndexed { i, n -> button(n) { showDetailTab(i) }.also { detailTabs.add(it); tabs.addView(it) } }
+            panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(tabs) })
             // כל הפרטים: טקסט רגיל (לא מונוספייס) ובכיוון של השפה - הפרטים כתובים בעברית כשהאפליקציה בעברית
             bodyView = TextView(this@MainActivity).apply {
                 textSize = 14f; setTextIsSelectable(true)
@@ -979,6 +1093,7 @@ class MainActivity : Activity() {
             source = ""
             cladeView.text = ""; headlineView.text = ""; bodyView.text = ""
             evidenceView.text = ""; warningView.text = ""; briefView.text = ""
+            ageView.text = ""; showQuality(qualityView, null)
             infoView.text = note; infoView.setTextColor(Color.RED)
             try { py.callAttr("clear_file") } catch (e: Throwable) {}
         }
@@ -1070,17 +1185,33 @@ class MainActivity : Activity() {
             // שורה ריקה לא תופסת מקום
             for (v in listOf(evidenceView, warningView)) v.visibility = if (v.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             warningView.setTextColor(if (r.optString("warning_level") == "orange") Color.rgb(192, 88, 0) else Color.RED)
-            briefView.text = r.optString("brief")
+            // כמו במחשב: "כנראה גם ענף צעיר יותר" (BAM בכיסוי נמוך) לפני ההסבר הקצר
+            briefView.text = listOf(r.optString("deeper"), r.optString("brief")).filter { it.isNotEmpty() }.joinToString("\n")
             briefView.visibility = if (briefView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            ageView.text = ageText(r.optString("formed"), r.optString("tmrca"), false)
+            showQuality(qualityView, r.optJSONArray("quality"))
             val count = r.optInt("count")
             infoView.text = if (count > 0) t("Result ${r.optInt("index")} of $count", "תוצאה ${r.optInt("index")} מתוך $count") +
                 (if (r.optBoolean("has_tie")) t("  -  another result has the same score!", "  -  לתוצאה נוספת יש אותו ציון!") else "")
                 else ""
             infoView.setTextColor(if (r.optBoolean("has_tie")) Color.RED else Color.DKGRAY)
             status(t("Y-DNA: done.", "Y-DNA: הסתיים."), Color.rgb(0, 120, 0))
-            val file = r.optString("file")
-            // כל הפרטים (כמו החלון "כל הפרטים של התוצאה" במחשב), מסודרים בפרקים
-            bodyView.text = r.optString("text") + if (file.isNotEmpty()) "\n\n$file" else ""
+            showDetailTab(0)
+        }
+
+        /** 0: הפירוט (כמו "כל הפרטים" במחשב, מסודר בפרקים), 1: כל הענפים שחזרו מ-yclade */
+        private fun showDetailTab(i: Int) {
+            detailTab = i
+            detailTabs.forEachIndexed { k, b -> b.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL) }
+            val r = last ?: return
+            if (i == 0) {
+                val file = r.optString("file")
+                bodyView.typeface = Typeface.DEFAULT; bodyView.textSize = 14f
+                bodyView.text = r.optString("text") + if (file.isNotEmpty()) "\n\n$file" else ""
+            } else {
+                bodyView.typeface = Typeface.MONOSPACE; bodyView.textSize = 11f
+                bodyView.text = r.optString("candidates_text")
+            }
             bodyScroll.scrollTo(0, 0)
         }
 
@@ -1119,6 +1250,8 @@ class MainActivity : Activity() {
         private lateinit var infoView: TextView
         private lateinit var bodyView: TextView
         private lateinit var bodyScroll: ScrollView
+        private lateinit var ageView: TextView
+        private lateinit var qualityView: TextView
         private val tabButtons = mutableListOf<Button>()
         private var last: JSONObject? = null
         private var lastInput: Triple<List<String>, String, String>? = null
@@ -1135,11 +1268,15 @@ class MainActivity : Activity() {
             resultView = TextView(this@MainActivity).apply { textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green) }
             maybeView = TextView(this@MainActivity).apply { textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.rgb(31, 79, 160)) }
             infoView = TextView(this@MainActivity).apply { textSize = 13f }
-            panel.addView(resultView); panel.addView(maybeView); panel.addView(infoView)
+            ageView = TextView(this@MainActivity).apply { textSize = 13f; setTextColor(Color.DKGRAY) }
+            qualityView = TextView(this@MainActivity).apply { textSize = 13f }
+            panel.addView(resultView); panel.addView(ageView); panel.addView(maybeView); panel.addView(qualityView); panel.addView(infoView)
             val tabs = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
             tabButtons.clear()
-            listOf(t("Summary", "תקציר"), t("Branch population", "אוכלוסיית הענף"), t("Your sequence", "הרצף שלך"),
-                   t("Details", "פירוט"), t("Candidates", "מועמדים")).forEachIndexed { i, n ->
+            // הלשוניות של המחשב, באותו סדר; טבלת הענפים המועמדים (למומחים) בסוף
+            listOf(t("Summary", "תקציר"), t("Details (for experts)", "פירוט (למומחים)"), t("Sample mutations", "המוטציות בדגימה"),
+                   t("Branch population", "אוכלוסיית הענף"), t("Your sequence", "הרצף שלך"),
+                   t("Candidate branches (experts)", "ענפים מועמדים (למומחים)")).forEachIndexed { i, n ->
                 button(n) { showTab(i) }.also { tabButtons.add(it); tabs.addView(it) }
             }
             panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(tabs) })
@@ -1159,7 +1296,8 @@ class MainActivity : Activity() {
             last = null
             lastInput = null
             source = ""
-            for (view in listOf(resultView, maybeView, infoView, bodyView)) view.text = ""
+            for (view in listOf(resultView, maybeView, infoView, bodyView, ageView)) view.text = ""
+            showQuality(qualityView, null)
         }
 
         /** קבצים (כמה AB1 של אותה בדיקה מותר). VCF: שואלים אם הוא מרצף מלא */
@@ -1212,7 +1350,8 @@ class MainActivity : Activity() {
             lastInput = Triple(paths, mutations, coverage)
             last = null
             source = if (paths.isEmpty()) TYPED else sourceName(paths[0]) + (if (paths.size > 1) " (+${paths.size - 1})" else "")
-            resultView.text = ""; maybeView.text = ""; infoView.text = ""; bodyView.text = ""
+            resultView.text = ""; maybeView.text = ""; infoView.text = ""; bodyView.text = ""; ageView.text = ""
+            showQuality(qualityView, null)
             runPython(t("mtDNA: calculating ... (may take a while for a BAM file)", "mtDNA: מחשב ... (בקובץ BAM זה יכול לקחת זמן)"),
                 { py.callAttr("analyze", filesDirPath(), lang, JSONArray(paths).toString(), mutations, coverage).toString() }) { r ->
                 show(r)
@@ -1235,6 +1374,8 @@ class MainActivity : Activity() {
             last = r
             resultView.text = r.optString("safe")
             maybeView.text = r.optString("maybe")
+            ageView.text = ageText(r.optString("formed"), r.optString("tmrca"), true)
+            showQuality(qualityView, r.optJSONArray("quality"))
             infoView.text = t("Sample: ", "דגימה: ") + r.optString("sample") + "   |   YFull MTree " + r.optString("tree")
             status(t("mtDNA: done.", "mtDNA: הסתיים."), Color.rgb(0, 120, 0))
             showTab(intent.getIntExtra("test_tab", 0))
@@ -1248,10 +1389,12 @@ class MainActivity : Activity() {
             bodyView.textSize = 15f
             when (i) {
                 0 -> bodyView.text = spans(r.getJSONArray("summary"))
-                1 -> bodyView.text = spans(r.getJSONArray("population"))
-                2 -> bodyView.text = spans(r.getJSONArray("own"))
-                3 -> { bodyView.typeface = Typeface.MONOSPACE; bodyView.textSize = 11f; bodyView.text = r.optString("details") }
-                4 -> {
+                // בעברית - הגופן הרגיל (כמו Arial במחשב): בגופן קבוע-רוחב שורה מעורבת עברית-אנגלית "קופצת"
+                1 -> { bodyView.typeface = if (he) Typeface.DEFAULT else Typeface.MONOSPACE; bodyView.textSize = 11f; bodyView.text = r.optString("details") }
+                2 -> { bodyView.typeface = if (he) Typeface.DEFAULT else Typeface.MONOSPACE; bodyView.textSize = 12f; bodyView.text = r.optString("mutations") }
+                3 -> bodyView.text = spans(r.getJSONArray("population"))
+                4 -> bodyView.text = spans(r.getJSONArray("own"))
+                5 -> {
                     val c = r.getJSONArray("candidates")
                     val sb = StringBuilder(t("Candidate branches, by score (for experts)\n\n", "ענפים מועמדים לפי ציון (למומחים)\n\n"))
                     for (k in 0 until c.length()) {
@@ -1452,8 +1595,6 @@ class MainActivity : Activity() {
             TYPED -> t("Source: typed by you", "מקור: הוקלד על ידך")
             else -> t("File: ", "קובץ: ") + src
         }
-
-        private fun qualityColor(level: String) = when (level) { "low" -> orange; "medium" -> blue; "good" -> green; else -> Color.DKGRAY }
 
         /** כרטיס של קו אחד: הענף, שורה קצרה, איכות הנתונים, המקור, וכפתור "לכל הפרטים" */
         private fun card(parent: LinearLayout, title: String, name: String, text: String, textColor: Int,
