@@ -69,6 +69,9 @@ class MainActivity : Activity() {
     /** השם של מקור התוצאה, להצגה: שם הקובץ שנבחר, או "הוקלד" */
     private fun sourceName(path: String) = pathNames[path] ?: File(path).name
     private var busy = false
+    // ביטול (כמו "ביטול" בחלון ההתקדמות במחשב): רק בטעינת CRAM ובהורדה מ-EBI
+    @Volatile private var cancelRequested = false
+    private lateinit var cancelButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -163,6 +166,17 @@ class MainActivity : Activity() {
         setPadding(dp(2), paddingTop, dp(2), paddingBottom)
     }
 
+    // העתקה שנעצרת באמצע כשלוחצים "ביטול" (קובץ CRAM יכול להיות עשרות GB)
+    private fun copyStoppable(input: java.io.InputStream, output: java.io.OutputStream) {
+        val buffer = ByteArray(1 shl 20)
+        while (true) {
+            if (cancelRequested) throw java.util.concurrent.CancellationException("cancelled")
+            val n = input.read(buffer)
+            if (n < 0) break
+            output.write(buffer, 0, n)
+        }
+    }
+
     private fun weighted() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
 
     private fun status(text: String, color: Int = Color.DKGRAY) {
@@ -191,12 +205,19 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun runPython(waitText: String, call: () -> String, progress: (() -> String)? = null, done: (JSONObject) -> Unit) {
+    // onCancel: כשיש - יש כפתור "ביטול", ואחרי ביטול נקרא onCancel במקום done
+    private fun runPython(waitText: String, call: () -> String, progress: (() -> String)? = null,
+                          onCancel: (() -> Unit)? = null, done: (JSONObject) -> Unit) {
         if (busy) {
             toast(t("Still working ...", "עדיין עובד ..."))
             return
         }
         busy = true
+        cancelRequested = false
+        if (onCancel != null) {
+            cancelButton.isEnabled = true
+            cancelButton.visibility = View.VISIBLE
+        }
         val started = android.os.SystemClock.elapsedRealtime()
         var finished = false
         var phase = ""
@@ -214,6 +235,7 @@ class MainActivity : Activity() {
         }
         main.postDelayed(poll, 1000)
         thread {
+            if (onCancel != null) runCatching { Python.getInstance().getModule("cram_import").callAttr("android_reset_cancel") }
             val json = try { call() } catch (e: Throwable) {
                 JSONObject().put("ok", false).put("error", e.toString() + "\n\n" + android.util.Log.getStackTraceString(e)).toString()
             }
@@ -225,7 +247,9 @@ class MainActivity : Activity() {
                 finished = true
                 main.removeCallbacks(poll)
                 busy = false
-                done(result.put("elapsedText", elapsedText(started)))
+                cancelButton.visibility = View.GONE
+                if (onCancel != null && cancelRequested) onCancel()
+                else done(result.put("elapsedText", elapsedText(started)))
             }
         }
     }
@@ -269,6 +293,12 @@ class MainActivity : Activity() {
         root.addView(lines)
         statusView = TextView(this).apply { textSize = 13f }
         root.addView(statusView)
+        cancelButton = button(t("Cancel", "ביטול")) {
+            cancelRequested = true
+            cancelButton.isEnabled = false
+            thread { runCatching { Python.getInstance().getModule("cram_import").callAttr("android_cancel") } }
+        }.apply { visibility = View.GONE }
+        root.addView(cancelButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         yPanel = y.build()
         mtPanel = mt.build()
@@ -521,7 +551,7 @@ class MainActivity : Activity() {
             try {
                 for (name in assets.list("cram_ref").orEmpty()) {
                     assets.open("cram_ref/$name").use { input ->
-                        File(refs, name).outputStream().use { input.copyTo(it) }
+                        File(refs, name).outputStream().use { copyStoppable(input, it) }
                     }
                 }
                 val engine = File(applicationInfo.nativeLibraryDir, "libymt_samtools.so")
@@ -529,7 +559,7 @@ class MainActivity : Activity() {
                     val suffix = if (displayName(selected).endsWith(".gz", true)) ".gz" else ""
                     File(work, "reference.fa" + suffix).also { file ->
                         requireNotNull(contentResolver.openInputStream(selected)).use { input ->
-                            file.outputStream().use { input.copyTo(it) }
+                            file.outputStream().use { copyStoppable(input, it) }
                         }
                     }
                 }
@@ -548,7 +578,7 @@ class MainActivity : Activity() {
                         extract("direct", "/proc/self/fd/${cramFd.fd}", craiFd?.let { "/proc/self/fd/${it.fd}" },
                                 opened.joinToString(",") { it.fd.toString() })
                     } catch (e: Throwable) {
-                        if (e.toString().contains("not a CRAM")) throw e
+                        if (cancelRequested || e.toString().contains("not a CRAM")) throw e
                         null  // לא הצליח לקרוא ישירות - חוזרים להעתקה
                     }
                 }
@@ -560,12 +590,12 @@ class MainActivity : Activity() {
                         throw IllegalStateException(t("Not enough free storage: the CRAM (${size shr 20} MB) is copied to the phone before reading. Free space and try again.",
                                                       "אין מספיק מקום פנוי: ה־CRAM (${size shr 20} MB) מועתק לטלפון לפני הקריאה. פנה מקום ונסה שוב."))
                     requireNotNull(contentResolver.openInputStream(uri)).use { input ->
-                        copied.outputStream().use { input.copyTo(it) }
+                        copied.outputStream().use { copyStoppable(input, it) }
                     }
                     val copiedIndex = crai?.let { selected ->
                         File(copied.path + ".crai").also { file ->
                             requireNotNull(contentResolver.openInputStream(selected)).use { input ->
-                                file.outputStream().use { input.copyTo(it) }
+                                file.outputStream().use { copyStoppable(input, it) }
                             }
                         }
                     }
@@ -581,7 +611,10 @@ class MainActivity : Activity() {
                 work.walkTopDown().filter { it.isFile && (it.name.startsWith("reference.fa") || it.name.startsWith("verified-reference.fa") || it.name.startsWith("selected.fa")) }
                     .forEach { it.delete() }
             }
-        }, progress = ::alignmentStage) { result ->
+        }, progress = ::alignmentStage, onCancel = {
+            work.deleteRecursively()
+            status(t("CRAM import cancelled.", "טעינת ה־CRAM בוטלה."))
+        }) { result ->
             if (!result.optBoolean("ok")) {
                 work.deleteRecursively()
                 val error = result.optString("error")
@@ -658,13 +691,13 @@ class MainActivity : Activity() {
                             connection.connectTimeout = 30000
                             connection.readTimeout = 60000
                             try {
-                                connection.inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
+                                connection.inputStream.use { input -> part.outputStream().use { copyStoppable(input, it) } }
                             } finally { connection.disconnect() }
                             decoder.callAttr("store_reference_file", part.path, md5, refCache.path)
                         } finally { part.delete() }
                     }
                     JSONObject().put("ok", true).toString()
-                }, progress = { downloadPhase }) { result ->
+                }, progress = { downloadPhase }, onCancel = { status(t("Download cancelled.", "ההורדה בוטלה.")) }) { result ->
                     if (result.optBoolean("ok")) importCram(uri, reference, crai, downloaded = true)
                     else status(t("The download failed: ", "ההורדה נכשלה: ") + result.optString("error"), Color.RED)
                 }
@@ -1103,7 +1136,7 @@ class MainActivity : Activity() {
         }
 
         private fun run(wait: String, call: () -> String, done: (JSONObject) -> Unit) =
-            runPython(wait, call, { py.callAttr("progress").toString() }, done)
+            runPython(wait, call, { py.callAttr("progress").toString() }, done = done)
 
         fun clear(note: String = "") {
             last = null
@@ -1354,15 +1387,28 @@ class MainActivity : Activity() {
                 text = t("What was tested? (this changes the result a lot)", "מה נבדק? (זה משנה מאוד את התוצאה)")
                 setTypeface(null, Typeface.BOLD)
             })
-            val options = listOf(
-                "listed" to t("Only the positions in my list - the safe choice", "רק המיקומים שברשימה - הבחירה הבטוחה"),
-                "full" to t("The FULL sequence (everything else is like rCRS)", "רצף מלא (כל השאר זהה ל-rCRS)"),
-                "16024-16383" to "HVR1", "57-372" to "HVR2", "16024-16383,57-372" to "HVR1 + HVR2",
-                "16024-16569,1-576" to t("Control region", "אזור הבקרה"))
+            // כמו במחשב: רק המיקומים שברשימה / רצף מלא / טווחים שהמשתמש כותב (עם כפתורים לטווחים הנפוצים)
             val group = RadioGroup(this@MainActivity)
-            options.forEachIndexed { i, (_, label) -> group.addView(RadioButton(this@MainActivity).apply { id = 100 + i; text = label }) }
+            listOf(t("Only the positions in my list (everything else is unknown)  - the safe choice",
+                     "רק המיקומים שברשימה שלי (כל השאר לא ידוע)  - הבחירה הבטוחה"),
+                   t("The FULL mitochondrial sequence (every position not in the list is like rCRS)",
+                     "רצף מיטוכונדריאלי מלא (כל מיקום שלא ברשימה זהה ל-rCRS)"),
+                   t("These ranges (inside them, positions not in the list are like rCRS):",
+                     "הטווחים האלה (בתוכם, מיקום שלא ברשימה זהה ל-rCRS):"))
+                .forEachIndexed { i, label -> group.addView(RadioButton(this@MainActivity).apply { id = 100 + i; text = label }) }
             group.check(100)
             box.addView(group)
+            val ranges = EditText(this@MainActivity).apply {
+                hint = "16024-16383, 57-372"; textDirection = View.TEXT_DIRECTION_LTR; isSingleLine = true
+                setOnFocusChangeListener { _, focused -> if (focused) group.check(102) }
+            }
+            box.addView(ranges)
+            val presets = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((name, value) in listOf("HVR1" to "16024-16383", "HVR2" to "57-372", "HVR1+HVR2" to "16024-16383,57-372",
+                                         t("control region", "אזור הבקרה") to "16024-16569,1-576")) {
+                presets.addView(compact(button(name) { ranges.setText(value); group.check(102) }), weighted())
+            }
+            box.addView(presets)
             AlertDialog.Builder(this@MainActivity)
                 .setTitle(t("Type mutations", "הקלדת מוטציות"))
                 .setView(ScrollView(this@MainActivity).apply { addView(box) })
@@ -1370,7 +1416,12 @@ class MainActivity : Activity() {
                     // קלט חדש: אין בו Y, והתוצאה של Y מהקובץ הקודם (אולי של אדם אחר) נמחקת
                     y.clear(t("Typed mutations have only mtDNA, so there is no paternal line.",
                               "במוטציות שהוקלדו יש רק mtDNA, ולכן אין בהן את הקו האבהי."))
-                    analyze(emptyList(), edit.text.toString(), options[group.checkedRadioButtonId - 100].first)
+                    val coverage = when (group.checkedRadioButtonId) {
+                        101 -> "full"
+                        102 -> ranges.text.toString().trim().ifEmpty { "listed" }
+                        else -> "listed"
+                    }
+                    analyze(emptyList(), edit.text.toString(), coverage)
                 }
                 .setNegativeButton(t("Cancel", "ביטול"), null).show()
         }

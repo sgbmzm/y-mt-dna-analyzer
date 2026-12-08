@@ -2,6 +2,7 @@
 import gzip
 import hashlib
 import json
+import threading
 import os
 from pathlib import Path
 import re
@@ -447,11 +448,25 @@ def extract(source, work, assets, executable, progress=lambda message: None, loc
             "missing": missing}
 
 
+# ביטול באנדרואיד (הכפתור "ביטול" בזמן טעינת CRAM / הורדה מ-EBI): כמו cancelled של המחשב
+_android_cancel = threading.Event()
+
+
+def android_cancel():
+    _android_cancel.set()
+    return "ok"
+
+
+def android_reset_cancel():
+    _android_cancel.clear()
+    return "ok"
+
+
 def extract_android(source, work, assets, executable, local_reference=None, index=None, downloaded=None, fds=""):
     pass_fds = tuple(int(fd) for fd in fds.split(",") if fd)
     try:
         return json.dumps(extract(source, work, assets, executable, set_android_stage, local_reference,
-                                  index=index, downloaded=downloaded, pass_fds=pass_fds))
+                                  index=index, downloaded=downloaded, pass_fds=pass_fds, cancelled=_android_cancel))
     except MissingReference as error:
         return json.dumps({"status": {}, "bam": None, "build": None, "missing": error.missing, "error": str(error)})
 

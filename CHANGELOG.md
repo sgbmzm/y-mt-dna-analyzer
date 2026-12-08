@@ -12,6 +12,11 @@ A result can be reproduced with: program version + YTree version + MTree version
 The current state of the project and the open items: `docs/STATUS.md`.
 
 ## 1.2.3 (in progress - not released yet)
+- Android: on first open, the device language (like the computer). Menus and line tabs fit the screen width.
+- Android: the YFull / FTDNA buttons say what they open ("Open in YFull", "Open in FTDNA Discover").
+- Android: typed mtDNA mutations - a range you type, with buttons for HVR1 / HVR2 / control region (like the computer).
+- Android: a "Cancel" button while a CRAM is imported or references are downloaded from EBI.
+- A check on every push that the computer program and the Android app have the same menus and buttons (`docs/PARITY.md`).
 - Fix (computer, Search the tree, Y): with no DNA file open, every branch found was marked "this is the one on your line"
   (the root of the YFull tree has no name, and an empty "your branch" matched it). Results did not change.
 - The Y "Search the tree" code moved to `yda_core.py` (`y_search_lookup`, `y_search_groups`, `y_mrca_text`), shared by

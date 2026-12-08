@@ -99,12 +99,12 @@
   - b. `docs/PARITY.md` - every menu item and button of the computer, and what it is on Android.
   - c. `tests/parity_check.py` + `parity_check.yml` - runs with every push (a few seconds, no download, no build) and fails when the computer has something not in the table.
   - d. Shared code - a standing rule in `CLAUDE.md`, done step by step.
-- Gaps found by the check (Android does not have them yet - `missing` in `docs/PARITY.md`):
-  - [ ] 4. "Check the branch on the FTDNA Discover tree (needs internet)" (Y). The shared code already has it (`ftdna_descend`).
-  - [ ] 5. Typed mtDNA mutations: a range the user types (Android has only HVR1 / HVR2 / control region).
-  - [ ] 6. mtDNA candidate branches: "Check: haplogroup / position / mutation" against the sample.
-  - [ ] 7. Cancel the analysis of a file in the middle.
-  - [ ] 8. Updates of trees and data files from inside the app (Android checks only for a new app version; the trees come with the app). To decide: needed, or enough with a new app version?
+- Gaps found by the check:
+  - [x] 4. "Check the branch on the FTDNA Discover tree": switched off on the computer too (FTDNA terms forbid automatic access) - "off in both"; if it is switched on, add it to Android too.
+  - [x] 5. Typed mtDNA mutations: a range the user types, with buttons for HVR1 / HVR2 / control region (like the computer).
+  - [x] 6. "Check: haplogroup / position / mutation" in the mtDNA candidates: on Android it is "Search the tree" with a file open (the same shared code, `mt_search_lookup`).
+  - [x] 7. Cancel: a "Cancel" button while a CRAM is imported and while references are downloaded from EBI (like the computer). Stops samtools, the file copy and the download.
+  - [x] 8. Tree updates from inside the app: not now - on the phone the trees come with the app and are updated with a new version of it. Back to this if needed.
 
 ## Now - version 1.2.3 (Android at the level of the computer version)
 - [x] 1. Android: About, with the data sources (YFull CC BY 4.0, YBrowse, JewishDNA, Leveitavotam); samtools / HTSlib license texts bundled (not compiled yet).
