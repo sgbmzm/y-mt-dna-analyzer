@@ -1,4 +1,4 @@
-# בדיקה של אפליקציית האנדרואיד באמולטור: התקנה, ענף לפי ווריאנטים, חיפוש ווריאנט עם רפרנס hg38, צילומי מסך (לענף android-test-results)
+# בדיקה של אפליקציית האנדרואיד באמולטור: התקנה, קובץ, ענף לפי ווריאנטים, "התוצאות שלי", "חיפוש בעץ" (Y ו-mtDNA), צילומי מסך (לענף android-test-results)
 name: Test Android app
 
 on:
@@ -65,6 +65,20 @@ jobs:
           adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_snps "'ZS222'" --es test_line jew
           sleep 90
           adb exec-out screencap -p > shots/android_he_jewish.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          # "התוצאות שלי" (הלשונית הראשונה) אחרי פתיחת קובץ
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_path /data/local/tmp/test.bam
+          sleep 150
+          adb exec-out screencap -p > shots/android_he_my_results.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          # "חיפוש בעץ": קו אבהי (בפעם הראשונה נבנה אינדקס של hg38 - לוקח זמן) וקו אימהי
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang en --es test_search ZS222 --es test_search_line y
+          sleep 240
+          adb exec-out screencap -p > shots/android_en_search_y.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_search K1a --es test_search_line mt
+          sleep 60
+          adb exec-out screencap -p > shots/android_he_search_mt.png
           adb logcat -d | grep -i -E "python|chaquopy|ymtdna|AndroidRuntime" | tail -80 > shots/logcat.txt || true
     - name: Save to branch android-test-results
       if: always()
