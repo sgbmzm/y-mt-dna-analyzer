@@ -279,19 +279,8 @@ def reset_user():
 
 
 def mrca_text(query):
-    """אב משותף (MRCA) לכמה מוטציות / ענפים, מופרדים בפסיק (לשונית "חיפוש בעץ")"""
-    items = [x.strip().upper() for x in query.split(",") if x.strip()]
-    if len(items) < 2:
-        return L("Type at least two SNPs or branches, separated by a comma (for example L243, ZS222).",
-                 "הקלד לפחות שתי מוטציות או ענפים, מופרדים בפסיק (למשל L243, ZS222).")
-    try:
-        node, info = find_mrca(yfull_tree_data, items)
-    except Exception as e:
-        return L(f"Could not find a common ancestor: {e}", f"לא נמצא אב משותף: {e}")
-    return L(f"Common branch (MRCA) of {', '.join(items)}: {node}\nFormed about {info.formed:,} years ago; "
-             f"common ancestor about {info.most_recent_common_ancestor:,} years ago",
-             f"הענף המשותף (MRCA) של {', '.join(items)}: {node}\nנוצר לפני כ־{info.formed:,} שנה; "
-             f"אב משותף לפני כ־{info.most_recent_common_ancestor:,} שנה")
+    """אב משותף (MRCA) לכמה מוטציות / ענפים, מופרדים בפסיק (לשונית "חיפוש בעץ"). הקוד המשותף: yda_core"""
+    return _core.y_mrca_text(yfull_tree_data, query)
 
 
 # lift_hg38_to_hg19: טוען רפרנס hg38 וממיר את המיקומים ל hg19. משמש עבור קבצי BAM שמיושרים ל hg19
@@ -759,48 +748,7 @@ def kohen_info():
 
 def search_groups(query, ab_ok):
     """החלק "שושלות יהודיות" בתשובת החיפוש: קבוצת אבותינו (רק כשיש את הרשימה) וענפי כוהנים. (שורות, קישורים)"""
-    t = yfull_tree_data
-    clades = _last_search.get("clades") or []
-    lines, links = [], []
-    snp = _last_search.get("snp")
-    if snp:  # מוטציה שאינה בעץ של YFull: אשכול כוהנים שמוגדר ב-FTDNA לפיה
-        rows = [r for r in kl_rows if (r.get("ftdna") or "").split("-")[-1].upper() == snp]
-        if rows:
-            lines += [L("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
-                        "✓ המוטציה הזו מגדירה אשכול של כוהנים / לוויים (בעץ של FTDNA):"),
-                      "   " + ", ".join(_core.kl_name(r) for r in rows)]
-            links.append((L("Open Leveitavotam", "פתח את 'לבית אבותם'"), _core.KL_SITE))
-        return lines, links
-    if t is None or not clades:
-        return [], []
-    for i, clade in enumerate(clades[:3]):
-        if len(clades) > 1:
-            lines.append(clade + ":")
-        if ab_ok:
-            try:
-                _s, ab_link, category, rows_ab = _core.get_ab_from_clade(clade, last_ab_data, t)
-                groups = ", ".join(r["AB-Group"] for r in rows_ab)
-                lines.append({
-                    "in": L(f"✓ Jewish group on the direct paternal line: {groups}\n   (a group of Jewish families with a common paternal ancestor)",
-                            f"✓ קבוצה יהודית בקו האבהי הישיר:\n   {groups}\n   (קבוצה של משפחות יהודיות עם אב קדמון משותף)"),
-                    "maybe": L(f"? Probably the Jewish group: {groups}\n   (not verified yet - not enough tests confirm it)",
-                               f"? כנראה בקבוצה היהודית:\n   {groups}\n   (עדיין לא מאומת – אין מספיק בדיקות שמאשרות את זה)"),
-                }.get(category, L("Jewish groups: ", "קבוצות יהודיות: ") + _core.ab_verdict(clade, last_ab_data, t)[0]))
-                if ab_link and i == 0:
-                    links.append((L("Open the group on JewishDNA", "פתח את הקבוצה באתר JewishDNA"), ab_link))
-            except Exception:
-                pass
-        kl = _core.kl_match(clade, kl_rows, t)
-        if kl:
-            state = kl[0][0]
-            rows = [r for s, r in kl if s == state]
-            lines.append({"in": L("✓ This branch is inside a Kohen / Levite branch:", "✓ הענף הזה נמצא בתוך ענף של כוהנים / לוויים:"),
-                          "maybe": L("? This branch may belong to a Kohen / Levite branch:", "? ייתכן שהענף הזה שייך לענף של כוהנים / לוויים:"),
-                          "above": L("Below this branch there is a Kohen / Levite branch:", "מתחת לענף הזה יש ענף של כוהנים / לוויים:")}[state])
-            lines.append("   " + ", ".join(_core.kl_name(r) for r in rows))
-            if i == 0:
-                links.append((L("Open Leveitavotam", "פתח את 'לבית אבותם'"), _core.KL_SITE))
-    return lines, links
+    return _core.y_search_groups(yfull_tree_data, _last_search, last_ab_data, ab_ok, kl_rows)
 
 
 last_dna_display = None
@@ -929,7 +877,6 @@ def show_result(name="", verdict="", category=None, warning="", level="red", evi
         pass
 
 
-_snp_to_clades = {}
 _search_ref = {}
 
 
@@ -981,168 +928,31 @@ def _hg19_to_hg38(pos):
     return _search_ref["back"].get(pos)
 
 
-def _path_of(t, clade):
-    path, node = [], clade
-    while node is not None:
-        path.append(node)
-        node = next(iter(t.graph.predecessors(node)), None)
-    return path[::-1]
-
-
-def _file_lines(pos, build, ref_letter, alt):
-    """שורות "בקובץ שלך" למיקום (בכל מצב: גם מיקום בלי שם, וגם מוטציה שאינה בעץ)"""
-    if not (user_loaded and last_user_data is not None):
-        return []
-    user = last_user_data
-    file_build = user.ref_type or (user.file_info or {}).get("ref")
-    fpos = pos
-    if file_build != build:
-        lift = _search_ref.get("lift")
-        hit = lift.convert(pos) if (lift and build == "hg38" and file_build == "hg19") else None
-        if not hit:
-            return ["", L(f"In your file: cannot be compared (the file is {file_build}, the position is {build})",
-                          f"בקובץ שלך: אי אפשר להשוות (הקובץ ב־{file_build}, המיקום ב־{build})")]
-        fpos = hit[0]
-    try:
-        import ui_wait
-        state, detail = ui_wait.run(root, _core.position_in_file, user, fpos, ref_letter, alt)
-    except Exception as e:
-        return ["", L(f"In your file: could not be checked ({e})", f"בקובץ שלך: לא ניתן לבדוק ({e})")]
-    text = {"derived": L("In your file: ✓ different from the reference (you have a mutation here)",
-                         "בקובץ שלך: ✓ שונה מהרפרנס (יש לך מוטציה כאן)") if not alt else
-                       L("In your file: ✓ you have it", "בקובץ שלך: ✓ יש לך את המוטציה הזו"),
-            "ancestral": L("In your file: ✗ like the reference (no mutation here)", "בקובץ שלך: ✗ כמו ברפרנס (אין כאן מוטציה)"),
-            "unclear": L("In your file: not clear (the reads do not agree)", "בקובץ שלך: לא ברור (הקריאות לא מסכימות)"),
-            "not tested": L("In your file: this position was not tested", "בקובץ שלך: המיקום הזה לא נבדק")}[state]
-    out = ["", text]
-    if detail:
-        out.append(L("Reads / letter in the file:", "הקריאות / האות בקובץ:"))
-        out.append(f"{detail}")
-    return out
-
-
-def app_lang_he():
-    import app_lang
-    return app_lang.LANG == "he"
+def _ui_run(func, *args):
+    """בדיקה בקובץ (BAM: כמה שניות) - ברקע, והחלון ממשיך להגיב"""
+    import ui_wait
+    return ui_wait.run(root, func, *args)
 
 
 def search_lookup(query, build="hg38"):
     """חיפוש בעץ (לשונית "חיפוש בעץ"): לאיזה ענף שייכת מוטציה / מיקום / שם ענף, האם יהודי, ומה בקובץ שלך.
-    לא משנה את התוצאה של המשתמש. build: הרפרנס של מיקום שהוקלד. מחזיר (טקסט, [(שם קישור, כתובת)])"""
-    _last_search["clades"] = []
-    _last_search["snp"] = None
-    q = query.strip().upper()[:40]
-    t = yfull_tree_data
-    if not q or t is None:
-        return L("The Y-DNA tree is not loaded yet.", "העץ של Y-DNA עדיין לא נטען."), []
-    if not _snp_to_clades:
-        for clade, snps in t.clade_snps.items():
-            for snp_name in snps:
-                _snp_to_clades.setdefault(snp_name, []).append(clade)
-    ref = _search_reference()
-    lift = _search_ref.get("lift")
-    pos38, rows = None, []
-    if ref is not None:
-        pos38 = (int(q) if build == "hg38" else _hg19_to_hg38(int(q))) if q.isdigit() else ref.names.get(q)
-        rows = [r for r in (ref.positions.get(pos38) or []) if isinstance(r, dict)] if pos38 else []
-    lines = []
-    if pos38:
-        hit = lift.convert(pos38) if lift else None
-        change = f"{rows[0].get('ref')}→{rows[0].get('alt')}" if rows else ""
-        # שורה לכל ערך: תווית בעברית ואחריה ערך אחד, כדי שסדר הקריאה לא יתבלבל
-        # כותרת בעברית, ומתחתיה שורה טכנית בלי עברית - כך סדר הקריאה לא מתבלבל
-        lines.append(L("Position and change:", "מיקום ושינוי:"))
-        lines.append(f"hg38: {pos38:,}   ·   hg19: {hit[0]:,}" if hit else f"hg38: {pos38:,}   ·   hg19: -")
-        if change:
-            lines[-1] += f"   ·   {change}"
-    if q.isdigit() and not rows:
-        # מיקום בלי שם: האות ברפרנס, ומה יש בקובץ הפתוח (אם יש)
-        letter = _core.reference_letter(int(q), build)
-        lines = [L(f"No known Y mutation at position {q} ({build}).", f"אין מוטציה ידועה של Y במיקום {q} ({build})."),
-                 L("The letter in the reference:", "האות ברפרנס:"), f"{build}: {int(q):,}   ·   {letter or '?'}"]
-        lines += _file_lines(int(q), build, letter, None)
-        return "\n".join(lines), []
-    clades, snp = ([q], None) if q in t.graph else ([], None)
-    for name in [q] + [r["name"] for r in rows if r.get("name")]:
-        if clades:
-            break
-        canon = t.snp_aliases.get(name, name)
-        if canon in _snp_to_clades:
-            clades, snp = list(_snp_to_clades[canon]), canon.split("/")[0]
-    if not clades and pos38 and rows:
-        # מוטציה עם שם ומיקום, שאינה בעץ של YFull (למשל רק בעץ של FTDNA): המיקום, השינוי, ומה יש בקובץ
-        lines.insert(0, L(f"'{q}' is not on the YFull tree (it may be on the FTDNA tree).",
-                          f"'{q}' לא נמצא בעץ של YFull (ייתכן שהוא בעץ של FTDNA)."))
-        lines += _file_lines(pos38, "hg38", rows[0].get("ref"), rows[0].get("alt"))
-        _last_search["snp"] = q  # אשכול כוהנים שמוגדר רק ב-FTDNA לפי ה-SNP הזה (ללשונית / למסגרת "שושלות יהודיות")
-        return "\n".join(lines), [(L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"),
-                                   f"https://discover.familytreedna.com/y-dna/{q[:1].upper()}-{q}/tree/")] if q[:1].isalpha() else []
-    if not clades:
-        return L(f"'{q}' was not found in the YFull tree. Type a SNP name (for example Y3088), a position, or a branch "
-                 "(for example J-FT245638).",
-                 f"'{q}' לא נמצא בעץ של YFull. אפשר להקליד שם של מוטציה (למשל Y3088), מיקום, או שם של ענף (למשל J-FT245638)."), []
-    clades.sort(key=lambda c: (not c.endswith("-" + (snp or q)), c))  # הענף שקרוי על שם המוטציה - ראשון
-    _last_search["clades"] = list(clades)
-    mine = (last_home.get("name") or "").rstrip("*") if (user_loaded and last_dna_file) else ""  # רק כשפתוח קובץ
-    mine_path = set(_path_of(t, mine)) if mine in t.graph else set()
-    if len(clades) > 1:
-        lines.append(L(f"{snp} appears on {len(clades)} branches: the same change happened independently more than once, "
-                       "so by itself it is not enough to decide a branch.",
-                       f"{snp} מופיעה ב־{len(clades)} ענפים: אותו שינוי קרה בעץ יותר מפעם אחת, באופן בלתי תלוי, "
-                       "ולכן היא לבדה לא מספיקה כדי לקבוע ענף."))
+    לא משנה את התוצאה של המשתמש. build: הרפרנס של מיקום שהוקלד. מחזיר (טקסט, [(שם קישור, כתובת)]).
+    הקוד המשותף לאנדרואיד: yda_core.y_search_lookup"""
+    has_file = user_loaded and last_user_data is not None
     if last_ab_data is None:
         try:
             get_ab_data()
         except Exception:
             pass
-    links = []
-    for i, clade in enumerate(clades):
-        path = _path_of(t, clade)
-        lines.append("")
-        shown = q if (snp and q != snp and q.isalnum() and not q.isdigit()) else snp  # השם שהמשתמש הקליד
-        head = (L(f"{shown} defines the branch {clade}", f"{shown} מגדירה את הענף {clade}") if snp
-                else L(f"The branch {clade}", f"הענף {clade}"))
-        if mine_path and (clade in mine_path or mine in path):
-            head += L("  ← this is the one on your line", "  ← זה הענף שבקו שלך")
-        lines.append(("■ " if len(clades) > 1 else "") + head)
-        if snp and shown != snp:  # השם הראשי ב-YFull, בשורה משלו (כדי שהעברית והאנגלית לא יתערבבו)
-            lines.append(L(f"(also called {snp})", "(נקראת גם:") + ("" if not app_lang_he() else f" {snp})"))
-        age = t.clade_age_infos.get(clade)
-        if age:
-            lines.append(L(f"Formed about {age.formed:,} years ago; common ancestor about {age.most_recent_common_ancestor:,} years ago",
-                           f"נוצר לפני כ־{age.formed:,} שנה; אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
-        lines.append(L(f"▸ Path in the tree ({len(path) - 1} branches, top to bottom)",
-                       f"▸ המסלול בעץ ({len(path) - 1} ענפים, מלמעלה למטה)"))
-        lines += [f"  › {node}" for node in path[1:]]
-        if i == 0:
-            links[:0] = [(L("Open in YFull", "פתח ב־YFull"), f"https://www.yfull.com/tree/{clade}/"),
-                         (L("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), f"https://discover.familytreedna.com/y-dna/{clade}/tree/")]
-    if user_loaded and reference_loaded:  # יש קובץ: מה יש בו
-        names = [q] + (t.snp_aliases.get(snp, snp).split("/") if snp else [])
-        user_row = next((u for u in (lookup_snp(n, reference_positions_dict, reference_names_dict, user_snps_dict, True)[1]
-                                     for n in names) if u), None)
-        lines.append("")
-        if user_row:
-            reads = sum(int(x.split(":")[1]) for x in str(user_row.get("reads", "")).split() if ":" in x)
-            strength = "" if not user_row.get("reads") else (
-                L(" - strong evidence", " – ראיה חזקה") if reads >= 10 else L(" - fair evidence", " – ראיה סבירה") if reads >= 3
-                else L(f" - only {reads} read(s), weak evidence", f" – רק {reads} קריאות, ראיה חלשה"))
-            lines.append({"Yes": L(f"In your file: ✓ you have it{strength}", f"בקובץ שלך: ✓ יש לך את המוטציה הזו{strength}"),
-                          "No": L(f"In your file: ✗ you do not have it (the original letter was found){strength}",
-                                  f"בקובץ שלך: ✗ אין לך את המוטציה הזו (נמצאה האות המקורית){strength}")}.get(
-                user_row.get("is_positive"), L("In your file: not clear (not enough reads)", "בקובץ שלך: לא ברור (אין מספיק קריאות)")))
-        else:
-            lines.append(L("In your file: this position was not tested", "בקובץ שלך: המיקום הזה לא נבדק"))
-        if mine_path:
-            c = clades[0]
-            rel = (L(f"{c} is on the path to your branch ({mine}) - you are expected to have it.",
-                     f"{c} נמצא במסלול לענף שלך ({mine}) – צפוי שיהיה לך.") if c in mine_path else
-                   L(f"{c} is a younger sub-branch under your branch ({mine}).", f"{c} הוא תת־ענף צעיר יותר מתחת לענף שלך ({mine}).")
-                   if mine in _path_of(t, c) else
-                   L(f"{c} is on another branch of the tree, not on the line of your branch ({mine}).",
-                     f"{c} נמצא בענף אחר של העץ, לא בקו של הענף שלך ({mine})."))
-            lines.append(L("Link to your branch: ", "הקשר לענף שלך: ") + rel)
-    return "\n".join(lines), links
+    ref = _search_reference() if query.strip() and yfull_tree_data is not None else None
+    text, links, state = _core.y_search_lookup(
+        yfull_tree_data, query, build, ref=ref, lift=_search_ref.get("lift"), hg19_to_hg38=_hg19_to_hg38,
+        user=last_user_data if has_file else None,
+        user_ref=current_reference if (user_loaded and reference_loaded) else None,
+        mine=(last_home.get("name") or "") if (user_loaded and last_dna_file) else "", run=_ui_run)
+    _last_search.clear()
+    _last_search.update(state)
+    return text, links
 
 
 def build(parent):

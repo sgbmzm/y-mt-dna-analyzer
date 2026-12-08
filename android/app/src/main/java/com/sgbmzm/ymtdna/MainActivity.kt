@@ -88,6 +88,8 @@ class MainActivity : Activity() {
                     showLine(1); mt.analyze(emptyList(), it, intent.getStringExtra("test_coverage") ?: "listed")
                 }
                 if (testMt) showLine(1)
+                // לבדיקה: "חיפוש בעץ" עם שאילתה (test_search_line: y / mt)
+                intent.getStringExtra("test_search")?.let { search.open(it, intent.getStringExtra("test_search_line") ?: "y") }
             }
         }
     }
@@ -271,8 +273,7 @@ class MainActivity : Activity() {
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_SAVE_CRAM)
             })
         "tools" -> listOf(
-            Item(t("Y-DNA: search SNP", "Y-DNA: חפש ווריאנט")) { showLine(0); y.searchDialog() },
-            Item(t("mtDNA: search the tree", "mtDNA: חיפוש בעץ")) { showLine(1); mt.searchDialog() },
+            Item(t("Search the tree (mutation / position / branch)", "חיפוש בעץ (מוטציה / מיקום / ענף)")) { search.open() },
             null,
             Item(t("Y-DNA: next result", "Y-DNA: התוצאה הבאה")) { showLine(0); y.nextResult() })
         "data" -> listOf(
@@ -868,38 +869,6 @@ class MainActivity : Activity() {
             }
         }
 
-        fun searchDialog() {
-            val edit = EditText(this@MainActivity).apply { textDirection = View.TEXT_DIRECTION_LTR; hint = "M172 / 2887824"; isSingleLine = true }
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(t("Search SNP", "חיפוש ווריאנט"))
-                .setMessage(t("SNP name or genomic position. Note: each reference has different positions.",
-                              "שם ווריאנט או מיקום גנומי. שים לב: לכל רפרנס יש מיקומים שונים."))
-                .setView(edit)
-                .setPositiveButton(t("Search", "חפש")) { _, _ -> search(edit.text.toString(), "") }
-                .setNegativeButton(t("Cancel", "ביטול"), null).show()
-        }
-
-        private fun search(query: String, ref: String) {
-            run(t("Searching ...", "מחפש ..."), { py.callAttr("search", filesDirPath(), lang, query, ref).toString() }) { r ->
-                when {
-                    !r.optBoolean("ok") -> error(r)
-                    r.optBoolean("need_ref") -> askRef { search(query, it) }
-                    else -> {
-                        r.optJSONObject("clade_result")?.let { show(it) }
-                        status(t("Search done.", "החיפוש הסתיים."), Color.rgb(0, 120, 0))
-                        val color = when (r.optString("user_positive")) { "Yes" -> green; "No" -> Color.RED; else -> Color.DKGRAY }
-                        AlertDialog.Builder(this@MainActivity)
-                            .setTitle(query.trim().uppercase())
-                            .setView(TextView(this@MainActivity).apply {
-                                text = r.optString("text"); setTextIsSelectable(true); setTextColor(color)
-                                setPadding(dp(20), dp(12), dp(20), dp(4)); textDirection = View.TEXT_DIRECTION_LOCALE
-                            })
-                            .setPositiveButton("OK", null).show()
-                    }
-                }
-            }
-        }
-
         fun nextResult() {
             if (last == null || last!!.optInt("count") < 2) {
                 toast(t("No other result", "אין תוצאה נוספת"))
@@ -990,41 +959,6 @@ class MainActivity : Activity() {
         private var tab = 0
         var source = ""   // מאיפה התוצאה: שם הקובץ (וכמה קבצים), או TYPED
         fun result() = last
-
-        /** חיפוש בעץ לקו האימהי: ענף, מוטציה או מיקום - כמו במחשב */
-        fun searchDialog() {
-            val edit = EditText(this@MainActivity).apply {
-                hint = "T8286C · 16519 · K1a · H1b2a"; textDirection = View.TEXT_DIRECTION_LTR; isSingleLine = true
-            }
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(t("mtDNA: search the tree", "mtDNA: חיפוש בעץ"))
-                .setMessage(t("A mutation, a position or a branch", "מוטציה, מיקום או ענף"))
-                .setView(edit)
-                .setPositiveButton(t("Search", "חפש")) { _, _ ->
-                    val q = edit.text.toString().trim()
-                    if (q.isNotEmpty()) runPython(t("Searching ...", "מחפש ..."),
-                        { py.callAttr("search", filesDirPath(), lang, q).toString() }) { r -> showSearch(r) }
-                }
-                .setNegativeButton(t("Cancel", "ביטול"), null).show()
-        }
-
-        private fun showSearch(r: JSONObject) {
-            if (!r.optBoolean("ok")) { status(t("mtDNA: error", "mtDNA: שגיאה"), Color.RED); return }
-            status(t("mtDNA: done.", "mtDNA: הסתיים."), Color.rgb(0, 120, 0))
-            val box = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), 0) }
-            box.addView(TextView(this@MainActivity).apply {
-                text = r.optString("text"); textSize = 14f; setTextIsSelectable(true)
-                textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
-            })
-            val links = r.optJSONArray("links") ?: JSONArray()
-            for (k in 0 until links.length()) {
-                val l = links.getJSONArray(k)
-                box.addView(button(l.getString(0)) { openUrl(l.getString(1)) })
-            }
-            AlertDialog.Builder(this@MainActivity)
-                .setView(ScrollView(this@MainActivity).apply { addView(box) })
-                .setPositiveButton(t("Close", "סגור"), null).show()
-        }
 
         fun build(): LinearLayout {
             val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
@@ -1191,6 +1125,141 @@ class MainActivity : Activity() {
     }
 
     // =====================================================================================
+    // חיפוש בעץ - כמו הלשונית במחשב: קו אבהי או אימהי, מוטציה / מיקום / ענף, ומה בקובץ הפתוח.
+    // הקוד המשותף: yda_core.y_search_lookup (דרך yda_android.search) ו-mtda_core.mt_search_lookup
+    // =====================================================================================
+    private val search = SearchPart()
+
+    inner class SearchPart {
+        private var line = "y"
+        private var build = ""        // hg38 / hg19 למיקום שמוקלד (קו אבהי). ריק: לפי הקובץ הפתוח
+        private var lastText = ""
+        private var lastLinks = JSONArray()
+        private var pathOpen = false
+        private val orange = Color.rgb(230, 120, 0)
+        private val blue = Color.rgb(31, 79, 160)
+
+        fun open(query: String = "", startLine: String = "") {
+            if (startLine.isNotEmpty()) line = startLine
+            val box = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), 0)
+                layoutDirection = if (he) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            }
+            fun note(text: String, size: Float = 13f, color: Int = Color.DKGRAY) = TextView(this@MainActivity).apply {
+                this.text = text; textSize = size; setTextColor(color)
+                textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+            }
+            box.addView(note(t("Which branch does a mutation belong to, is it a Jewish branch, and - if a file is open - do you have it. Works without a DNA file too.",
+                               "לאיזה ענף שייכת מוטציה, האם זה ענף יהודי, ואם פתוח קובץ – האם יש לך אותה. עובד גם בלי קובץ דנ״א.")))
+            val lines = RadioGroup(this@MainActivity).apply { orientation = RadioGroup.HORIZONTAL }
+            lines.addView(RadioButton(this@MainActivity).apply { id = 201; text = t("Paternal (Y-DNA)", "אבהי (Y-DNA)") })
+            lines.addView(RadioButton(this@MainActivity).apply { id = 202; text = t("Maternal (mtDNA)", "אימהי (mtDNA)") })
+            box.addView(lines)
+            // רק לקו האבהי: מיקום שמוקלד - לפי איזה רפרנס (ברירת המחדל: של הקובץ הפתוח). במיטו יש מערכת מיקומים אחת
+            val builds = RadioGroup(this@MainActivity).apply { orientation = RadioGroup.HORIZONTAL }
+            builds.addView(note(t("A position is on: ", "מיקום שמוקלד הוא לפי: ")))
+            builds.addView(RadioButton(this@MainActivity).apply { id = 211; text = "hg38" })
+            builds.addView(RadioButton(this@MainActivity).apply { id = 212; text = "hg19" })
+            box.addView(builds)
+            val edit = EditText(this@MainActivity).apply {
+                isSingleLine = true; textDirection = View.TEXT_DIRECTION_LTR; setText(query)
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            }
+            box.addView(edit)
+            val hint = note("", 12f)
+            box.addView(hint)
+            val searchButton = button(t("Search", "חפש")) {}.apply { setTypeface(null, Typeface.BOLD) }
+            box.addView(searchButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            val linksRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            box.addView(HorizontalScrollView(this@MainActivity).apply { addView(linksRow) })
+            val result = TextView(this@MainActivity).apply {
+                textSize = 14f; setTextIsSelectable(true); setPadding(0, dp(6), 0, dp(20))
+                textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+                movementMethod = android.text.method.LinkMovementMethod.getInstance()
+            }
+            box.addView(result)
+
+            fun lineChanged() {
+                val y = line == "y"
+                hint.text = if (y) t("A mutation, a position or a branch, for example: Y3088 · J-FT245638 · J-L283\n" +
+                                     "Several Y branches separated by commas: their most recent common ancestor",
+                                     "מוטציה, מיקום או ענף, למשל: Y3088 · J-FT245638 · J-L283\nכמה ענפי Y מופרדים בפסיק: האב המשותף האחרון שלהם")
+                            else t("A mutation, a position or a branch, for example: T8286C · 16519 · K1a · H1b2a",
+                                   "מוטציה, מיקום או ענף, למשל: T8286C · 16519 · K1a · H1b2a")
+                builds.visibility = if (y) View.VISIBLE else View.GONE
+            }
+            lines.check(if (line == "y") 201 else 202)
+            if (build.isEmpty()) build = try {
+                Python.getInstance().getModule("yda_android").callAttr("file_build").toString()
+            } catch (e: Throwable) { "" }.ifEmpty { "hg38" }
+            builds.check(if (build == "hg19") 212 else 211)
+            lines.setOnCheckedChangeListener { _, id -> line = if (id == 201) "y" else "mt"; lineChanged() }
+            builds.setOnCheckedChangeListener { _, id -> build = if (id == 212) "hg19" else "hg38" }
+            lineChanged()
+
+            fun doSearch() {
+                val q = edit.text.toString().trim()
+                if (q.isEmpty()) return
+                val forLine = line
+                runPython(t("Searching ...", "מחפש ..."), call = {
+                    if (forLine == "y") Python.getInstance().getModule("yda_android").callAttr("search", filesDirPath(), lang, q, build).toString()
+                    else Python.getInstance().getModule("mtda_android").callAttr("search", filesDirPath(), lang, q).toString()
+                }, progress = { if (forLine == "y") Python.getInstance().getModule("yda_android").callAttr("progress").toString() else "" }) { r ->
+                    if (!r.optBoolean("ok")) {
+                        status(t("Search: error", "חיפוש: שגיאה"), Color.RED)
+                        result.text = r.optString("error"); linksRow.removeAllViews()
+                        return@runPython
+                    }
+                    status(t("Search done.", "החיפוש הסתיים."), Color.rgb(0, 120, 0))
+                    lastText = r.optString("text"); lastLinks = r.optJSONArray("links") ?: JSONArray(); pathOpen = false
+                    render(result, linksRow)
+                }
+            }
+            searchButton.setOnClickListener { doSearch() }
+            edit.setOnEditorActionListener { _, _, _ -> doSearch(); true }
+            if (lastText.isNotEmpty() && query.isEmpty()) render(result, linksRow)
+            AlertDialog.Builder(this@MainActivity).setTitle(t("Search the tree", "חיפוש בעץ"))
+                .setView(ScrollView(this@MainActivity).apply { addView(box) })
+                .setPositiveButton(t("Close", "סגור"), null).show()
+            if (query.isNotEmpty()) doSearch()
+        }
+
+        /** הטקסט בצבעים כמו במחשב. המסלול בעץ מקופל - לחיצה על "▸" פותחת / סוגרת */
+        private fun render(view: TextView, linksRow: LinearLayout) {
+            val sb = SpannableStringBuilder()
+            for (row in lastText.split("\n")) {
+                if (row.startsWith("  ›") && !pathOpen) continue
+                val start = sb.length
+                sb.append(row).append("\n")
+                val end = sb.length
+                fun span(o: Any) = sb.setSpan(o, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                when {
+                    row.startsWith("■") || " מגדירה את הענף " in row || " defines the branch " in row ->
+                        { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(blue)); span(RelativeSizeSpan(1.1f)) }
+                    row.startsWith("✓") || row.startsWith("בקובץ שלך: ✓") || row.startsWith("In your file: ✓") ->
+                        { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(green)) }
+                    row.startsWith("?") || row.startsWith("בקובץ שלך: ✗") || row.startsWith("In your file: ✗") ->
+                        { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(orange)) }
+                    row.startsWith("▸") -> {
+                        span(ForegroundColorSpan(blue)); span(UnderlineSpan())
+                        span(object : android.text.style.ClickableSpan() {
+                            override fun onClick(widget: View) { pathOpen = !pathOpen; render(view, linksRow) }
+                        })
+                    }
+                    row.startsWith("  ›") -> span(ForegroundColorSpan(Color.DKGRAY))
+                    row.startsWith("   (") -> span(ForegroundColorSpan(Color.GRAY))
+                }
+            }
+            view.text = sb
+            linksRow.removeAllViews()
+            for (k in 0 until lastLinks.length()) {
+                val l = lastLinks.getJSONArray(k)
+                linksRow.addView(button(l.getString(0)) { openUrl(l.getString(1)) })
+            }
+        }
+    }
+
+    // =====================================================================================
     // התוצאות שלי - כמו במחשב: שני הקווים זה לצד זה, ומאיזה קובץ כל תוצאה
     // =====================================================================================
     private val home = HomePart()
@@ -1269,6 +1338,11 @@ class MainActivity : Activity() {
                 })
                 label(box, t("BAM, CRAM, VCF, raw files of 23andMe / FTDNA / MyHeritage / Ancestry, AB1, FASTA",
                              "BAM, CRAM, VCF, קבצים גולמיים של 23andMe / FTDNA / MyHeritage / Ancestry, AB1, FASTA"), 13f, false, Color.DKGRAY)
+                box.addView(button(t("Only want to check a mutation or a branch? Search the tree", "רוצה רק לבדוק מוטציה או ענף? חיפוש בעץ")) {
+                    search.open()
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8)
+                })
                 label(box, t("Everything is calculated on the phone. Nothing from your DNA file is sent anywhere.",
                              "הכל מחושב בטלפון. שום מידע מקובץ הדנ״א שלך לא נשלח לשום מקום."), 14f, true, green)
                 return

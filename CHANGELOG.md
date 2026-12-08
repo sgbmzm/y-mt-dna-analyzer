@@ -11,6 +11,14 @@ A result can be reproduced with: program version + YTree version + MTree version
 ## Planned / open
 The current state of the project and the open items: `docs/STATUS.md`.
 
+## 1.2.3 (in progress - not released yet)
+- Fix (computer, Search the tree, Y): with no DNA file open, every branch found was marked "this is the one on your line"
+  (the root of the YFull tree has no name, and an empty "your branch" matched it). Results did not change.
+- The Y "Search the tree" code moved to `yda_core.py` (`y_search_lookup`, `y_search_groups`, `y_mrca_text`), shared by
+  the computer and Android. Checked: the same answers as before for 106 searches (with and without a file), except the fix above.
+- Android: About (data sources, licenses); menus like the computer; one Open button also for CRAM; a "My results" tab;
+  one "Search the tree" screen for Y and mtDNA, the same as the computer.
+
 ## 1.2.2
 - "My results" shows only the two results and "All details"; Jewish lineage information is in its own tab.
 

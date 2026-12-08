@@ -81,6 +81,7 @@ def _result(lang, idx):
     else:
         r = m.clade_result(clades, idx, _s["ab"], tree, _s["ref_type"], bool(user), positives=positives, negatives=negatives)
     _s["idx"] = idx
+    _s["mine"] = r["name"]  # הענף של המשתמש - ל"חיפוש בעץ" ("זה הענף שבקו שלך")
     text = r.get("full_details") or r["text"]
     if conflict:
         text = r["warning"] + "\n\n" + text
@@ -225,48 +226,65 @@ def next_result(lang):
         return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
 
 
-def search(files_dir, lang, query, ref_choice):
+def _search_reference(m):
+    """הרפרנס המלא (hg38) לחיפוש בעץ, וההמרה hg38 -> hg19. אם הקובץ הפתוח כבר טען אותו - משתמשים בו"""
+    if "search_ref" not in _s:
+        path = _s["paths"].get("snps_hg38_path")
+        if _s.get("ref_key") == (path, False) and _s.get("reference") is not None:
+            _s["search_ref"] = _s["reference"]
+        else:
+            _set_progress("Preparing the search (only the first time) ...")
+            _s["search_ref"] = m.load_reference_data(path, False, progress=lambda n: _set_progress(
+                f"Preparing the search (only the first time): {n:,} rows ..."))
+        _s["lift"] = m.get_hg38_to_hg19_y_liftover()
+    return _s["search_ref"]
+
+
+def _hg19_to_hg38(pos):
+    """המרה הפוכה: רק למיקומים שיש ברפרנס (נבנית פעם אחת)"""
+    if "back" not in _s:
+        back = {}
+        for p38 in _s["search_ref"].positions.keys():
+            hit = _s["lift"].convert(p38)
+            if hit:
+                back[hit[0]] = p38
+        _s["back"] = back
+    return _s["back"].get(pos)
+
+
+def file_build():
+    """הרפרנס של הקובץ הפתוח (hg19 / hg38), או "" - ברירת המחדל למיקום שמוקלד בחיפוש"""
+    user = _s.get("user")
+    return str((user.ref_type or (user.file_info or {}).get("ref")) or "") if user is not None else ""
+
+
+def search(files_dir, lang, query, build):
     """
-    חיפוש ווריאנט לפי שם או מיקום גנומי ברפרנס, ובקובץ הדנ"א אם נטען.
-    בלי קובץ דנ"א: צריך לבחור רפרנס (ref_choice), ומחשבים גם את הענף של הווריאנט
+    "חיפוש בעץ" לקו האבהי - אותו קוד כמו במחשב (yda_core.y_search_lookup): לאיזה ענף שייכת מוטציה / מיקום / ענף,
+    שושלות יהודיות, ומה בקובץ הפתוח. כמה ענפים מופרדים בפסיק: האב המשותף. מחזיר טקסט וקישורים
     """
     try:
         m = _init(files_dir)
         m.LANG = lang
-        q = query.strip().upper()[:30]
-        if not q:
-            return json.dumps({"ok": False, "error": _he(lang, "Nothing to search", "אין מה לחפש")}, ensure_ascii=False)
-        user = _s.get("user")
-        if user is None:
-            if not ref_choice:
-                return json.dumps({"ok": True, "need_ref": True})
-            ref_path, lift = m.choose_reference(ref_choice, False, _s["paths"])
-            reference = _reference(m, ref_path, lift)
-        else:
-            reference = _s["reference"]
-        fields_reference, fields_user = m.lookup_snp(q, reference.positions, reference.names,
-                                                     user.user_snps_dict if user else {}, user is not None)
-        lines = [_he(lang, f"Reference ({reference.info['ref']}):", f"ברפרנס ({reference.info['ref']}):")]
-        lines.append(m.reference_rows_text(fields_reference) if fields_reference else
-                     _he(lang, f"{q} was not found in the reference", f"{q} לא נמצא ברפרנס"))
-        out = {"ok": True}
-        if user is not None:
-            lines.append("")
-            lines.append(_he(lang, "In the DNA file:", "בקובץ הדנ\"א:"))
-            if fields_user:
-                lines.append(str(fields_user))
-                out["user_positive"] = fields_user.get("is_positive", "")
-            else:
-                lines.append(_he(lang, "This position is not in the DNA file", "המיקום הזה לא נמצא בקובץ הדנ\"א"))
-        elif fields_reference:
-            # בלי קובץ דנ"א: הענף של הווריאנט שחיפשו
-            snp_string = m.search_positive_snp_string(q, fields_reference)
-            if snp_string:
-                _s["ref_type"] = reference.info["ref"]
-                res = _run_clades(lang, snp_string, False)
-                out["clade_result"] = res
-        out["text"] = "\n".join(lines)
-        return json.dumps(out, ensure_ascii=False)
+        tree = _s["tree"]
+        if "," in query:
+            return json.dumps({"ok": True, "text": m.y_mrca_text(tree, query), "links": []}, ensure_ascii=False)
+        ref = _search_reference(m) if query.strip() else None
+        user = _s.get("user") if _s.get("run_for_user") else None
+        text, links, state = m.y_search_lookup(
+            tree, query, build or "hg38", ref=ref, lift=_s.get("lift"), hg19_to_hg38=_hg19_to_hg38,
+            user=user, user_ref=_s.get("reference") if user is not None else None,
+            mine=_s.get("mine", "") if user is not None else "")
+        extra, extra_links = m.y_search_groups(tree, state, _s.get("ab"), bool(_s.get("ab")), _s.get("kl") or [])
+        if extra:  # "שושלות יהודיות": מסגרת נפרדת בתחתית התשובה, כמו במחשב
+            text += "\n\n" + "\n".join(["── " + _he(lang, "Jewish lineages", "שושלות יהודיות") + " ──"] + extra)
+            links = list(links) + list(extra_links)
+        seen, unique = set(), []
+        for label, url in links:  # אותו קישור פעם אחת בלבד
+            if url not in seen:
+                seen.add(url)
+                unique.append([label, url])
+        return json.dumps({"ok": True, "text": text, "links": unique}, ensure_ascii=False)
     except Exception as e:
         return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
     finally:
