@@ -205,7 +205,7 @@ class MainActivity : Activity() {
         })
         top.addView(button(t("More ...", "עוד ...")) { moreMenu() })
         top.addView(button(t("עברית", "English")) { switchLanguage() })
-        top.addView(button(t("Info", "מידע")) { showInfo() }.apply {
+        top.addView(button(t("About", "אודות")) { showAbout() }.apply {
             // לחיצה ארוכה: טעינת קובץ מאגר מקומי (לא מוזכר בממשק)
             setOnLongClickListener { pick(REQ_DB); true }
         })
@@ -648,6 +648,66 @@ class MainActivity : Activity() {
         status(t("Ready.", "מוכן."), Color.rgb(0, 120, 0))
         // התוצאות מחושבות שוב בשפה החדשה: קודם Y, ואחריו mtDNA (לא שני חישובים בבת אחת)
         y.relabel { mt.relabel() }
+    }
+
+    /** אודות - כמו במחשב: גרסה, פרטיות, מקורות הנתונים (YFull ברישיון CC BY 4.0 ...) והרכיבים, עם נוסח הרישיונות */
+    private fun showAbout() {
+        val ver = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        val text = t(
+            "Y-mt DNA Analyzer $ver (Android)\nBy Dr. Simcha-Gershon Bohrer (PhD)\n\n" +
+            "Finds the branch of the direct paternal line (Y-DNA) and of the direct maternal line (mtDNA) from a DNA file.\n\n" +
+            "Privacy: everything is calculated on the phone. The app uses the internet only - after you agree - to download " +
+            "a missing reference sequence for a CRAM file (only its MD5 identifier is sent). Nothing from your DNA file is sent.\n\n" +
+            "Data sources:\n" +
+            "- YTree and MTree © YFull (https://github.com/YFullTeam), licensed under CC BY 4.0 " +
+            "(https://creativecommons.org/licenses/by/4.0/). The trees are used as published, converted to the app's format.\n" +
+            "- SNP names and positions: ISOGG YBrowse (https://ybrowse.org), by Thomas Krahn.\n" +
+            "- Jewish groups: JewishDNA (https://jewishdna.net) with Avotaynu Online. Kohen and Levite branches: Leveitavotam " +
+            "(https://sgbmzm.github.io/leveitavotam/).\n" +
+            "- Reference sequences of chrY and mtDNA: UCSC / GRCh37 and GRCh38.\n\n" +
+            "Components: samtools and HTSlib (MIT/Expat license - the 'Licenses' button), yclade, networkx, platformdirs, Chaquopy.\n\n" +
+            "Source code: https://github.com/sgbmzm/y-mt-dna-analyzer\n\n" +
+            "The results are estimates only. Use at your own risk.",
+            "Y-mt DNA Analyzer $ver (אנדרואיד)\nמאת ד\"ר שמחה־גרשון בורר\n\n" +
+            "האפליקציה מוצאת את הענף בקו האבהי הישיר (Y-DNA) ובקו האימהי הישיר (mtDNA) מתוך קובץ דנ״א.\n\n" +
+            "פרטיות: הכל מחושב בטלפון. האפליקציה משתמשת באינטרנט רק באישורך – כדי להוריד רצף ייחוס חסר לקובץ CRAM " +
+            "(נשלח רק המזהה MD5 שלו). שום מידע מקובץ הדנ״א שלך לא נשלח.\n\n" +
+            "מקורות הנתונים:\n" +
+            "- העצים YTree ו־MTree © YFull ‏(https://github.com/YFullTeam), ברישיון CC BY 4.0 " +
+            "(https://creativecommons.org/licenses/by/4.0/). העצים משמשים כפי שפורסמו, אחרי המרה לפורמט של האפליקציה.\n" +
+            "- שמות ומיקומים של מוטציות: ISOGG YBrowse ‏(https://ybrowse.org), של תומאס קראן.\n" +
+            "- הקבוצות היהודיות: JewishDNA ‏(https://jewishdna.net) עם Avotaynu Online. ענפי כוהנים ולוויים: לבית אבותם " +
+            "(https://sgbmzm.github.io/leveitavotam/).\n" +
+            "- רצפי הייחוס של chrY ושל mtDNA: ‏UCSC / GRCh37 ו־GRCh38.\n\n" +
+            "רכיבים: samtools ו־HTSlib (רישיון MIT/Expat – הכפתור 'רישיונות'), yclade, networkx, platformdirs, Chaquopy.\n\n" +
+            "קוד המקור: https://github.com/sgbmzm/y-mt-dna-analyzer\n\n" +
+            "התוצאות הן הערכה בלבד. השימוש באחריות המשתמש.")
+        val view = TextView(this).apply {
+            this.text = text; textSize = 14f; setTextIsSelectable(true)
+            android.text.util.Linkify.addLinks(this, android.text.util.Linkify.WEB_URLS)
+            textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+        AlertDialog.Builder(this).setTitle(t("About", "אודות"))
+            .setView(ScrollView(this).apply { addView(view) })
+            .setPositiveButton("OK", null)
+            .setNeutralButton(t("Licenses", "רישיונות")) { _, _ -> showLicenses() }
+            .setNegativeButton(t("More information", "מידע נוסף")) { _, _ -> showInfo() }
+            .show()
+    }
+
+    private fun showLicenses() {
+        val text = (assets.list("licenses") ?: arrayOf()).sorted().joinToString("\n\n") { name ->
+            "===== " + name.removeSuffix(".txt") + " =====\n" + assets.open("licenses/$name").bufferedReader().use { it.readText() }
+        }.ifEmpty { "samtools / HTSlib: MIT/Expat license" }
+        AlertDialog.Builder(this).setTitle(t("Licenses", "רישיונות"))
+            .setView(ScrollView(this).apply {
+                addView(TextView(this@MainActivity).apply {
+                    this.text = text; textSize = 11f; typeface = Typeface.MONOSPACE; setTextIsSelectable(true)
+                    textDirection = View.TEXT_DIRECTION_LTR; setPadding(dp(16), dp(12), dp(16), dp(4))
+                })
+            })
+            .setPositiveButton("OK", null).show()
     }
 
     private fun showInfo() {

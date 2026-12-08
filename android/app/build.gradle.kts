@@ -82,6 +82,11 @@ val copyCramReferences by tasks.registering(Copy::class) {
     from("../../cram_assets/ref")
     into("build/generated/app_assets/cram_ref")
 }
-tasks.named("preBuild") { dependsOn(copyCore, copyData, copyCramReferences) }
+// נוסח הרישיונות של samtools ו-HTSlib (נוצר בבניית samtools) - מוצג מ"אודות"
+val copyLicenses by tasks.registering(Copy::class) {
+    from("../../cram_assets/licenses")
+    into("build/generated/app_assets/licenses")
+}
+tasks.named("preBuild") { dependsOn(copyCore, copyData, copyCramReferences, copyLicenses) }
 // המשימות של Chaquopy שאוספות את קבצי הפייתון - רק אחרי ההעתקה
 tasks.matching { it.name.contains("Python") }.configureEach { if (name != "copyCore") dependsOn(copyCore) }

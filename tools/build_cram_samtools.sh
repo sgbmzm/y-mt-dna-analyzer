@@ -46,4 +46,9 @@ chmod 755 "$destination"
 if [[ ${1:-desktop} == desktop ]]; then
     cp LICENSE "$(dirname "$destination")/SAMTOOLS-LICENSE"
     cp htslib*/LICENSE "$(dirname "$destination")/HTSLIB-LICENSE"
+else
+    # אנדרואיד: נוסח הרישיונות נארז באפליקציה ומוצג מ"אודות"
+    mkdir -p "$root/cram_assets/licenses"
+    cp LICENSE "$root/cram_assets/licenses/SAMTOOLS-LICENSE.txt"
+    cp htslib*/LICENSE "$root/cram_assets/licenses/HTSLIB-LICENSE.txt"
 fi
