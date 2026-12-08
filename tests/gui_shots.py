@@ -22,11 +22,23 @@ def grab(root, name):
 def _mainloop(self, *a):
     def go():
         grab(self, "start")
+        if os.environ.get("TYPED"): typed(); return
         if not files: self.destroy(); return
         import re
         clean = lambda t: re.sub(r"[\u200e\u200f\u2066-\u2069\u202a-\u202e]", "", str(t))
         b = next(w for w in walk(self) if isinstance(w, tk.Button) and w.cget("bg") == "#1f4fa0")
         b.invoke(); self.after(500, wait)
+    def typed():
+        """TYPED="M172, L24": File -> Type Y-DNA SNPs..., type them, Find branch, then a shot of every tab"""
+        menu, idx = next((m, i) for m in walk(self) if isinstance(m, tk.Menu)
+                         for i in range((m.index("end") or -1) + 1)
+                         if m.type(i) == "command" and ("Y-DNA SNPs" in m.entrycget(i, "label") or "ווריאנטים של Y-DNA" in m.entrycget(i, "label")))
+        menu.invoke(idx); self.update()
+        win = [w for w in self.winfo_children() if isinstance(w, tk.Toplevel)][-1]
+        box = next(w for w in walk(win) if isinstance(w, tk.Text))
+        box.insert("1.0", os.environ["TYPED"]); self.update()
+        next(w for w in walk(win) if isinstance(w, tk.Button)).invoke()
+        self.after(500, wait)
     def wait(n=0):
         import builtins
         busy = any(isinstance(w, tk.Toplevel) for w in self.winfo_children())

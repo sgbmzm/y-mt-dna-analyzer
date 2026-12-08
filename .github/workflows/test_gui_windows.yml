@@ -32,6 +32,8 @@ jobs:
         SEARCH="Y3088" python tests/gui_shots.py he shots/new_he shots/synthetic_23andme.txt
         python tests/gui_shots.py en shots/new_en shots/synthetic_23andme.txt
         python tests/gui_shots.py he shots/new_k1 k1/test_rcrs.bam
+        SHOT_DELAY=20000 TYPED="M172, L24, Z435" python tests/gui_shots.py en shots/typed_y_en
+        SHOT_DELAY=20000 TYPED="M172, L24, Z435" python tests/gui_shots.py he shots/typed_y_he
         python tests/bidi_test.py shots/bidi.png
         python tests/measure_test.py shots/measure.txt
         python tests/font_test.py shots/fonts.png
