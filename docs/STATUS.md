@@ -1,6 +1,6 @@
 # מצב הפרויקט - y-mt-dna-analyzer
 
-עודכן: 2026-12-07. קובץ זה מתאר איפה הפרויקט עומד ומה עוד פתוח, כדי שמי שממשיך (אדם או בינה מלאכותית) לא יתחיל מאפס.
+עודכן: 2026-12-08. קובץ זה מתאר איפה הפרויקט עומד ומה עוד פתוח, כדי שמי שממשיך (אדם או בינה מלאכותית) לא יתחיל מאפס.
 רשימת השינויים לפי גרסה: `CHANGELOG.md`.
 
 ## המאגר
@@ -66,6 +66,11 @@
 - 2026-12-02: אפליקציית האנדרואיד נבדקה באמולטור (`test_android.yml`) עם תוצאת ה-Y החדשה - עובדת.
 
 ## פתוח
+- **אחרי 1.2.3 (2026-12-08):** למזג את הענף `claude/practical-ritchie-f8jl21` ל-`main` (הגרסה שוחררה ממנו).
+  לנסות בטלפון אמיתי: הקלדת טווחים במוטציות mtDNA, וכפתור "ביטול" בטעינת CRAM / הורדה מ-EBI (לא צולמו באמולטור).
+  פתוח מ-`to_do.txt`: "בעיה ברפרנס לאבותינו 5 Y14891" - לא נבדק עדיין.
+  מחשב, ווריאנטים של Y שהוקלדו: בלשונית "שושלות יהודיות" ענפי הכוהנים והלוויים כותבים "עוד אין תוצאה בקו האבהי"
+  למרות שיש תוצאה (J-Z435 בבדיקת החלונות). לבדוק גם באנדרואיד.
 - **CRAM:** לבדוק עם קובץ CRAM אמיתי (MyHeritage ואחרים). אנדרואיד: הקריאה הישירה (`/proc/self/fd`, בלי העתקה) נבדקה
   רק בלינוקס (אותו מנגנון) - לבדוק בטלפון אמיתי, עם קובץ מהזיכרון הפנימי ומ־Google Drive (שם צפויה העתקה).
 - **Y בכיסוי נמוך (אחרי הפרסום, גרסה 1.3) - הוחלט על גישה של סבירות לכל ענף, במקום רמות ספים:**
@@ -88,6 +93,10 @@
 ## Done
 - 1.2.0 (2026-12-06): first public version - Windows, Linux, Mac. 1.2.1: Android (Jewish lineages tab, mtDNA search).
   1.2.2: "My results" without the Jewish lineages button.
+- 1.2.3 (2026-12-08): Android at the level of the computer version (tasks 1-9 below, fixes list 1-8), "Type Y-DNA SNPs"
+  on the computer, the Y search in the shared code, the computer / Android parity check (`docs/PARITY.md`).
+  Released for all systems from the branch `claude/practical-ritchie-f8jl21` - **not merged to `main` yet**
+  (the session had no permission to push to `main`): merge it so that `main` is the code of the latest version.
 - Kohen clusters defined only by FTDNA: checked by the defining SNP itself.
 - Woman's BAM/CRAM recognized (no Y). BAM reading through samtools (same counts, faster).
 
@@ -106,7 +115,7 @@
   - [x] 7. Cancel: a "Cancel" button while a CRAM is imported and while references are downloaded from EBI (like the computer). Stops samtools, the file copy and the download.
   - [x] 8. Tree updates from inside the app: not now - on the phone the trees come with the app and are updated with a new version of it. Back to this if needed.
 
-## Now - version 1.2.3 (Android at the level of the computer version)
+## Version 1.2.3 (Android at the level of the computer version) - released 2026-12-08
 - [x] 1. Android: About, with the data sources (YFull CC BY 4.0, YBrowse, JewishDNA, Leveitavotam); samtools / HTSlib license texts bundled (not compiled yet).
 - [x] 2. Android: a menu like the computer (File / Tools / Data & settings / Help). One "Open DNA file" button that
       also takes CRAM (+ a note: choosing the CRAI too is faster); "Save extracted BAM" moves to the File menu.
@@ -121,8 +130,9 @@
       "no maternal line", the result is shown in My results; NOT run in a window here (no tkinter) - check by hand.
       yda_core.typed_snp_string shared with Android. Android (not compiled yet): Tools -> Y-DNA candidate branches
       (choose one to show it), and the experts items of the computer's Tools menu.)
-- [ ] 9. Emulator check with screenshots, `tests/results_check.py`, official build 1.2.3.
+- [x] 9. Emulator check with screenshots, `tests/results_check.py`, official build 1.2.3.
   - 2026-12-08: emulator check passed (run 48020470375): My results, Search the tree for Y and mtDNA, file, SNPs, Jewish lineages; no errors in logcat. `results_check` - results unchanged. Left: official build 1.2.3.
+  - 2026-12-08: after the fixes list - emulator check again (no errors), Windows GUI test incl. "Type Y-DNA SNPs", official build v1.2.3 for all systems (`build_all_systems.yml` + `build_android.yml`, official=true). Not tried by hand: typed mtDNA ranges and the Cancel button on a real phone.
 
 ## Later
 - Windows at 125% and 150% display scaling; the owner's real files (chip, Big Y VCF, WGS BAM / CRAM).

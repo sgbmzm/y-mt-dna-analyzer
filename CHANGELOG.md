@@ -11,7 +11,7 @@ A result can be reproduced with: program version + YTree version + MTree version
 ## Planned / open
 The current state of the project and the open items: `docs/STATUS.md`.
 
-## 1.2.3 (in progress - not released yet)
+## 1.2.3 (2026-12-08)
 - Android: on first open, the device language (like the computer). Menus and line tabs fit the screen width.
 - Android: the YFull / FTDNA buttons say what they open ("Open in YFull", "Open in FTDNA Discover").
 - Android: typed mtDNA mutations - a range you type, with buttons for HVR1 / HVR2 / control region (like the computer).
@@ -31,6 +31,7 @@ The current state of the project and the open items: `docs/STATUS.md`.
   (low-coverage BAM), the expert tabs (Y: candidate branches; mtDNA: sample mutations). A notice when a new version
   is available (checked once a day; only the version number is read).
 - Computer: "Type Y-DNA SNPs" (File menu) - a new input, like typed mtDNA mutations (the previous file is cleared).
+  Checked in the Windows GUI test (English and Hebrew); the test found and fixed an error (no reference with typed SNPs).
 - Android: the Y-DNA candidate branches list (Tools) instead of "Next result"; the experts items of the computer's Tools menu.
 
 ## 1.2.2

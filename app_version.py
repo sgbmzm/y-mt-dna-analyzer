@@ -6,7 +6,7 @@
 #   תיקון  - שינוי שלא משנה שום תוצאה (טקסט, תצוגה, בעיה טכנית)
 # גרסאות העצים של YFull הן נפרדות, ומוצגות לצד גרסת התוכנה.
 APP_NAME = "y-mt-dna-analyzer"
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.2.3"
 
 
 def report_header(he, part, tree_version, quality=None, source=""):
