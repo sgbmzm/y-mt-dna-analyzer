@@ -34,7 +34,7 @@ def _mainloop(self, *a):
                          for i in range((m.index("end") or -1) + 1)
                          if m.type(i) == "command" and ("Y-DNA SNPs" in m.entrycget(i, "label") or "ווריאנטים של Y-DNA" in m.entrycget(i, "label")))
         menu.invoke(idx); self.update()
-        win = [w for w in self.winfo_children() if isinstance(w, tk.Toplevel)][-1]
+        win = [w for w in walk(self) if isinstance(w, tk.Toplevel)][-1]  # the window belongs to the Y tab, not to the main window
         box = next(w for w in walk(win) if isinstance(w, tk.Text))
         box.insert("1.0", os.environ["TYPED"]); self.update()
         next(w for w in walk(win) if isinstance(w, tk.Button)).invoke()
