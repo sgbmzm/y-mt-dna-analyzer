@@ -94,6 +94,7 @@ def _result(lang, idx):
             "text": text, "has_tie": r["has_tie"], "index": idx + 1, "count": len(clades),
             "yfull": r["yfull_link"] or "", "ftdna": r["ftdna_link"] or "", "ab": r["ab_link"] or "",
             "file": user.summary_text() if user else "",
+            "quality": list(user._compute_quality() or []) if user else [],  # איכות הנתונים - ל"התוצאות שלי" (בשפה הנוכחית, לא מהזיכרון)
             "group": _group(r), "kohen": _kohen(lang, r["name"], user)}
 
 

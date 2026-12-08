@@ -56,8 +56,14 @@ class MainActivity : Activity() {
     private lateinit var yPanel: LinearLayout
     private lateinit var mtPanel: LinearLayout
     private lateinit var jewPanel: ScrollView
-    private lateinit var lineButtons: List<Button>
-    private var line = 0  // 0 = Y-DNA, 1 = mtDNA, 2 = שושלות יהודיות
+    private lateinit var homePanel: ScrollView
+    private lateinit var lineButtons: Map<Int, Button>
+    private var line = 3  // 0 = Y-DNA, 1 = mtDNA, 2 = שושלות יהודיות, 3 = התוצאות שלי (הלשונית הראשונה, כמו במחשב)
+    private val pathNames = mutableMapOf<String, String>()  // קובץ זמני -> השם שהמשתמש בחר (BAM שחולץ מ-CRAM)
+    private val TYPED = "\u0000typed"  // מקור התוצאה: קלט שהוקלד (לא קובץ)
+
+    /** השם של מקור התוצאה, להצגה: שם הקובץ שנבחר, או "הוקלד" */
+    private fun sourceName(path: String) = pathNames[path] ?: File(path).name
     private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -213,10 +219,12 @@ class MainActivity : Activity() {
         root.addView(HorizontalScrollView(this).apply { addView(top) })
 
         val lines = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        lineButtons = listOf(t("Y-DNA (paternal)", "Y-DNA (אבהי)"), t("mtDNA (maternal)", "mtDNA (אימהי)"),
-                             t("Jewish lineages", "שושלות יהודיות")).mapIndexed { i, n ->
-            button(n) { showLine(i) }.also { lines.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
-        }
+        lineButtons = listOf(3 to t("My results", "התוצאות שלי"), 0 to t("Y-DNA (paternal)", "Y-DNA (אבהי)"),
+                             1 to t("mtDNA (maternal)", "mtDNA (אימהי)"), 2 to t("Jewish lineages", "שושלות יהודיות"))
+            .associate { (i, n) ->
+                i to button(n) { showLine(i) }.apply { textSize = 12f }
+                    .also { lines.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
+            }
         root.addView(lines)
         statusView = TextView(this).apply { textSize = 13f }
         root.addView(statusView)
@@ -228,6 +236,8 @@ class MainActivity : Activity() {
         root.addView(mtPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         jewPanel = ScrollView(this)
         root.addView(jewPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        homePanel = ScrollView(this)
+        root.addView(homePanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         showLine(line)
     }
@@ -237,8 +247,10 @@ class MainActivity : Activity() {
         yPanel.visibility = if (i == 0) View.VISIBLE else View.GONE
         mtPanel.visibility = if (i == 1) View.VISIBLE else View.GONE
         jewPanel.visibility = if (i == 2) View.VISIBLE else View.GONE
+        homePanel.visibility = if (i == 3) View.VISIBLE else View.GONE
         if (i == 2) jewish.render()
-        lineButtons.forEachIndexed { k, b ->
+        if (i == 3) home.render()
+        lineButtons.forEach { (k, b) ->
             b.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL)
             b.setTextColor(if (k == i) green else Color.DKGRAY)
         }
@@ -391,12 +403,12 @@ class MainActivity : Activity() {
         } else if (mtCount > 0) {
             y.clear(t("No Y reads.", "אין קריאות Y."))
             showLine(1)
-            mt.open(listOf(path))
+            mt.open(listOf(path)) { showLine(3) }
         } else {
             mt.clear()
             showLine(0)
-            if (yCount > 0) y.analyzeFile(path, "", "")
-            else y.clear(t("No primary Y reads.", "אין קריאות בכרומוזום Y הראשי."))
+            if (yCount > 0) y.analyzeFile(path, "", "") { showLine(3) }
+            else { y.clear(t("No primary Y reads.", "אין קריאות בכרומוזום Y הראשי.")); showLine(3) }
         }
     }
 
@@ -545,6 +557,7 @@ class MainActivity : Activity() {
             val bam = File(result.getString("bam"))
             cramBam = bam
             cramName = display.substringBeforeLast('.') + "_Y_MT.bam"
+            pathNames[bam.path] = display
             cramWork?.deleteRecursively()
             cramWork = work
             analyzeMappedBam(bam.path, count("Y"), count("MT"))
@@ -641,15 +654,17 @@ class MainActivity : Activity() {
                 .setPositiveButton("OK", null).show()
             return
         }
+        // בסוף: "התוצאות שלי" (שני הקווים), כמו במחשב. then - לבדיקה האוטומטית
+        val finished = { showLine(3); then?.invoke() }
         if (mtOnly) {
             y.clear(t("This kind of file has no Y-DNA.", "בקובץ מהסוג הזה אין Y-DNA."))
             showLine(1)
-            mt.open(paths, then)
+            mt.open(paths) { finished() }
             return
         }
         // קודם mtDNA (מהיר), ואחר כך Y
         showLine(1)
-        mt.open(paths) { showLine(0); y.analyzeFile(paths[0], "", "", then) }
+        mt.open(paths) { showLine(0); y.analyzeFile(paths[0], "", "") { finished() } }
     }
 
     // ---------- שפה, מידע ----------
@@ -660,7 +675,7 @@ class MainActivity : Activity() {
         buildUi()
         status(t("Ready.", "מוכן."), Color.rgb(0, 120, 0))
         // התוצאות מחושבות שוב בשפה החדשה: קודם Y, ואחריו mtDNA (לא שני חישובים בבת אחת)
-        y.relabel { mt.relabel() }
+        y.relabel { mt.relabel { showLine(line) } }
     }
 
     /** אודות - כמו במחשב: גרסה, פרטיות, מקורות הנתונים (YFull ברישיון CC BY 4.0 ...) והרכיבים, עם נוסח הרישיונות */
@@ -757,6 +772,7 @@ class MainActivity : Activity() {
         private lateinit var bodyScroll: ScrollView
         private var last: JSONObject? = null
         var noYNote = ""  // למה אין תוצאה בקו האבהי (קובץ של אישה, מוטציות מיטו שהוקלדו ...)
+        var source = ""   // מאיפה התוצאה: שם הקובץ, או TYPED
         fun result() = last
 
         fun build(): LinearLayout {
@@ -793,6 +809,7 @@ class MainActivity : Activity() {
         fun clear(note: String = "") {
             last = null
             noYNote = note
+            source = ""
             cladeView.text = ""; headlineView.text = ""; bodyView.text = ""
             evidenceView.text = ""; warningView.text = ""; briefView.text = ""
             infoView.text = note; infoView.setTextColor(Color.RED)
@@ -801,6 +818,7 @@ class MainActivity : Activity() {
 
         fun analyzeFile(path: String, ref: String, sample: String, then: (() -> Unit)? = null) {
             clear()
+            source = sourceName(path)
             run(t("Y-DNA: analyzing ... (a BAM file, or the first time with each reference, can take a few minutes)",
                   "Y-DNA: מנתח ... (קובץ BAM, או הפעם הראשונה עם כל רפרנס, יכולים לקחת כמה דקות)"),
                 { py.callAttr("analyze_file", filesDirPath(), lang, path, ref, sample).toString() }) { r ->
@@ -843,6 +861,7 @@ class MainActivity : Activity() {
 
         fun analyzeSnps(snps: String) {
             clear()
+            source = TYPED
             run(t("Y-DNA: finding the branch ...", "Y-DNA: מחפש את הענף ..."),
                 { py.callAttr("analyze_snps", filesDirPath(), lang, snps).toString() }) { r ->
                 if (!r.optBoolean("ok")) error(r) else show(r)
@@ -969,6 +988,7 @@ class MainActivity : Activity() {
         private var last: JSONObject? = null
         private var lastInput: Triple<List<String>, String, String>? = null
         private var tab = 0
+        var source = ""   // מאיפה התוצאה: שם הקובץ (וכמה קבצים), או TYPED
         fun result() = last
 
         /** חיפוש בעץ לקו האימהי: ענף, מוטציה או מיקום - כמו במחשב */
@@ -1036,6 +1056,7 @@ class MainActivity : Activity() {
         fun clear() {
             last = null
             lastInput = null
+            source = ""
             for (view in listOf(resultView, maybeView, infoView, bodyView)) view.text = ""
         }
 
@@ -1088,6 +1109,7 @@ class MainActivity : Activity() {
         fun analyze(paths: List<String>, mutations: String, coverage: String, then: (() -> Unit)? = null) {
             lastInput = Triple(paths, mutations, coverage)
             last = null
+            source = if (paths.isEmpty()) TYPED else sourceName(paths[0]) + (if (paths.size > 1) " (+${paths.size - 1})" else "")
             resultView.text = ""; maybeView.text = ""; infoView.text = ""; bodyView.text = ""
             runPython(t("mtDNA: calculating ... (may take a while for a BAM file)", "mtDNA: מחשב ... (בקובץ BAM זה יכול לקחת זמן)"),
                 { py.callAttr("analyze", filesDirPath(), lang, JSONArray(paths).toString(), mutations, coverage).toString() }) { r ->
@@ -1165,6 +1187,110 @@ class MainActivity : Activity() {
                 }
             }
             return sb
+        }
+    }
+
+    // =====================================================================================
+    // התוצאות שלי - כמו במחשב: שני הקווים זה לצד זה, ומאיזה קובץ כל תוצאה
+    // =====================================================================================
+    private val home = HomePart()
+
+    inner class HomePart {
+        private val orange = Color.rgb(192, 88, 0)
+        private val blue = Color.rgb(31, 79, 160)
+
+        private fun label(parent: LinearLayout, text: String, size: Float = 14f, bold: Boolean = false,
+                          color: Int = Color.BLACK, ltr: Boolean = false) {
+            if (text.isEmpty()) return
+            parent.addView(TextView(this@MainActivity).apply {
+                this.text = text; textSize = size; setTextColor(color); gravity = Gravity.CENTER_HORIZONTAL
+                if (bold) setTypeface(null, Typeface.BOLD)
+                textDirection = if (ltr) View.TEXT_DIRECTION_LTR else if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+                setPadding(dp(4), dp(3), dp(4), dp(3))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+
+        private fun sourceText(src: String) = when (src) {
+            "" -> ""
+            TYPED -> t("Source: typed by you", "מקור: הוקלד על ידך")
+            else -> t("File: ", "קובץ: ") + src
+        }
+
+        private fun qualityColor(level: String) = when (level) { "low" -> orange; "medium" -> blue; "good" -> green; else -> Color.DKGRAY }
+
+        /** כרטיס של קו אחד: הענף, שורה קצרה, איכות הנתונים, המקור, וכפתור "לכל הפרטים" */
+        private fun card(parent: LinearLayout, title: String, name: String, text: String, textColor: Int,
+                         quality: JSONArray?, src: String, noData: String, details: () -> Unit) {
+            val c = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(10), dp(6), dp(10))
+                setBackgroundColor(Color.rgb(245, 247, 250))
+            }
+            parent.addView(c, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4); marginEnd = dp(4)
+            })
+            label(c, title, 14f, true, Color.DKGRAY)
+            when {
+                name.isNotEmpty() -> {
+                    label(c, name, 22f, true, green, ltr = true)
+                    label(c, text, 13f, true, textColor)
+                    if (quality != null && quality.length() == 2)
+                        label(c, quality.getString(1), 12f, false, qualityColor(quality.getString(0)))
+                    label(c, sourceText(src), 12f, false, Color.DKGRAY)
+                    c.addView(button(t("All details", "לכל הפרטים")) { details() },
+                        LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                            gravity = Gravity.CENTER_HORIZONTAL
+                        })
+                }
+                noData.isNotEmpty() -> { label(c, noData, 14f, true, orange); label(c, sourceText(src), 12f, false, Color.DKGRAY) }
+                else -> label(c, t("No result", "אין תוצאה"), 14f, false, Color.DKGRAY)
+            }
+        }
+
+        fun render() {
+            val box = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(8), dp(4), dp(40))
+                layoutDirection = if (he) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            }
+            homePanel.removeAllViews()
+            homePanel.addView(box)
+            val yr = y.result()
+            val yName = yr?.optString("clade").orEmpty()
+            val mr = mt.result()
+            val mName = mr?.optString("safe").orEmpty()
+            if (yName.isEmpty() && mName.isEmpty() && y.noYNote.isEmpty()) {  // עוד לא נפתח קובץ: מסך פתיחה
+                label(box, t("Welcome to Y-mt DNA Analyzer", "ברוכים הבאים ל־Y-mt DNA Analyzer"), 20f, true, blue)
+                label(box, t("Find your branch on the direct paternal line (Y-DNA) and the direct maternal line (mtDNA), " +
+                             "from the DNA file of a testing company.",
+                             "מציאת הענף שלך בקו האבהי הישיר (Y-DNA) ובקו האימהי הישיר (mtDNA), מתוך קובץ הדנ״א של חברת הבדיקה."), 15f)
+                box.addView(button(t("Open DNA file", "פתח קובץ דנ״א")) { pick(REQ_OPEN_BOTH) }.apply {
+                    setTypeface(null, Typeface.BOLD)
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8); bottomMargin = dp(8)
+                })
+                label(box, t("BAM, CRAM, VCF, raw files of 23andMe / FTDNA / MyHeritage / Ancestry, AB1, FASTA",
+                             "BAM, CRAM, VCF, קבצים גולמיים של 23andMe / FTDNA / MyHeritage / Ancestry, AB1, FASTA"), 13f, false, Color.DKGRAY)
+                label(box, t("Everything is calculated on the phone. Nothing from your DNA file is sent anywhere.",
+                             "הכל מחושב בטלפון. שום מידע מקובץ הדנ״א שלך לא נשלח לשום מקום."), 14f, true, green)
+                return
+            }
+            label(box, t("Your results", "התוצאות שלך"), 18f, true, blue)
+            val cards = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            box.addView(cards)
+            // הקו האבהי ראשון: משמאל באנגלית, מימין בעברית (כיוון המסך)
+            val warn = yr?.optString("warning").orEmpty()
+            card(cards, t("Paternal line · Y-DNA", "הקו האבהי · Y-DNA"), yName,
+                 warn.ifEmpty { yr?.optString("evidence").orEmpty() }, if (warn.isNotEmpty()) orange else green,
+                 yr?.optJSONArray("quality"), y.source, y.noYNote) { showLine(0) }
+            card(cards, t("Maternal line · mtDNA", "הקו האימהי · mtDNA"), mName, mr?.optString("maybe").orEmpty(), blue,
+                 mr?.optJSONArray("quality"), mt.source, "") { showLine(1) }
+            // אזהרה כתומה כשהקווים ממקורות שונים (כמו בפס שבראש החלון במחשב)
+            if (y.source.isNotEmpty() && mt.source.isNotEmpty() && y.source != mt.source && yName.isNotEmpty() && mName.isNotEmpty())
+                label(box, t("Note: the two lines are from different sources (maybe of different people).",
+                             "שים לב: שני הקווים ממקורות שונים (אולי של אנשים שונים)."), 13f, true, orange)
+            label(box, t("Estimates only, according to the YFull trees published so far (a newer tree may give a younger branch). " +
+                         "See Help for what the result means.",
+                         "הערכה בלבד, לפי העצים של YFull שפורסמו עד עכשיו (בעץ חדש יותר ייתכן ענף צעיר יותר). מה המשמעות של התוצאה: ראה עזרה."),
+                  12f, false, Color.DKGRAY)
         }
     }
 

@@ -36,7 +36,8 @@ def analyze(files_dir, lang, paths_json, mutations, coverage):
             sample = m.parse_mutation_list(mutations, rcrs, coverage=coverage or "listed")
         results = m.score_tree(mtree, sample, top_n=15)
         _cache.update(sample=sample, results=results)
-        out = {"ok": True, "tree": mtree.version, "sample": sample.name}
+        out = {"ok": True, "tree": mtree.version, "sample": sample.name,
+               "quality": list(m.sample_quality(sample) or [])}  # איכות הנתונים (רמה, טקסט) - ל"התוצאות שלי"
         if results:  # הקבוצה היהודית בקו האימהי - כמו הלשונית "שושלות יהודיות" במחשב
             if m.mb_groups_path():
                 state, headline, meaning, technical = m.mb_groups_window(mtree, sample, results)
