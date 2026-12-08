@@ -13,6 +13,10 @@ Status, decisions and open items: `docs/STATUS.md` (read it first). Changes: `CH
 - Android Kotlin cannot be built in the cloud container (no Android SDK); the build and the emulator check run on
   GitHub (`build_android.yml`, `test_android.yml`).
 
+## Branches
+- Only `main` (the user does not want extra branches): work and push on `main`; do not create branches.
+- Test results (screenshots, logs) are Actions artifacts of the run, not branches.
+
 ## Checks
 - `python3 tests/results_check.py` - the branches of the sample files must not change.
 - `python3 tests/parity_check.py` - the computer and Android match.

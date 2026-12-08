@@ -8,8 +8,10 @@
   `y-dna-analyzer` (החלק של Y, ישן) ו-`y-mt-dna-analyzer` (התוכנה המשולבת). התוכן של המשולבת הועבר למאגר של
   `y-dna-analyzer`, בלי שום שארית מהתוכן הישן (גם לא בהיסטוריה, בתגיות או בקבצי ה-Release), ואחר כך הוא קיבל את
   השם `y-mt-dna-analyzer`. המאגר המשולב הקודם נמחק. כל הכתובות בקוד (`sgbmzm/y-mt-dna-analyzer`) נכונות.
-- **הענף main** - הקוד. **ענפי תוצאות בדיקה** (נכתבים מחדש בכל בדיקה): `gui-test-results`, `mac-test-results`,
-  `android-test-results`.
+- **הענף main** - הענף היחיד (בקשת המשתמש, 2026-12-08: בלי ענפים מיותרים). עובדים ישר על main.
+  **תוצאות הבדיקות** (צילומי מסך, יומנים) נשמרות כקבצים של ההרצה עצמה (Actions -> ההרצה -> Artifacts, 30 יום):
+  `gui-test-results`, `mac-test-results`, `android-test-results`, `lowcov-results`. הורדה מהשורה:
+  `gh api repos/sgbmzm/y-mt-dna-analyzer/actions/runs/<run>/artifacts` ואז `.../actions/artifacts/<id>/zip`.
 - **Releases:**
   - `required_large_files` - קבצי הנתונים הגדולים (עץ YFull ל-Y ול-mtDNA, Msnps_hg38 והגרסה הקודמת שלו).
     מתעדכנים אוטומטית (`update_yfull_tree.yml`, `update_yfull_mtree.yml`, `update_Msnps_hg38.yml`).
@@ -66,8 +68,7 @@
 - 2026-12-02: אפליקציית האנדרואיד נבדקה באמולטור (`test_android.yml`) עם תוצאת ה-Y החדשה - עובדת.
 
 ## פתוח
-- **אחרי 1.2.3 (2026-12-08):** למזג את הענף `claude/practical-ritchie-f8jl21` ל-`main` (הגרסה שוחררה ממנו).
-  לנסות בטלפון אמיתי: הקלדת טווחים במוטציות mtDNA, וכפתור "ביטול" בטעינת CRAM / הורדה מ-EBI (לא צולמו באמולטור).
+- **אחרי 1.2.3 (2026-12-08):** לנסות בטלפון אמיתי: הקלדת טווחים במוטציות mtDNA, וכפתור "ביטול" בטעינת CRAM / הורדה מ-EBI (לא צולמו באמולטור).
   פתוח מ-`to_do.txt`: "בעיה ברפרנס לאבותינו 5 Y14891" - לא נבדק עדיין.
   מחשב, ווריאנטים של Y שהוקלדו: בלשונית "שושלות יהודיות" ענפי הכוהנים והלוויים כותבים "עוד אין תוצאה בקו האבהי"
   למרות שיש תוצאה (J-Z435 בבדיקת החלונות). לבדוק גם באנדרואיד.
@@ -95,8 +96,7 @@
   1.2.2: "My results" without the Jewish lineages button.
 - 1.2.3 (2026-12-08): Android at the level of the computer version (tasks 1-9 below, fixes list 1-8), "Type Y-DNA SNPs"
   on the computer, the Y search in the shared code, the computer / Android parity check (`docs/PARITY.md`).
-  Released for all systems from the branch `claude/practical-ritchie-f8jl21` - **not merged to `main` yet**
-  (the session had no permission to push to `main`): merge it so that `main` is the code of the latest version.
+  Released for all systems; merged to `main` (2026-12-08), the working branch deleted.
 - Kohen clusters defined only by FTDNA: checked by the defining SNP itself.
 - Woman's BAM/CRAM recognized (no Y). BAM reading through samtools (same counts, faster).
 

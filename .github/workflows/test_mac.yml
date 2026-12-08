@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -88,24 +88,12 @@ jobs:
         pgrep -f y-mt-dna-analyzer.app && echo ".app still running - OK" || (echo ".app CLOSED"; exit 1)
         pkill -f y-mt-dna-analyzer.app || true
 
-    - name: Save screenshots to the branch mac-test-results
-      if: always()
-      run: |
-        mkdir -p /tmp/res && cp out/*.png /tmp/res/ 2>/dev/null || true
-        for f in /tmp/res/*.png; do sips -Z 1400 "$f" > /dev/null; done
-        git fetch origin mac-test-results 2>/dev/null && git checkout mac-test-results 2>/dev/null || git checkout --orphan mac-test-results
-        git rm -rqf . 2>/dev/null || true
-        cp /tmp/res/*.png . 2>/dev/null || true
-        git add *.png 2>/dev/null || true
-        git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Mac test screenshots" || true
-        git rev-parse -q --verify HEAD > /dev/null && git push -f origin HEAD:mac-test-results || echo "no screenshots"
-
     - name: Upload results
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        retention-days: 1
-        name: mac-test
+        retention-days: 30
+        name: mac-test-results
         path: out/
 
 # בדיקה אוטומטית: בלי חלון תנאי השימוש

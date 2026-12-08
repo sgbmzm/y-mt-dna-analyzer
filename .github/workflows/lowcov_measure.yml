@@ -1,6 +1,6 @@
 name: Low-coverage Y measurement (public 1000 Genomes data)
 # מדידה בלבד - לא משנה את התוכנה. מוריד רק את chrY של גברים מ-1000 Genomes (כיסוי 30x, GRCh38),
-# מחליש לכמה אחוזים, ובודק כמה עמוק ונכון מגיע הניתוח הנוכחי. התוצאה: בסיכום ההרצה ובענף lowcov-results
+# מחליש לכמה אחוזים, ובודק כמה עמוק ונכון מגיע הניתוח הנוכחי. התוצאה: בסיכום ההרצה ובקבצים שלה (Artifacts)
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +11,7 @@ on:
         description: "measure (low coverage) / sex (only the women-vs-men diagnosis)"
         default: "measure"
 permissions:
-  contents: write
+  contents: read
 jobs:
   measure:
     runs-on: ubuntu-latest
@@ -90,10 +90,12 @@ jobs:
         run: |
           [ -f lowcov_results.md ] && cat lowcov_results.md >> $GITHUB_STEP_SUMMARY
           touch lowcov_results.md
-          cp lowcov_results.md sex_diag.txt "$RUNNER_TEMP"/ 2>/dev/null || exit 0
-          git checkout --orphan lowcov-results
-          git rm -rqf . > /dev/null
-          cp "$RUNNER_TEMP"/lowcov_results.md "$RUNNER_TEMP"/sex_diag.txt . 2>/dev/null || true
-          git add lowcov_results.md sex_diag.txt
-          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Low-coverage measurement"
-          git push -f origin HEAD:lowcov-results
+      - name: Save the results (Actions -> this run -> Artifacts, kept 30 days; no branch)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowcov-results
+          path: |
+            lowcov_results.md
+            sex_diag.txt
+          retention-days: 30

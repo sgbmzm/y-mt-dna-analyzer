@@ -1,11 +1,11 @@
-# בדיקה של אפליקציית האנדרואיד באמולטור: התקנה, קובץ, ענף לפי ווריאנטים, "התוצאות שלי", "חיפוש בעץ" (Y ו-mtDNA), צילומי מסך (לענף android-test-results)
+# בדיקה של אפליקציית האנדרואיד באמולטור: התקנה, קובץ, ענף לפי ווריאנטים, "התוצאות שלי", "חיפוש בעץ" (Y ו-mtDNA), צילומי מסך (בקבצים של ההרצה - Artifacts)
 name: Test Android app
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   emu:
@@ -80,14 +80,10 @@ jobs:
           sleep 60
           adb exec-out screencap -p > shots/android_he_search_mt.png
           adb logcat -d | grep -i -E "python|chaquopy|ymtdna|AndroidRuntime" | tail -80 > shots/logcat.txt || true
-    - name: Save to branch android-test-results
+    - name: Save the results (Actions -> this run -> Artifacts, kept 30 days; no branch)
       if: always()
-      run: |
-        mkdir -p "$RUNNER_TEMP/r" && cp shots/* "$RUNNER_TEMP/r/" 2>/dev/null || true
-        git checkout --orphan android-test-results
-        git rm -rqf . > /dev/null
-        git clean -fdxq   # בלי קבצי הבנייה והרפרנס הגדול
-        cp "$RUNNER_TEMP"/r/* . 2>/dev/null || true
-        git add -A
-        git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Android screenshots" || true
-        git push -f origin HEAD:android-test-results
+      uses: actions/upload-artifact@v4
+      with:
+        name: android-test-results
+        path: shots/
+        retention-days: 30
