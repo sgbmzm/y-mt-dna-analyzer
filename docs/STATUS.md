@@ -94,11 +94,17 @@
 ## Fixes list (from the user, 2026-12-08)
 - [x] 1. Android opened in English even on a Hebrew phone. Now, like the computer: on first open - the device language; after that - what the user chose.
 - [x] 2. The "YFull" / "FTDNA" buttons did not say what they do. Now, like the computer: "Open in YFull" / "Open in YFull MTree" / "Open in FTDNA Discover", across the screen width.
-- [ ] 3. Keep Android and the computer the same from now on. Proposal (waiting for the user's choice):
-  - a. A rule file for every future work session (`CLAUDE.md`): any change to the computer program is done in Android in the same change, or written here as an open item.
-  - b. A feature table (`docs/PARITY.md`): every menu item, button and screen of the computer, with what it is on Android (or "computer only" and why).
-  - c. An automatic check (`tests/parity_check.py`, runs on GitHub with every change): reads the menu items and buttons of both and fails when the computer has something that is not in the table.
-  - d. More text and logic moved to the shared code (as with search and help), so the wording is the same by itself.
+- [x] 3. Keep Android and the computer the same from now on:
+  - a. `CLAUDE.md` - rules read at the start of every work session: a change to the computer is made in Android in the same change (or written here).
+  - b. `docs/PARITY.md` - every menu item and button of the computer, and what it is on Android.
+  - c. `tests/parity_check.py` + `parity_check.yml` - runs with every push (a few seconds, no download, no build) and fails when the computer has something not in the table.
+  - d. Shared code - a standing rule in `CLAUDE.md`, done step by step.
+- Gaps found by the check (Android does not have them yet - `missing` in `docs/PARITY.md`):
+  - [ ] 4. "Check the branch on the FTDNA Discover tree (needs internet)" (Y). The shared code already has it (`ftdna_descend`).
+  - [ ] 5. Typed mtDNA mutations: a range the user types (Android has only HVR1 / HVR2 / control region).
+  - [ ] 6. mtDNA candidate branches: "Check: haplogroup / position / mutation" against the sample.
+  - [ ] 7. Cancel the analysis of a file in the middle.
+  - [ ] 8. Updates of trees and data files from inside the app (Android checks only for a new app version; the trees come with the app). To decide: needed, or enough with a new app version?
 
 ## Now - version 1.2.3 (Android at the level of the computer version)
 - [x] 1. Android: About, with the data sources (YFull CC BY 4.0, YBrowse, JewishDNA, Leveitavotam); samtools / HTSlib license texts bundled (not compiled yet).

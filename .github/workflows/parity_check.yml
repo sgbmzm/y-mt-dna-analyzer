@@ -1,0 +1,16 @@
+name: Computer and Android match
+# בכל דחיפה: כל פריט תפריט וכפתור של התוכנה למחשב מופיע ב-docs/PARITY.md, עם מה שהוא באנדרואיד (ראה tests/parity_check.py)
+# רק קריאת טקסט - כמה שניות, בלי הורדות ובלי בנייה
+on:
+  push:
+    paths: ["**.py", "**.kt", "docs/PARITY.md", ".github/workflows/parity_check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tests/parity_check.py
