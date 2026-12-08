@@ -91,6 +91,15 @@
 - Kohen clusters defined only by FTDNA: checked by the defining SNP itself.
 - Woman's BAM/CRAM recognized (no Y). BAM reading through samtools (same counts, faster).
 
+## Fixes list (from the user, 2026-12-08)
+- [x] 1. Android opened in English even on a Hebrew phone. Now, like the computer: on first open - the device language; after that - what the user chose.
+- [x] 2. The "YFull" / "FTDNA" buttons did not say what they do. Now, like the computer: "Open in YFull" / "Open in YFull MTree" / "Open in FTDNA Discover", across the screen width.
+- [ ] 3. Keep Android and the computer the same from now on. Proposal (waiting for the user's choice):
+  - a. A rule file for every future work session (`CLAUDE.md`): any change to the computer program is done in Android in the same change, or written here as an open item.
+  - b. A feature table (`docs/PARITY.md`): every menu item, button and screen of the computer, with what it is on Android (or "computer only" and why).
+  - c. An automatic check (`tests/parity_check.py`, runs on GitHub with every change): reads the menu items and buttons of both and fails when the computer has something that is not in the table.
+  - d. More text and logic moved to the shared code (as with search and help), so the wording is the same by itself.
+
 ## Now - version 1.2.3 (Android at the level of the computer version)
 - [x] 1. Android: About, with the data sources (YFull CC BY 4.0, YBrowse, JewishDNA, Leveitavotam); samtools / HTSlib license texts bundled (not compiled yet).
 - [x] 2. Android: a menu like the computer (File / Tools / Data & settings / Help). One "Open DNA file" button that

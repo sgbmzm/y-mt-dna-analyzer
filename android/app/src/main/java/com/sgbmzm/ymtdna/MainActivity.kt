@@ -73,7 +73,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lang = intent.getStringExtra("test_lang")
-            ?: prefs.getString("lang", "en")!!  // ברירת המחדל: אנגלית (גם בטלפון בעברית)
+            ?: prefs.getString("lang", null)
+            // כמו במחשב: בפתיחה הראשונה - שפת המכשיר; אחר כך מה שהמשתמש בחר
+            ?: if (java.util.Locale.getDefault().language in setOf("he", "iw")) "he" else "en"
         // שגיאה לא צפויה: נרשמת ביומן השגיאות (עזרה -> יומן שגיאות, לשליחה למפתח) לפני שהאפליקציה נסגרת
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { th, e ->
@@ -160,6 +162,8 @@ class MainActivity : Activity() {
         textSize = 12f; minWidth = 0; minimumWidth = 0; maxLines = 2
         setPadding(dp(2), paddingTop, dp(2), paddingBottom)
     }
+
+    private fun weighted() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
 
     private fun status(text: String, color: Int = Color.DKGRAY) {
         statusView.text = text
@@ -1064,9 +1068,10 @@ class MainActivity : Activity() {
         fun build(): LinearLayout {
             val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val links = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            links.addView(button("YFull") { openLink("yfull") })
-            links.addView(button("FTDNA") { openLink("ftdna") })
-            panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(links) })
+            // כמו במחשב: שם הכפתור אומר מה הוא עושה - פותח את הענף שלך באתר
+            links.addView(compact(button(t("Open in YFull", "פתח ב־YFull")) { openLink("yfull") }), weighted())
+            links.addView(compact(button(t("Open in FTDNA Discover", "פתח ב־FTDNA Discover")) { openLink("ftdna") }), weighted())
+            panel.addView(links)
             cladeView = TextView(this@MainActivity).apply {
                 textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green); textDirection = View.TEXT_DIRECTION_LTR
             }
@@ -1286,9 +1291,9 @@ class MainActivity : Activity() {
         fun build(): LinearLayout {
             val panel = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val links = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            links.addView(button("YFull") { openUrl(last?.optString("yfull").orEmpty()) })
-            links.addView(button("FTDNA") { openUrl(last?.optString("ftdna").orEmpty()) })
-            panel.addView(HorizontalScrollView(this@MainActivity).apply { addView(links) })
+            links.addView(compact(button(t("Open in YFull MTree", "פתח ב־YFull MTree")) { openUrl(last?.optString("yfull").orEmpty()) }), weighted())
+            links.addView(compact(button(t("Open in FTDNA Discover", "פתח ב־FTDNA Discover")) { openUrl(last?.optString("ftdna").orEmpty()) }), weighted())
+            panel.addView(links)
             resultView = TextView(this@MainActivity).apply { textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(green) }
             maybeView = TextView(this@MainActivity).apply { textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.rgb(31, 79, 160)) }
             infoView = TextView(this@MainActivity).apply { textSize = 13f }
