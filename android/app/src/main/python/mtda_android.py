@@ -86,6 +86,33 @@ def search(files_dir, lang, query):
         return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
 
 
+def export(kind, lang):
+    """
+    שמירה מתפריט "קובץ", כמו במחשב. kind: report (הדוח המלא, TXT), fasta (הרצף), hsd (ל-Haplogrep).
+    מחזיר שם קובץ מוצע וטקסט
+    """
+    try:
+        import mtda_core as m
+        m.LANG = lang
+        sample, results = _cache.get("sample"), _cache.get("results")
+        if sample is None:
+            return json.dumps({"ok": False, "error": m.T("There is no mtDNA result to save yet.", "עוד אין תוצאת mtDNA לשמור.")},
+                              ensure_ascii=False)
+        mtree = _cache["mtree"]
+        if kind == "report":
+            from app_version import report_header
+            text = report_header(lang == "he", "mtDNA", mtree.version, m.sample_quality(sample), sample.name) + \
+                m.full_report(mtree, sample, results) + "\n"
+            name = f"{sample.name}_mtDNA.txt"
+        elif kind == "fasta":
+            text, name = sample.consensus_fasta(), f"{sample.name}_mtDNA.fasta"
+        else:
+            text, name = m.hsd_line(sample, results[0]["name"] if results else "?"), f"{sample.name}_mtDNA.hsd"
+        return json.dumps({"ok": True, "name": name, "text": text}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+
+
 def clear():
     """קלט חדש: שוכחים את הדגימה הקודמת"""
     _cache.pop("sample", None)

@@ -291,6 +291,38 @@ def search(files_dir, lang, query, build):
         _set_progress("")
 
 
+def report(lang):
+    """"שמור את ענפי Y-DNA לקובץ TXT" - אותו דוח כמו במחשב (כל הענפים שחזרו מ-yclade). מחזיר שם קובץ מוצע וטקסט"""
+    try:
+        m = _s.get("m")
+        if m is None or not _s.get("clades"):
+            return json.dumps({"ok": False, "error": _he(lang, "There is no result to save yet.", "עוד אין תוצאה לשמור.")},
+                              ensure_ascii=False)
+        m.LANG = lang
+        from app_version import report_header
+        user = _s.get("user") if _s.get("run_for_user") else None
+        source = (user.display_name or os.path.basename(user.file_path)) if user is not None else ""
+        version = getattr(_s["tree"], "version", "")
+        quality = user._compute_quality() if user is not None else None
+        ref_file = (_s.get("ref_key") or ("",))[0] if user is not None else ""
+        text = report_header(lang == "he", "Y-DNA", version, quality, source) + \
+            m.clades_report_text(source, ref_file or "", _s.get("snp_string", ""), _s["clades"], version)
+        name = f"{source or _s['clades'][0].name}_yclade_results.txt"
+        return json.dumps({"ok": True, "name": name, "text": text}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
+
+
+def help_sections(lang, groups_present):
+    """פרקי העזרה - אותו טקסט כמו במחשב (help_content.py), בלי "המחשב שלך". [[כותרת, טקסט]]"""
+    import help_content
+    out = []
+    for title, body in help_content.sections(lang == "he", bool(groups_present)):
+        body = body.replace("במחשב שלך", "בטלפון שלך").replace("on your computer", "on your phone")
+        out.append([title, body])
+    return json.dumps(out, ensure_ascii=False)
+
+
 def clear_file():
     """שחרור קובץ הדנ"א (והתוצאות שלו)"""
     _s["user"] = None

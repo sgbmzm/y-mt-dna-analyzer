@@ -66,7 +66,7 @@ chaquopy {
 // הקוד המשותף (yda_core.py, mtda_core.py) והקבצים הדרושים נלקחים מהתיקייה הראשית של הפרויקט - יש רק עותק אחד שלהם.
 // את Msnps_hg38.vcf.gz (גדול) תהליך הבנייה מוריד לתיקייה required_files לפני הבנייה
 val copyCore by tasks.registering(Copy::class) {
-    from("../../yda_core.py", "../../mtda_core.py", "../../app_version.py", "../../cram_import.py")
+    from("../../yda_core.py", "../../mtda_core.py", "../../app_version.py", "../../cram_import.py", "../../help_content.py")
     into("build/generated/app_python")
 }
 val copyData by tasks.registering(Copy::class) {

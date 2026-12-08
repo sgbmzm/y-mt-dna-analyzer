@@ -20,6 +20,8 @@ The current state of the project and the open items: `docs/STATUS.md`.
   one "Search the tree" screen for Y and mtDNA, the same as the computer.
 - Android: "Add a data file" (Data & settings): the Jewish groups lists of JewishDNA or a private mtDNA database, recognized
   by their content; "Added data files" shows and removes them.
+- Android: Help (the same text as the computer), saving the reports (Y branches, full mtDNA report, FASTA, HSD) like the
+  File menu of the computer, "Clear the sample", and an error log that can be sent to the developer.
 
 ## 1.2.2
 - "My results" shows only the two results and "All details"; Jewish lineage information is in its own tab.

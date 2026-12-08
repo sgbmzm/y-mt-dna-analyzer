@@ -102,17 +102,6 @@ def report_failure(part, en, he_text, tb_str, parent=None):
 
 
 def report_header(he, part, tree_version, quality=None, source=""):
-    """כותרת אחידה לכל דוח שנשמר: התוכנה וגרסתה, התאריך, הקובץ, גרסת העץ ואיכות הנתונים"""
-    import datetime
-    from app_version import APP_NAME, APP_VERSION
-    tree_version = str(tree_version or "").replace("( !!!)", "").strip() or "?"
-    lines = [f"{APP_NAME} {APP_VERSION}  -  {part}",
-             ("תאריך: " if he else "Date: ") + datetime.date.today().isoformat()]
-    if source:
-        lines.append(("קובץ: " if he else "File: ") + str(source))
-    lines.append(("התוצאה לפי העץ של YFull שפורסם עד עכשיו, גרסה: " if he else
-                  "Result according to the YFull tree published so far, version: ") + tree_version)
-    if quality:
-        lines.append(quality[1])
-    lines.append("https://github.com/sgbmzm/y-mt-dna-analyzer")
-    return "\n".join(lines) + "\n" + "=" * 60 + "\n\n"
+    """כותרת אחידה לכל דוח שנשמר. הקוד המשותף (גם לאנדרואיד): app_version.report_header"""
+    from app_version import report_header as header
+    return header(he, part, tree_version, quality, source)

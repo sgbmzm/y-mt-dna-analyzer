@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private val REQ_DB = 4
     private val REQ_SAVE_CRAM = 22
     private val REQ_CRAM_REFERENCE = 23
+    private val REQ_SAVE_TEXT = 24
+    private var pendingSave = ""  // הטקסט של הדוח שנשמר עכשיו (אחרי שהמשתמש בוחר איפה)
     private var pendingCram: Uri? = null
     private var pendingCrai: Uri? = null
     private var cramBam: File? = null
@@ -70,6 +72,12 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         lang = intent.getStringExtra("test_lang")
             ?: prefs.getString("lang", "en")!!  // ברירת המחדל: אנגלית (גם בטלפון בעברית)
+        // שגיאה לא צפויה: נרשמת ביומן השגיאות (עזרה -> יומן שגיאות, לשליחה למפתח) לפני שהאפליקציה נסגרת
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { th, e ->
+            runCatching { logError(android.util.Log.getStackTraceString(e)) }
+            previous?.uncaughtException(th, e)
+        }
         if (!Python.isStarted()) Python.start(AndroidPlatform(this))
         buildUi()
         if (intent.getStringExtra("test_lang") == null) acceptTerms()
@@ -188,12 +196,18 @@ class MainActivity : Activity() {
         }
         main.postDelayed(poll, 1000)
         thread {
-            val json = try { call() } catch (e: Throwable) { JSONObject().put("ok", false).put("error", e.toString()).toString() }
+            val json = try { call() } catch (e: Throwable) {
+                JSONObject().put("ok", false).put("error", e.toString() + "\n\n" + android.util.Log.getStackTraceString(e)).toString()
+            }
+            val result = JSONObject(json)
+            // שגיאה עם פירוט טכני (Traceback): נרשמת ביומן השגיאות
+            val error = result.optString("error")
+            if (!result.optBoolean("ok", true) && ("Traceback" in error || "\tat " in error)) runCatching { logError(error) }
             main.post {
                 finished = true
                 main.removeCallbacks(poll)
                 busy = false
-                done(JSONObject(json).put("elapsedText", elapsedText(started)))
+                done(result.put("elapsedText", elapsedText(started)))
             }
         }
     }
@@ -267,7 +281,15 @@ class MainActivity : Activity() {
             null,
             Item(t("Save the Y and MT extracted from CRAM as BAM...", "שמור את Y ו־MT שחולצו מ־CRAM כ־BAM..."), cramBam != null) {
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_SAVE_CRAM)
-            })
+            },
+            Item(t("Save the Y-DNA branches to TXT...", "שמור את ענפי Y-DNA לקובץ TXT..."), y.result() != null) {
+                saveText { Python.getInstance().getModule("yda_android").callAttr("report", lang).toString() }
+            },
+            Item(t("Save the full mtDNA report to TXT...", "שמור דוח mtDNA מלא לקובץ TXT..."), mt.result() != null) { mt.export("report") },
+            Item(t("Export the mtDNA sequence (FASTA)...", "ייצוא רצף mtDNA (FASTA)..."), mt.result() != null) { mt.export("fasta") },
+            Item(t("Export mtDNA for Haplogrep (HSD)...", "ייצוא mtDNA ל־Haplogrep (HSD)..."), mt.result() != null) { mt.export("hsd") },
+            null,
+            Item(t("Clear the sample", "נקה את הדגימה")) { clearSample() })
         "tools" -> listOf(
             Item(t("Search the tree (mutation / position / branch)", "חיפוש בעץ (מוטציה / מיקום / ענף)")) { search.open() },
             null,
@@ -279,6 +301,9 @@ class MainActivity : Activity() {
             null,
             Item(if (he) "English" else "עברית") { switchLanguage() })
         else -> listOf(
+            Item(t("Help", "עזרה")) { showHelp() },
+            Item(t("Error log (to send to the developer)", "יומן שגיאות (לשליחה למפתח)")) { showErrorLog() },
+            null,
             Item(t("About", "אודות")) { showAbout() })
     }
 
@@ -315,6 +340,19 @@ class MainActivity : Activity() {
             val crai = pendingCrai
             pendingCrai = null
             if (source != null) data.data?.let { importCram(source, it, crai) }
+            return
+        }
+        if (requestCode == REQ_SAVE_TEXT) {
+            val text = pendingSave
+            pendingSave = ""
+            data.data?.let { uri ->
+                try {
+                    requireNotNull(contentResolver.openOutputStream(uri)).use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    status(t("Saved.", "נשמר."), Color.rgb(0, 120, 0))
+                } catch (e: Exception) {
+                    status(t("Could not save the file: ", "לא הצלחתי לשמור את הקובץ: ") + e, Color.RED)
+                }
+            }
             return
         }
         if (requestCode == REQ_SAVE_CRAM) {
@@ -627,6 +665,92 @@ class MainActivity : Activity() {
             if (result.optBoolean("ok")) status(t("BAM and BAI saved.", "קובצי BAM ו־BAI נשמרו."))
             else status(result.optString("error"), Color.RED)
         }
+    }
+
+    // ---------- שמירת דוחות (כמו בתפריט "קובץ" במחשב): הטקסט מפייתון, והמשתמש בוחר איפה לשמור ----------
+    private fun saveText(make: () -> String) {
+        runPython(t("Preparing the file ...", "מכין את הקובץ ..."), call = make) { r ->
+            if (!r.optBoolean("ok")) { status(r.optString("error"), Color.RED); return@runPython }
+            pendingSave = r.optString("text")
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TITLE, r.optString("name"))
+            }, REQ_SAVE_TEXT)
+        }
+    }
+
+    /** נקה את הדגימה: שוכחים את הקובץ ואת התוצאות של שני הקווים */
+    private fun clearSample() {
+        if (busy) { toast(t("Still working ...", "עדיין עובד ...")); return }
+        y.clear()
+        mt.clear()
+        runCatching { Python.getInstance().getModule("mtda_android").callAttr("clear") }
+        cramWork?.deleteRecursively()
+        cramWork = null
+        cramBam = null
+        pathNames.clear()
+        File(cacheDir, "input").deleteRecursively()
+        status(t("The sample was cleared.", "הדגימה נוקתה."), Color.rgb(0, 120, 0))
+        showLine(3)
+    }
+
+    // ---------- עזרה: אותו טקסט כמו במחשב (help_content.py) ----------
+    private fun showHelp() {
+        val groups = JSONArray(dataPy().callAttr("present", filesDirPath(), lang).toString()).let { list ->
+            (0 until list.length()).any { list.getJSONArray(it).getString(0) in listOf("ab", "mb") }
+        }
+        val sections = JSONArray(Python.getInstance().getModule("yda_android").callAttr("help_sections", lang, groups).toString())
+        val titles = Array(sections.length()) { sections.getJSONArray(it).getString(0) }
+        AlertDialog.Builder(this).setTitle(t("Help", "עזרה"))
+            .setItems(titles) { _, k ->
+                AlertDialog.Builder(this).setTitle(titles[k])
+                    .setView(ScrollView(this).apply {
+                        addView(TextView(this@MainActivity).apply {
+                            text = sections.getJSONArray(k).getString(1); textSize = 14f; setTextIsSelectable(true)
+                            android.text.util.Linkify.addLinks(this, android.text.util.Linkify.WEB_URLS)
+                            textDirection = if (he) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+                            setPadding(dp(20), dp(12), dp(20), dp(8))
+                        })
+                    })
+                    .setPositiveButton("OK") { _, _ -> showHelp() }.show()
+            }
+            .setPositiveButton(t("Close", "סגור"), null).show()
+    }
+
+    // ---------- יומן שגיאות: שגיאות עם פירוט טכני נרשמות כאן; המשתמש יכול לשלוח אותו למפתח (שיתוף) ----------
+    private val errorLog by lazy { File(filesDir, "error_log.txt") }
+
+    @Synchronized private fun logError(text: String) {
+        val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+        errorLog.appendText("===== $stamp  ·  version $ver  ·  Android ${android.os.Build.VERSION.RELEASE}\n$text\n\n")
+        if (errorLog.length() > 300_000) errorLog.writeText(errorLog.readText().takeLast(200_000))  // רק השגיאות האחרונות
+    }
+
+    private fun showErrorLog() {
+        if (!errorLog.exists() || errorLog.length() == 0L) {
+            AlertDialog.Builder(this).setTitle(t("Error log", "יומן שגיאות"))
+                .setMessage(t("No errors were recorded.", "לא נרשמו שגיאות.")).setPositiveButton("OK", null).show()
+            return
+        }
+        val text = errorLog.readText()
+        AlertDialog.Builder(this).setTitle(t("Error log", "יומן שגיאות"))
+            .setView(ScrollView(this).apply {
+                addView(TextView(this@MainActivity).apply {
+                    this.text = text.takeLast(30_000); textSize = 11f; typeface = Typeface.MONOSPACE; setTextIsSelectable(true)
+                    textDirection = View.TEXT_DIRECTION_LTR; setPadding(dp(16), dp(12), dp(16), dp(4))
+                })
+            })
+            .setPositiveButton(t("Share / send", "שיתוף / שליחה")) { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "y-mt-dna-analyzer - error log")
+                    putExtra(Intent.EXTRA_TEXT, text.takeLast(100_000))
+                }, t("Send the error log", "שליחת יומן השגיאות")))
+            }
+            .setNeutralButton(t("Clear the log", "נקה את היומן")) { _, _ -> errorLog.delete(); toast(t("Cleared", "נוקה")) }
+            .setNegativeButton(t("Close", "סגור"), null).show()
     }
 
     // ---------- קבצי נתונים שהמשתמש מוסיף (לא מופצים עם האפליקציה). הסוג מזוהה לפי התוכן ----------
@@ -1028,6 +1152,8 @@ class MainActivity : Activity() {
             last?.let { show(it) }
             return panel
         }
+
+        fun export(kind: String) = saveText { py.callAttr("export", kind, lang).toString() }
 
         fun clear() {
             last = null
