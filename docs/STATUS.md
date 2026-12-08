@@ -98,7 +98,7 @@
       (Done, not compiled yet: PopupMenus; language in Data & settings; private database = long press on Data & settings.)
 - [x] 3. Android: a "My results" tab (both lines side by side, the file source). (Done, not compiled yet: first tab; shown after each file; data quality; orange note when the lines are from different sources.)
 - [x] 4. Android: one "Search the tree" screen for Y and mtDNA, like the computer (Y search moves to the shared code). (Done, Kotlin not compiled yet. Found and fixed on the way: with no file, the computer marked every Y branch "on your line". Android: the reference letter of an unnamed position is "?" - the bundled Y references are not kept on the phone.)
-- [ ] 5. Android: "Add a data file" (group lists, private mtDNA database).
+- [x] 5. Android: "Add a data file" (group lists, private mtDNA database). (Done, Kotlin not compiled yet: Data & settings -> Add a data file / Added data files (remove). The kind is recognized by the content - only a file with all the columns the engines read; copied as ab_groups_snp.csv / mb_groups.csv / private_db.html; the results are recalculated at once. The hidden long press is gone.)
 - [ ] 6. Android: Help, saving reports (Y branches, mtDNA report, FASTA, HSD), "Clear the sample", error log (share).
 - [ ] 7. Android: the expert details the same as the computer; a "new version" notice.
 - [ ] 8. Computer: "Type Y-DNA SNPs" (File menu), a new input like typed mtDNA. Android: the candidate branches list

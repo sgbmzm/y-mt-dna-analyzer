@@ -18,6 +18,8 @@ The current state of the project and the open items: `docs/STATUS.md`.
   the computer and Android. Checked: the same answers as before for 106 searches (with and without a file), except the fix above.
 - Android: About (data sources, licenses); menus like the computer; one Open button also for CRAM; a "My results" tab;
   one "Search the tree" screen for Y and mtDNA, the same as the computer.
+- Android: "Add a data file" (Data & settings): the Jewish groups lists of JewishDNA or a private mtDNA database, recognized
+  by their content; "Added data files" shows and removes them.
 
 ## 1.2.2
 - "My results" shows only the two results and "All details"; Jewish lineage information is in its own tab.

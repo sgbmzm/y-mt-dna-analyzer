@@ -212,11 +212,7 @@ class MainActivity : Activity() {
         })
         for ((key, name) in listOf("file" to t("File", "קובץ"), "tools" to t("Tools", "כלים"),
                                    "data" to t("Data & settings", "נתונים והגדרות"), "help" to t("Help", "עזרה"))) {
-            top.addView(button("$name ▾") {}.apply {
-                setOnClickListener { menu(this, key) }
-                // לחיצה ארוכה על "נתונים והגדרות": טעינת קובץ מאגר מקומי (לא מוזכר בממשק)
-                if (key == "data") setOnLongClickListener { pick(REQ_DB); true }
-            })
+            top.addView(button("$name ▾") {}.apply { setOnClickListener { menu(this, key) } })
         }
         root.addView(HorizontalScrollView(this).apply { addView(top) })
 
@@ -277,6 +273,10 @@ class MainActivity : Activity() {
             null,
             Item(t("Y-DNA: next result", "Y-DNA: התוצאה הבאה")) { showLine(0); y.nextResult() })
         "data" -> listOf(
+            Item(t("Add a data file (Jewish groups lists, private mtDNA database)...",
+                   "הוסף קובץ נתונים (רשימות קבוצות יהודיות, מאגר mtDNA פרטי)...")) { pick(REQ_DB) },
+            Item(t("Added data files...", "קבצי נתונים שנוספו...")) { addedDataFiles() },
+            null,
             Item(if (he) "English" else "עברית") { switchLanguage() })
         else -> listOf(
             Item(t("About", "אודות")) { showAbout() })
@@ -322,12 +322,7 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == REQ_DB) {
-            val u = data.data ?: return
-            thread {
-                val f = File(File(filesDir, "required_files"), "private_db.html")
-                contentResolver.openInputStream(u)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
-                main.post { toast("OK") }
-            }
+            data.data?.let { addDataFile(it) }
             return
         }
         val uris = mutableListOf<Uri>()
@@ -632,6 +627,53 @@ class MainActivity : Activity() {
             if (result.optBoolean("ok")) status(t("BAM and BAI saved.", "קובצי BAM ו־BAI נשמרו."))
             else status(result.optString("error"), Color.RED)
         }
+    }
+
+    // ---------- קבצי נתונים שהמשתמש מוסיף (לא מופצים עם האפליקציה). הסוג מזוהה לפי התוכן ----------
+    private fun dataPy() = Python.getInstance().getModule("data_files_android")
+
+    private fun addDataFile(uri: Uri) {
+        runPython(t("Adding the data file ...", "מוסיף את קובץ הנתונים ..."), call = {
+            val tmp = File(cacheDir, "added_data_file")
+            try {
+                requireNotNull(contentResolver.openInputStream(uri)).use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                dataPy().callAttr("add", filesDirPath(), lang, tmp.path).toString()
+            } finally { tmp.delete() }
+        }) { r ->
+            if (!r.optBoolean("ok")) {
+                status(t("The data file was not added.", "קובץ הנתונים לא נוסף."), Color.RED)
+                AlertDialog.Builder(this).setMessage(r.optString("error")).setPositiveButton("OK", null).show()
+                return@runPython
+            }
+            status(r.optString("text"), Color.rgb(0, 120, 0))
+            // התוצאות מחושבות שוב, כדי שהקבוצות יופיעו (בלשונית "שושלות יהודיות")
+            y.relabel { mt.relabel { showLine(line) } }
+        }
+    }
+
+    private fun addedDataFiles() {
+        val list = JSONArray(dataPy().callAttr("present", filesDirPath(), lang).toString())
+        if (list.length() == 0) {
+            AlertDialog.Builder(this).setTitle(t("Added data files", "קבצי נתונים שנוספו"))
+                .setMessage(t("No data files were added. 'Add a data file' adds the Jewish groups lists of JewishDNA, " +
+                              "or a private mtDNA database.",
+                              "לא נוספו קבצי נתונים. 'הוסף קובץ נתונים' מוסיף את רשימות הקבוצות היהודיות של JewishDNA, " +
+                              "או מאגר mtDNA פרטי."))
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val kinds = (0 until list.length()).map { list.getJSONArray(it).getString(0) }
+        val names = (0 until list.length()).map { list.getJSONArray(it).getString(1) }.toTypedArray()
+        val chosen = BooleanArray(names.size)
+        AlertDialog.Builder(this).setTitle(t("Added data files - mark to remove", "קבצי נתונים שנוספו – סמן כדי להסיר"))
+            .setMultiChoiceItems(names, chosen) { _, k, on -> chosen[k] = on }
+            .setPositiveButton(t("Remove marked", "הסר את המסומנים")) { _, _ ->
+                if (chosen.none { it }) return@setPositiveButton
+                kinds.filterIndexed { k, _ -> chosen[k] }.forEach { dataPy().callAttr("remove", filesDirPath(), it) }
+                status(t("Removed.", "הוסר."), Color.rgb(0, 120, 0))
+                y.relabel { mt.relabel { showLine(line) } }
+            }
+            .setNegativeButton(t("Close", "סגור"), null).show()
     }
 
     private fun displayName(u: Uri): String {
