@@ -155,6 +155,12 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    // כפתור שמתחלק ברוחב השורה עם אחרים: טקסט קטן, שוליים קטנים, בלי רוחב מינימלי
+    private fun compact(b: Button) = b.apply {
+        textSize = 12f; minWidth = 0; minimumWidth = 0; maxLines = 2
+        setPadding(dp(2), paddingTop, dp(2), paddingBottom)
+    }
+
     private fun status(text: String, color: Int = Color.DKGRAY) {
         statusView.text = text
         statusView.setTextColor(color)
@@ -228,15 +234,17 @@ class MainActivity : Activity() {
             layoutDirection = if (he) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         // כמו במחשב: כפתור אחד לפתיחת קובץ (גם CRAM), ותפריטים: קובץ / כלים / נתונים והגדרות / עזרה
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        top.addView(button(t("Open DNA file\n(Y + mtDNA)", "פתח קובץ DNA\n(Y + mtDNA)")) { pick(REQ_OPEN_BOTH) }.apply {
+        // הכל ברוחב המסך, בלי גלילה הצידה: הכפתור בשורה אחת, והתפריטים מתחלקים בשורה שמתחתיו
+        root.addView(button(t("Open DNA file (Y + mtDNA)", "פתח קובץ DNA (Y + mtDNA)")) { pick(REQ_OPEN_BOTH) }.apply {
             setTypeface(null, Typeface.BOLD)
-        })
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val menus = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((key, name) in listOf("file" to t("File", "קובץ"), "tools" to t("Tools", "כלים"),
-                                   "data" to t("Data & settings", "נתונים והגדרות"), "help" to t("Help", "עזרה"))) {
-            top.addView(button("$name ▾") {}.apply { setOnClickListener { menu(this, key) } })
+                                   "data" to t("Data &\nsettings", "נתונים\nוהגדרות"), "help" to t("Help", "עזרה"))) {
+            menus.addView(compact(button("$name ▾") {}.apply { setOnClickListener { menu(this, key) } }),
+                          LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         }
-        root.addView(HorizontalScrollView(this).apply { addView(top) })
+        root.addView(menus)
         // הודעה על גרסה חדשה (כמו השורה שבראש החלון במחשב). מוסתרת כשאין
         updateBar = TextView(this).apply {
             textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
@@ -247,11 +255,12 @@ class MainActivity : Activity() {
         newVersion?.let { showUpdateBar(it) }
 
         val lines = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        lineButtons = listOf(3 to t("My results", "התוצאות שלי"), 0 to t("Y-DNA (paternal)", "Y-DNA (אבהי)"),
-                             1 to t("mtDNA (maternal)", "mtDNA (אימהי)"), 2 to t("Jewish lineages", "שושלות יהודיות"))
+        lineButtons = listOf(3 to t("My\nresults", "התוצאות\nשלי"), 0 to t("Y-DNA\n(paternal)", "Y-DNA\n(אבהי)"),
+                             1 to t("mtDNA\n(maternal)", "mtDNA\n(אימהי)"), 2 to t("Jewish\nlineages", "שושלות\nיהודיות"))
             .associate { (i, n) ->
-                i to button(n) { showLine(i) }.apply { textSize = 12f }
-                    .also { lines.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
+                // שורה במקום שבירה באמצע מילה: הכיתוב בשתי שורות קבועות, ושוליים קטנים
+                i to compact(button(n) { showLine(i) })
+                    .also { lines.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)) }
             }
         root.addView(lines)
         statusView = TextView(this).apply { textSize = 13f }
