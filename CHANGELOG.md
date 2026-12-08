@@ -25,6 +25,8 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - Android: the result screens like the computer: the age line, the data quality, "probably also a younger branch"
   (low-coverage BAM), the expert tabs (Y: candidate branches; mtDNA: sample mutations). A notice when a new version
   is available (checked once a day; only the version number is read).
+- Computer: "Type Y-DNA SNPs" (File menu) - a new input, like typed mtDNA mutations (the previous file is cleared).
+- Android: the Y-DNA candidate branches list (Tools) instead of "Next result"; the experts items of the computer's Tools menu.
 
 ## 1.2.2
 - "My results" shows only the two results and "All details"; Jewish lineage information is in its own tab.

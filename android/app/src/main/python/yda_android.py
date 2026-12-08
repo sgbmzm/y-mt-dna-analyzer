@@ -219,10 +219,8 @@ def analyze_snps(files_dir, lang, snp_string):
     try:
         m = _init(files_dir)
         m.LANG = lang
-        items = [x.strip() for x in snp_string.replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
-        items = [x if x.endswith(("+", "-")) else x + "+" for x in items]
         _s["ref_type"] = "-"
-        return json.dumps(_run_clades(lang, ", ".join(items), False), ensure_ascii=False)
+        return json.dumps(_run_clades(lang, m.typed_snp_string(snp_string), False), ensure_ascii=False)
     except Exception as e:
         return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
     finally:
@@ -239,12 +237,18 @@ def current_result(lang):
         return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
 
 
-def next_result(lang):
-    """התוצאה הבאה ברשימה (כשיש כמה ענפים עם אותו ציון)"""
+def candidates():
+    """הענפים המועמדים (כל מה שחזר מ-yclade), לפי הציון: [[שם, ציון]] - במקום "התוצאה הבאה" """
+    return json.dumps([[c.name, f"{c.score:g}" if isinstance(c.score, float) else str(c.score)]
+                       for c in (_s.get("clades") or [])], ensure_ascii=False)
+
+
+def result_at(lang, idx):
+    """התוצאה של ענף מועמד אחד מהרשימה"""
     try:
         if not _s.get("clades"):
             return json.dumps({"ok": False, "error": "no result"})
-        return json.dumps(_result(lang, (_s["idx"] + 1) % len(_s["clades"])), ensure_ascii=False)
+        return json.dumps(_result(lang, int(idx) % len(_s["clades"])), ensure_ascii=False)
     except Exception as e:
         return json.dumps({"ok": False, "error": f"{e}\n\n{traceback.format_exc()}"}, ensure_ascii=False)
 

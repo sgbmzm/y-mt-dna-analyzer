@@ -252,7 +252,8 @@ last_ab_data = None # מחזיק את הנתונים עבור כל קבוצות 
 def reset_user():
     global last_clades, last_positive_snp_string, last_dna_file, last_dna_file_info, user_loaded
     global user_snps_dict, last_yfull_link, last_ftdna_link, last_ab_link, user_evidence
-    global last_quality
+    global last_quality, typed_input
+    typed_input = False
     last_quality = None
     try:
         header.set_quality(None)
@@ -666,6 +667,48 @@ def load_user_dna_file(file_path=None):
     finally:
         report_y_result()
         progress_bar.idle()
+
+
+typed_input = False  # התוצאה הנוכחית היא מווריאנטים שהמשתמש הקליד (לא מקובץ) - גם היא מוצגת ב"התוצאות שלי"
+
+
+def typed_snps(on_typed=None):
+    """"הקלד ווריאנטים של Y-DNA" (תפריט קובץ): קלט חדש, כמו הקלדת מוטציות mtDNA. התוצאה של הקובץ הקודם נמחקת.
+    on_typed: מה לעשות בקו האימהי (אין בקלט הזה mtDNA)"""
+    if yfull_tree_data is None:
+        messagebox.showerror(L("Error", "שגיאה"), L("The Y-DNA tree is not loaded yet.", "העץ של Y-DNA עדיין לא נטען."))
+        return
+    he = LANG == "he"
+    win = tk.Toplevel(root)
+    win.title(L("Type Y-DNA SNPs", "הקלדת ווריאנטים של Y-DNA"))
+    tk.Label(win, justify="right" if he else "left", text=L(
+        "Positive SNPs, separated by commas or spaces, for example:  M172, L24, Z435\n"
+        "A minus marks a negative SNP (for example L25-). The branch is found on the YFull tree.",
+        "ווריאנטים חיוביים, מופרדים בפסיקים או ברווחים, לדוגמה:  M172, L24, Z435\n"
+        "מינוס מסמן ווריאנט שלילי (למשל L25-). הענף נמצא בעץ של YFull.")).pack(padx=10, pady=5)
+    box = tk.Text(win, width=80, height=6, wrap="word")
+    box.pack(padx=10, pady=5)
+    box.focus_set()
+
+    def ok():
+        global last_positive_snp_string, typed_input, last_dna_display
+        snp_string = typed_snp_string(box.get("1.0", "end"))
+        win.destroy()
+        if not snp_string:
+            return
+        reset_user()  # קלט חדש: הקובץ הקודם (אולי של אדם אחר) והתוצאה שלו נשכחים
+        try:
+            dna_loading_label.config(text=L("Typed SNPs", "ווריאנטים שהוקלדו"), fg="green")
+        except (NameError, tk.TclError):
+            pass
+        last_dna_display = None
+        last_positive_snp_string = snp_string
+        typed_input = True
+        if on_typed:
+            on_typed()
+        run_calculate_clade()
+
+    tk.Button(win, text=L("Find branch", "מצא ענף"), command=ok).pack(pady=5)
 
 
 # פונקצייה לשמירת התוצאות המלאות של חישוב הענפים החיוביים מ run_calculate_clade

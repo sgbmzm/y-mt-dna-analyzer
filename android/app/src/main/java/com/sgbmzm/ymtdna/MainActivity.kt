@@ -309,7 +309,11 @@ class MainActivity : Activity() {
         "tools" -> listOf(
             Item(t("Search the tree (mutation / position / branch)", "חיפוש בעץ (מוטציה / מיקום / ענף)")) { search.open() },
             null,
-            Item(t("Y-DNA: next result", "Y-DNA: התוצאה הבאה")) { showLine(0); y.nextResult() })
+            // כמו במחשב (כלים): הענפים המועמדים והפירוט, למומחים. ב-Y: בחירה מהרשימה מציגה את הענף (במקום "התוצאה הבאה")
+            Item(t("Y-DNA candidate branches (experts)...", "ענפים מועמדים Y-DNA (למומחים)..."), y.result() != null) { showLine(0); y.candidatesDialog() },
+            Item(t("mtDNA candidate branches table (experts)", "טבלת ענפים מועמדים mtDNA (למומחים)"), mt.result() != null) { showLine(1); mt.showTab(5) },
+            Item(t("Y-DNA details (experts)", "פירוט Y-DNA (למומחים)"), y.result() != null) { showLine(0); y.showDetailTab(0) },
+            Item(t("mtDNA details (experts)", "פירוט mtDNA (למומחים)"), mt.result() != null) { showLine(1); mt.showTab(1) })
         "data" -> listOf(
             Item(t("Add a data file (Jewish groups lists, private mtDNA database)...",
                    "הוסף קובץ נתונים (רשימות קבוצות יהודיות, מאגר mtDNA פרטי)...")) { pick(REQ_DB) },
@@ -1150,14 +1154,23 @@ class MainActivity : Activity() {
             }
         }
 
-        fun nextResult() {
-            if (last == null || last!!.optInt("count") < 2) {
-                toast(t("No other result", "אין תוצאה נוספת"))
-                return
+        /** הענפים המועמדים לפי הציון (במקום "התוצאה הבאה"): בחירה בענף מציגה אותו כתוצאה */
+        fun candidatesDialog() {
+            val list = try { JSONArray(py.callAttr("candidates").toString()) } catch (e: Throwable) { JSONArray() }
+            if (list.length() == 0) { toast(t("No result yet", "אין עדיין תוצאה")); return }
+            val current = (last?.optInt("index") ?: 1) - 1
+            val items = Array(list.length()) { k ->
+                val c = list.getJSONArray(k)
+                "${k + 1}. ${c.getString(0)}   (score ${c.getString(1)})" + if (k == current) "   ◀" else ""
             }
-            run(t("Next result ...", "התוצאה הבאה ..."), { py.callAttr("next_result", lang).toString() }) { r ->
-                if (!r.optBoolean("ok")) error(r) else show(r)
-            }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(t("Candidate branches, by score (experts)", "ענפים מועמדים לפי ציון (למומחים)"))
+                .setItems(items) { _, k ->
+                    run(t("Showing the branch ...", "מציג את הענף ..."), { py.callAttr("result_at", lang, k).toString() }) { r ->
+                        if (!r.optBoolean("ok")) error(r) else show(r)
+                    }
+                }
+                .setNegativeButton(t("Close", "סגור"), null).show()
         }
 
         fun relabel(then: () -> Unit) {
@@ -1191,8 +1204,10 @@ class MainActivity : Activity() {
             ageView.text = ageText(r.optString("formed"), r.optString("tmrca"), false)
             showQuality(qualityView, r.optJSONArray("quality"))
             val count = r.optInt("count")
-            infoView.text = if (count > 0) t("Result ${r.optInt("index")} of $count", "תוצאה ${r.optInt("index")} מתוך $count") +
-                (if (r.optBoolean("has_tie")) t("  -  another result has the same score!", "  -  לתוצאה נוספת יש אותו ציון!") else "")
+            infoView.text = if (count > 1 && (r.optBoolean("has_tie") || r.optInt("index") > 1))
+                t("Branch ${r.optInt("index")} of $count candidates", "ענף ${r.optInt("index")} מתוך $count מועמדים") +
+                (if (r.optBoolean("has_tie")) t("  -  another branch has the same score! (Tools -> candidate branches)",
+                                                "  -  לענף נוסף יש אותו ציון! (כלים -> ענפים מועמדים)") else "")
                 else ""
             infoView.setTextColor(if (r.optBoolean("has_tie")) Color.RED else Color.DKGRAY)
             status(t("Y-DNA: done.", "Y-DNA: הסתיים."), Color.rgb(0, 120, 0))
@@ -1200,7 +1215,7 @@ class MainActivity : Activity() {
         }
 
         /** 0: הפירוט (כמו "כל הפרטים" במחשב, מסודר בפרקים), 1: כל הענפים שחזרו מ-yclade */
-        private fun showDetailTab(i: Int) {
+        fun showDetailTab(i: Int) {
             detailTab = i
             detailTabs.forEachIndexed { k, b -> b.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL) }
             val r = last ?: return
@@ -1381,7 +1396,7 @@ class MainActivity : Activity() {
             showTab(intent.getIntExtra("test_tab", 0))
         }
 
-        private fun showTab(i: Int) {
+        fun showTab(i: Int) {
             tab = i
             tabButtons.forEachIndexed { k, b -> b.setTypeface(null, if (k == i) Typeface.BOLD else Typeface.NORMAL) }
             val r = last ?: return

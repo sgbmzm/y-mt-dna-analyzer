@@ -768,7 +768,7 @@ def main(keep=None):
         y = {}
         if "y" in parts:
             last = parts["y"].last_home or {}
-            if last.get("name") and parts["y"].user_loaded:
+            if last.get("name") and (parts["y"].user_loaded or parts["y"].typed_input):
                 warn = last.get("warning", "")
                 y = {"name": last["name"], "text": warn or last.get("evidence", ""),
                      "color": ui_style.ORANGE if warn else ui_style.GREEN, "quality": parts["y"].last_quality}
@@ -1082,6 +1082,15 @@ def main(keep=None):
             notebook.select(f_mt)
             mt("manual_input")()
 
+        def typed_y():
+            """הקלדת ווריאנטים של Y = קלט חדש: אין בו mtDNA, והתוצאה של mtDNA מהקובץ הקודם נמחקת"""
+            if "y" not in parts or status.flow:
+                return
+            notebook.select(f_y)
+            parts["y"].typed_snps(on_typed=lambda: no_data("mt", L(
+                "Typed Y-DNA SNPs have only the paternal line, so there is no maternal line.",
+                "בווריאנטים של Y-DNA שהוקלדו יש רק את הקו האבהי, ולכן אין בהם את הקו האימהי.")))
+
         def update_everything():
             """פריט אחד: העצים והקבצים של שני הקווים, ורשימת ענפי הכוהנים מהמאגר"""
             if not messagebox.askyesno(L("Update", "עדכון"), L(
@@ -1108,6 +1117,7 @@ def main(keep=None):
             "file": [(L("Open DNA file...", "פתח קובץ דנ״א..."), open_file),
                      (L("Open a file for Y-DNA only...", "פתח קובץ ל־Y-DNA בלבד..."), lambda: separate("y")),
                      (L("Open a file for mtDNA only...", "פתח קובץ ל־mtDNA בלבד..."), lambda: separate("mt")),
+                     (L("Type Y-DNA SNPs...", "הקלד ווריאנטים של Y-DNA..."), typed_y),
                      (L("Type mtDNA mutations / paste a sequence...", "הקלד מוטציות mtDNA / הדבק רצף..."), typed),
                      None,
                      (L("Save the Y and MT extracted from CRAM as BAM...", "שמור את Y ו־MT שחולצו מ־CRAM כ־BAM..."), save_bam),

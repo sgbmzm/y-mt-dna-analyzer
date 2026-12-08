@@ -10,7 +10,7 @@ HE = [
 - קובצי שבב של חברות הבדיקה (23andMe, Ancestry, MyHeritage, FTDNA ועוד).
 - קובצי VCF (למשל Big Y או גנום מלא).
 - קובצי BAM ו-CRAM של גנום מלא. מתוכם נקראים רק כרומוזום Y וה-mtDNA.
-- ל-mtDNA גם קובצי FASTA. אפשר גם להקליד מוטציות mtDNA ביד (בתפריט "קובץ").
+- ל-mtDNA גם קובצי FASTA. אפשר גם להקליד ביד מוטציות mtDNA, או ווריאנטים של Y-DNA (בתפריט "קובץ").
 
 הקובץ לא נשלח לשום מקום. כל הניתוח נעשה במחשב שלך.
 
@@ -67,7 +67,7 @@ Supported files:
 - Chip files from testing companies (23andMe, Ancestry, MyHeritage, FTDNA and others).
 - VCF files (for example Big Y or whole genome).
 - Whole-genome BAM and CRAM files. Only the Y chromosome and the mtDNA are read.
-- For mtDNA also FASTA files. You can also type mtDNA mutations by hand (File menu).
+- For mtDNA also FASTA files. You can also type by hand mtDNA mutations, or Y-DNA SNPs (File menu).
 
 Your file is not sent anywhere. All the analysis runs on your computer.
 

@@ -498,6 +498,12 @@ def yda_find_clade(snp_string, yfull_tree_data):
     return clades
 
 
+def typed_snp_string(text):
+    """ווריאנטים שהמשתמש הקליד (מופרדים בפסיקים / רווחים / שורות) -> מחרוזת ל-yclade. בלי סימן = חיובי; מינוס = שלילי"""
+    items = [x.strip() for x in str(text).replace("\n", ",").replace(" ", ",").split(",") if x.strip()]
+    return ", ".join(x if x.endswith(("+", "-")) else x + "+" for x in items)
+
+
 def find_mrca(yfull_tree_data, lca_snps_input):
     """מוצא את הענף האחרון המשותף לכל הווריאנטים ברשימה. מחזיר (שם הענף, מידע הגיל שלו)"""
     lca_node = lowest_common_ancestor_multiple(yfull_tree_data, lca_snps_input)

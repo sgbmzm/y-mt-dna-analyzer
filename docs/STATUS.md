@@ -101,8 +101,11 @@
 - [x] 5. Android: "Add a data file" (group lists, private mtDNA database). (Done, Kotlin not compiled yet: Data & settings -> Add a data file / Added data files (remove). The kind is recognized by the content - only a file with all the columns the engines read; copied as ab_groups_snp.csv / mb_groups.csv / private_db.html; the results are recalculated at once. The hidden long press is gone.)
 - [x] 6. Android: Help, saving reports (Y branches, mtDNA report, FASTA, HSD), "Clear the sample", error log (share). (Done, Kotlin not compiled yet: Help = help_content.py (bundled), "computer" -> "phone"; the report header moved to app_version.report_header (shared); errors with a traceback and crashes go to error_log.txt, shared as text.)
 - [x] 7. Android: the expert details the same as the computer; a "new version" notice. (Done, Kotlin not compiled yet: Y - age line, data quality, "probably also a younger branch" (likely_deeper with the app's samtools, BAM only), inner tabs Details / Candidate branches; mtDNA - age, quality, the computer's tabs incl. Sample mutations. New version: once a day from GitHub releases/latest, only a release with an Android APK; a bar at the top; Data & settings -> Check for a new version.)
-- [ ] 8. Computer: "Type Y-DNA SNPs" (File menu), a new input like typed mtDNA. Android: the candidate branches list
-      instead of "Next result".
+- [x] 8. Computer: "Type Y-DNA SNPs" (File menu), a new input like typed mtDNA. Android: the candidate branches list
+      instead of "Next result". (Done. Computer: tab_y.typed_snps - clears the previous file, the maternal line gets
+      "no maternal line", the result is shown in My results; NOT run in a window here (no tkinter) - check by hand.
+      yda_core.typed_snp_string shared with Android. Android (not compiled yet): Tools -> Y-DNA candidate branches
+      (choose one to show it), and the experts items of the computer's Tools menu.)
 - [ ] 9. Emulator check with screenshots, `tests/results_check.py`, official build 1.2.3.
 
 ## Later
