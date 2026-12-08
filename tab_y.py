@@ -510,6 +510,13 @@ def get_ab_data():
 
 # פונקצייה שמחשבת על איזה ענף בעץ וויפול יושב הנבדק לפי הווריאנטים החיוביים שלו
 # כברירת מחדל הענף הכי מדוייק הוא הענף הראשון במערך שמתקבל, שהוא בעל הציון סקור הכי גבוה
+def _ref_type():
+    """סוג הרפרנס לתוצאה. בווריאנטים שהוקלדו אין רפרנס ("-", כמו באנדרואיד) - גם אם קודם נפתח קובץ"""
+    if typed_input or not isinstance(last_ref_file_info, dict):
+        return "-"
+    return last_ref_file_info.get("ref", "-")
+
+
 def _run_calculate_clade(Final_clade_index = 0):
 
     global last_positive_snp_string, last_clades, last_yfull_link, last_ftdna_link, last_ab_link
@@ -561,7 +568,7 @@ def _run_calculate_clade(Final_clade_index = 0):
         last_alternatives = []
         if conflict:
             result = clade_result([_core.CladeLike(conflict["split"], yfull_tree_data)], 0, last_ab_data, yfull_tree_data,
-                                  last_ref_file_info['ref'], user_loaded, positives=positives, negatives=negatives,
+                                  _ref_type(), user_loaded, positives=positives, negatives=negatives,
                                   include_group_details=False)
             result["warning"] = _core.conflict_text(conflict, last_ab_data, yfull_tree_data, include_groups=False)
             result["has_tie"] = False
@@ -572,7 +579,7 @@ def _run_calculate_clade(Final_clade_index = 0):
                                           f"https://discover.familytreedna.com/y-dna/{nm}/tree/",
                                           _core.ab_verdict(nm, last_ab_data, yfull_tree_data)[1]))
         else:
-            result = clade_result(clades, Final_clade_index, last_ab_data, yfull_tree_data, last_ref_file_info['ref'], user_loaded,
+            result = clade_result(clades, Final_clade_index, last_ab_data, yfull_tree_data, _ref_type(), user_loaded,
                                   positives=positives, negatives=negatives,
                                   include_group_details=False)
         last_ab_link = result["ab_link"]

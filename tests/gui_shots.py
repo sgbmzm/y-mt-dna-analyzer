@@ -30,9 +30,10 @@ def _mainloop(self, *a):
         b.invoke(); self.after(500, wait)
     def typed():
         """TYPED="M172, L24": File -> Type Y-DNA SNPs..., type them, Find branch, then a shot of every tab"""
-        menu, idx = next((m, i) for m in walk(self) if isinstance(m, tk.Menu)
-                         for i in range((m.index("end") or -1) + 1)
-                         if m.type(i) == "command" and ("Y-DNA SNPs" in m.entrycget(i, "label") or "ווריאנטים של Y-DNA" in m.entrycget(i, "label")))
+        # by position: File menu item 4 (Y-DNA SNPs) before item 5 (mtDNA) - in Hebrew the labels are reordered for RTL
+        lab = lambda m, i: m.entrycget(i, "label") if m.type(i) == "command" else ""
+        menu, idx = next((m, 3) for m in walk(self) if isinstance(m, tk.Menu) and (m.index("end") or 0) >= 4
+                         and "Y-DNA" in lab(m, 3) and "mtDNA" in lab(m, 4))
         menu.invoke(idx); self.update()
         win = [w for w in walk(self) if isinstance(w, tk.Toplevel)][-1]  # the window belongs to the Y tab, not to the main window
         box = next(w for w in walk(win) if isinstance(w, tk.Text))
