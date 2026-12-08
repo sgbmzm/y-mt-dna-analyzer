@@ -93,8 +93,9 @@
 
 ## Now - version 1.2.3 (Android at the level of the computer version)
 - [x] 1. Android: About, with the data sources (YFull CC BY 4.0, YBrowse, JewishDNA, Leveitavotam); samtools / HTSlib license texts bundled (not compiled yet).
-- [ ] 2. Android: a menu like the computer (File / Tools / Data & settings / Help). One "Open DNA file" button that
+- [x] 2. Android: a menu like the computer (File / Tools / Data & settings / Help). One "Open DNA file" button that
       also takes CRAM (+ a note: choosing the CRAI too is faster); "Save extracted BAM" moves to the File menu.
+      (Done, not compiled yet: PopupMenus; language in Data & settings; private database = long press on Data & settings.)
 - [ ] 3. Android: a "My results" tab (both lines side by side, the file source).
 - [ ] 4. Android: one "Search the tree" screen for Y and mtDNA, like the computer (Y search moves to the shared code).
 - [ ] 5. Android: "Add a data file" (group lists, private mtDNA database).

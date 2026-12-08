@@ -37,14 +37,12 @@ class MainActivity : Activity() {
     private val REQ_OPEN_Y = 2
     private val REQ_OPEN_MT = 3
     private val REQ_DB = 4
-    private val REQ_CRAM = 21
     private val REQ_SAVE_CRAM = 22
     private val REQ_CRAM_REFERENCE = 23
     private var pendingCram: Uri? = null
     private var pendingCrai: Uri? = null
     private var cramBam: File? = null
     private var cramName = "extracted_Y_MT.bam"
-    private lateinit var saveCramButton: Button
     private val MT_ONLY = listOf(".ab1", ".abi", ".fasta", ".fa", ".fas", ".seq")
 
     private val prefs by lazy { getSharedPreferences("ymtda", Context.MODE_PRIVATE) }
@@ -199,27 +197,20 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(6), dp(8), dp(4))
             layoutDirection = if (he) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
+        // כמו במחשב: כפתור אחד לפתיחת קובץ (גם CRAM), ותפריטים: קובץ / כלים / נתונים והגדרות / עזרה
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         top.addView(button(t("Open DNA file\n(Y + mtDNA)", "פתח קובץ DNA\n(Y + mtDNA)")) { pick(REQ_OPEN_BOTH) }.apply {
             setTypeface(null, Typeface.BOLD)
         })
-        top.addView(button(t("More ...", "עוד ...")) { moreMenu() })
-        top.addView(button(t("עברית", "English")) { switchLanguage() })
-        top.addView(button(t("About", "אודות")) { showAbout() }.apply {
-            // לחיצה ארוכה: טעינת קובץ מאגר מקומי (לא מוזכר בממשק)
-            setOnLongClickListener { pick(REQ_DB); true }
-        })
+        for ((key, name) in listOf("file" to t("File", "קובץ"), "tools" to t("Tools", "כלים"),
+                                   "data" to t("Data & settings", "נתונים והגדרות"), "help" to t("Help", "עזרה"))) {
+            top.addView(button("$name ▾") {}.apply {
+                setOnClickListener { menu(this, key) }
+                // לחיצה ארוכה על "נתונים והגדרות": טעינת קובץ מאגר מקומי (לא מוזכר בממשק)
+                if (key == "data") setOnLongClickListener { pick(REQ_DB); true }
+            })
+        }
         root.addView(HorizontalScrollView(this).apply { addView(top) })
-
-        val cramActions = LinearLayout(this)
-        cramActions.addView(button(t("Open CRAM file (+ CRAI)", "בחר קובץ CRAM (ו־CRAI)")) {
-            if (!busy) pick(REQ_CRAM)
-        })
-        saveCramButton = button(t("Save extracted BAM", "שמור BAM שחולץ")) {
-            if (!busy && cramBam != null) startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_SAVE_CRAM)
-        }.apply { isEnabled = cramBam != null }
-        cramActions.addView(saveCramButton)
-        root.addView(HorizontalScrollView(this).apply { addView(cramActions) })
 
         val lines = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         lineButtons = listOf(t("Y-DNA (paternal)", "Y-DNA (אבהי)"), t("mtDNA (maternal)", "mtDNA (אימהי)"),
@@ -253,26 +244,42 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun moreMenu() {
-        val items = arrayOf(
-            t("Open a file for Y-DNA only", "פתח קובץ ל-Y בלבד"),
-            t("Open a file for mtDNA only", "פתח קובץ ל-mtDNA בלבד"),
-            t("Y-DNA: type SNPs", "Y-DNA: הקלד ווריאנטים"),
-            t("Y-DNA: search SNP", "Y-DNA: חפש ווריאנט"),
-            t("Y-DNA: next result", "Y-DNA: התוצאה הבאה"),
-            t("mtDNA: type mutations", "mtDNA: הקלד מוטציות"),
-            t("mtDNA: search the tree", "mtDNA: חיפוש בעץ"))
-        AlertDialog.Builder(this).setItems(items) { _, k ->
-            when (k) {
-                0 -> pick(REQ_OPEN_Y)
-                1 -> pick(REQ_OPEN_MT)
-                2 -> { showLine(0); y.typeSnps() }
-                3 -> { showLine(0); y.searchDialog() }
-                4 -> { showLine(0); y.nextResult() }
-                5 -> { showLine(1); mt.manualInput() }
-                6 -> { showLine(1); mt.searchDialog() }
-            }
-        }.show()
+    /** התפריטים, כמו במחשב. פריט null = קו מפריד (קבוצה חדשה) */
+    private class Item(val text: String, val enabled: Boolean = true, val action: () -> Unit)
+
+    private fun menuItems(key: String): List<Item?> = when (key) {
+        "file" -> listOf(
+            Item(t("Open DNA file...", "פתח קובץ דנ״א...")) { pick(REQ_OPEN_BOTH) },
+            Item(t("Open a file for Y-DNA only...", "פתח קובץ ל־Y-DNA בלבד...")) { pick(REQ_OPEN_Y) },
+            Item(t("Open a file for mtDNA only...", "פתח קובץ ל־mtDNA בלבד...")) { pick(REQ_OPEN_MT) },
+            Item(t("Type Y-DNA SNPs...", "הקלד ווריאנטים של Y-DNA...")) { showLine(0); y.typeSnps() },
+            Item(t("Type mtDNA mutations / paste a sequence...", "הקלד מוטציות mtDNA / הדבק רצף...")) { showLine(1); mt.manualInput() },
+            null,
+            Item(t("Save the Y and MT extracted from CRAM as BAM...", "שמור את Y ו־MT שחולצו מ־CRAM כ־BAM..."), cramBam != null) {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_SAVE_CRAM)
+            })
+        "tools" -> listOf(
+            Item(t("Y-DNA: search SNP", "Y-DNA: חפש ווריאנט")) { showLine(0); y.searchDialog() },
+            Item(t("mtDNA: search the tree", "mtDNA: חיפוש בעץ")) { showLine(1); mt.searchDialog() },
+            null,
+            Item(t("Y-DNA: next result", "Y-DNA: התוצאה הבאה")) { showLine(0); y.nextResult() })
+        "data" -> listOf(
+            Item(if (he) "English" else "עברית") { switchLanguage() })
+        else -> listOf(
+            Item(t("About", "אודות")) { showAbout() })
+    }
+
+    private fun menu(anchor: View, key: String) {
+        val popup = PopupMenu(this, anchor)
+        var group = 0
+        val items = menuItems(key)
+        items.forEachIndexed { k, item ->
+            if (item == null) group++
+            else popup.menu.add(group, k, k, item.text).isEnabled = item.enabled
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 28) popup.menu.setGroupDividerEnabled(true)
+        popup.setOnMenuItemClickListener { mi -> items[mi.itemId]?.action?.invoke(); true }
+        popup.show()
     }
 
     // ---------- פתיחת קבצים ----------
@@ -289,17 +296,6 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
-        if (requestCode == REQ_CRAM) {
-            // אפשר לבחור את ה-CRAM יחד עם ה-CRAI שלו (אז אין צורך לסרוק את כל הקובץ כדי לבנות אינדקס)
-            val picked = mutableListOf<Uri>()
-            data.clipData?.let { c -> for (k in 0 until c.itemCount) picked.add(c.getItemAt(k).uri) }
-            if (picked.isEmpty()) data.data?.let { picked.add(it) }
-            val crai = picked.firstOrNull { displayName(it).endsWith(".crai", true) }
-            val cram = picked.firstOrNull { it != crai }
-            if (cram != null) importCram(cram, crai = crai)
-            else toast(t("Choose the CRAM file (and its CRAI).", "בחר את קובץ ה־CRAM (ואת ה־CRAI שלו)."))
-            return
-        }
         if (requestCode == REQ_CRAM_REFERENCE) {
             val source = pendingCram
             pendingCram = null
@@ -325,6 +321,22 @@ class MainActivity : Activity() {
         data.clipData?.let { c -> for (k in 0 until c.itemCount) uris.add(c.getItemAt(k).uri) }
         if (uris.isEmpty()) data.data?.let { uris.add(it) }
         if (uris.isEmpty()) return
+        // CRAM (בפתיחה הרגילה): אפשר לבחור אותו יחד עם ה-CRAI שלו - אז אין צורך לסרוק את כל הקובץ כדי לבנות אינדקס
+        val names = uris.map { displayName(it) }
+        val cramAt = names.indexOfFirst { it.endsWith(".cram", true) }
+        if (cramAt >= 0 && requestCode == REQ_OPEN_BOTH) {
+            val craiAt = names.indexOfFirst { it.endsWith(".crai", true) }
+            if (uris.size > (if (craiAt >= 0) 2 else 1)) {
+                toast(t("Choose one CRAM file (and its CRAI).", "בחר קובץ CRAM אחד (ואת ה־CRAI שלו)."))
+                return
+            }
+            importCram(uris[cramAt], crai = if (craiAt >= 0) uris[craiAt] else null)
+            return
+        }
+        if (names.any { it.endsWith(".cram", true) || it.endsWith(".crai", true) }) {
+            toast(t("A CRAM file is opened with 'Open DNA file' (both lines).", "קובץ CRAM נפתח ב'פתח קובץ דנ״א' (שני הקווים)."))
+            return
+        }
         runPython(t("Copying the file to local storage. Large files can take several minutes or longer.",
                     "מעתיק את הקובץ לאחסון מקומי. קבצים גדולים עשויים להצריך כמה דקות או יותר."), call = {
             val dir = File(cacheDir, "input")
@@ -416,8 +428,10 @@ class MainActivity : Activity() {
         if (busy) return
         val display = displayName(uri)
         val work = File(cacheDir, "ymt-cram-" + java.util.UUID.randomUUID()).apply { mkdirs() }
+        val tip = if (crai != null) "" else t("\nTip: choose the CRAI file together with the CRAM - then it is faster.",
+                                               "\nעצה: בחר את קובץ ה־CRAI יחד עם ה־CRAM – כך זה מהיר יותר.")
         runPython(t("Opening CRAM. Large whole-genome files can take several minutes or longer.",
-                    "פותח CRAM. קובץ גנום מלא גדול עשוי להצריך כמה דקות או יותר."), call = {
+                    "פותח CRAM. קובץ גנום מלא גדול עשוי להצריך כמה דקות או יותר.") + tip, call = {
             val decoder = Python.getInstance().getModule("cram_import")
             decoder.callAttr("set_android_stage", "header")
             val refs = File(work, "bundled").apply { mkdirs() }
@@ -531,7 +545,6 @@ class MainActivity : Activity() {
             val bam = File(result.getString("bam"))
             cramBam = bam
             cramName = display.substringBeforeLast('.') + "_Y_MT.bam"
-            saveCramButton.isEnabled = true
             cramWork?.deleteRecursively()
             cramWork = work
             analyzeMappedBam(bam.path, count("Y"), count("MT"))
@@ -623,8 +636,8 @@ class MainActivity : Activity() {
         val mtOnly = paths.all { isMtOnly(it) }
         if (paths.size > 1 && !mtOnly) {
             AlertDialog.Builder(this)
-                .setMessage(t("Choose one DNA file (or several AB1 files of the same Sanger test).\n\nSeparate files for each line: 'More ...'.",
-                              "בחר קובץ DNA אחד (או כמה קבצי AB1 של אותה בדיקת סנגר).\n\nקבצים נפרדים לכל קו: 'עוד ...'."))
+                .setMessage(t("Choose one DNA file (or several AB1 files of the same Sanger test, or a CRAM with its CRAI).\n\nSeparate files for each line: the 'File' menu.",
+                              "בחר קובץ DNA אחד (או כמה קבצי AB1 של אותה בדיקת סנגר, או CRAM עם ה־CRAI שלו).\n\nקבצים נפרדים לכל קו: התפריט 'קובץ'."))
                 .setPositiveButton("OK", null).show()
             return
         }
