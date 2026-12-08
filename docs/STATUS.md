@@ -107,6 +107,7 @@
       yda_core.typed_snp_string shared with Android. Android (not compiled yet): Tools -> Y-DNA candidate branches
       (choose one to show it), and the experts items of the computer's Tools menu.)
 - [ ] 9. Emulator check with screenshots, `tests/results_check.py`, official build 1.2.3.
+  - 2026-12-08: emulator check passed (run 48020470375): My results, Search the tree for Y and mtDNA, file, SNPs, Jewish lineages; no errors in logcat. `results_check` - results unchanged. Left: official build 1.2.3.
 
 ## Later
 - Windows at 125% and 150% display scaling; the owner's real files (chip, Big Y VCF, WGS BAM / CRAM).
