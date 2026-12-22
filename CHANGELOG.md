@@ -11,7 +11,7 @@ A result can be reproduced with: program version + YTree version + MTree version
 ## Planned / open
 The current state of the project and the open items: `docs/STATUS.md`.
 
-## Not released yet
+## 1.3.0 (2026-12-22)
 - **Mutations that are not on the YFull tree** (mostly ones that are only on the FTDNA tree) no longer give "not found"
   in the Y "Search the tree": the answer shows the nearest branch above the mutation that is on the YFull tree, how many
   branches up it is, and its branch on the merged tree. Based on a table built in GitHub from the downloadable files of

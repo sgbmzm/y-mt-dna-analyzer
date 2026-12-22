@@ -109,6 +109,11 @@ class MainActivity : Activity() {
                 }
                 if (testMt) showLine(1)
                 if (intent.getStringExtra("test_lang") == null) checkNewVersion(force = false)
+                when (intent.getStringExtra("test_paste")) {  // לבדיקה: הדבקה בשדות ההקלדה (testPaste)
+                    "search" -> search.open("", "y")
+                    "snps" -> y.typeSnps()
+                    "mutations", "ranges" -> mt.manualInput()
+                }
                 // לבדיקה: "חיפוש בעץ" עם שאילתה (test_search_line: y / mt)
                 intent.getStringExtra("test_search")?.let { search.open(it, intent.getStringExtra("test_search_line") ?: "y") }
             }
@@ -198,6 +203,25 @@ class MainActivity : Activity() {
                 dest.subSequence(dstart, dend)  // מה שהיה שם קודם נשאר
             }
         })
+        if (intent.getStringExtra("test_paste") == kind) testPaste(edit, kind, max)
+    }
+
+    /** לבדיקה אוטומטית (adb, test_paste): הדבקה אמיתית מהלוח - קצרה (מתקבלת) ואחריה ארוכה מדי (נדחית). התוצאה ביומן */
+    private fun testPaste(edit: EditText, kind: String, max: Int) {
+        Handler(Looper.getMainLooper()).postDelayed({
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            fun paste(text: String): Int {
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", text))
+                edit.requestFocus()
+                edit.onTextContextMenuItem(android.R.id.paste)
+                return edit.text.length
+            }
+            val before = edit.text.length
+            val short = paste("M172")
+            val long = paste("A".repeat(max + 1))
+            android.util.Log.i("ymtdna", "PASTE TEST $kind: " + (if (short == before + 4 && long == short) "ok" else "FAILED") +
+                " (before $before, short $short, too long $long)")
+        }, 3000)
     }
 
     private fun elapsedText(start: Long): String {

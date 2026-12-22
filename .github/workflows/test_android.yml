@@ -79,7 +79,34 @@ jobs:
           adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_search K1a --es test_search_line mt
           sleep 60
           adb exec-out screencap -p > shots/android_he_search_mt.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          # מוטציה שאינה בעץ YFull (טבלת הגישור של Open Y)
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_search J-FTF8525 --es test_search_line y
+          sleep 90
+          adb exec-out screencap -p > shots/android_he_search_bridge.png
+          # הדבקה בכל שדה הקלדה: קצרה מתקבלת, ארוכה מדי נדחית (input_limits.py)
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_paste search
+          sleep 25
+          adb exec-out screencap -p > shots/android_paste_search.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_paste snps
+          sleep 25
+          adb exec-out screencap -p > shots/android_paste_snps.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_paste mutations
+          sleep 25
+          adb exec-out screencap -p > shots/android_paste_mutations.png
+          adb shell am force-stop com.sgbmzm.ymtdna
+          adb shell am start -n com.sgbmzm.ymtdna/.MainActivity --es test_lang he --es test_paste ranges
+          sleep 25
+          adb exec-out screencap -p > shots/android_paste_ranges.png
+          adb logcat -d | grep "PASTE TEST" | tee shots/paste.txt
           adb logcat -d | grep -i -E "python|chaquopy|ymtdna|AndroidRuntime" | tail -80 > shots/logcat.txt || true
+    - name: Every typing field passed the paste test
+      run: |
+        cat shots/paste.txt
+        for k in search snps mutations ranges; do grep -q "PASTE TEST $k: ok" shots/paste.txt || { echo "paste test failed: $k"; exit 1; }; done
     - name: Save the results (Actions -> this run -> Artifacts, kept 30 days; no branch)
       if: always()
       uses: actions/upload-artifact@v4
