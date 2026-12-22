@@ -106,6 +106,14 @@
 - Still open: the information line about deeper FTDNA sub-branches is only in "Search the tree"; it could also be added
   to the main result of a DNA file.
 
+## Waiting for tk_hebrew_fix 0.8.0 (keyboard shortcuts with a Hebrew keyboard)
+- With a Hebrew keyboard, Ctrl+V (and Ctrl+C / Ctrl+X / Ctrl+A) do nothing in this program - Tk goes by the letter the key
+  gave ("ה"), not by the physical key. New in tk_hebrew_fix 0.8.0: `fix_shortcuts(root)`, tested and working on the user's
+  Windows machine, but **0.8.0 is not published to PyPI yet** (and 0.7.0 was never published either - a decision is needed
+  there first; see `docs/HANDOFF.md` of the tk_hebrew_fix repo).
+- When it is published: add `htk.fix_shortcuts(root)` once after the window is created (hebrew_ui / y-mt-dna-analyzer.py),
+  and build. Nothing else changes.
+
 ## Done
 - 1.2.0 (2026-12-06): first public version - Windows, Linux, Mac. 1.2.1: Android (Jewish lineages tab, mtDNA search).
   1.2.2: "My results" without the Jewish lineages button.
