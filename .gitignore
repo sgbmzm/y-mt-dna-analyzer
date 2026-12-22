@@ -14,6 +14,7 @@ required_files/yda_yfull_tree_version.txt
 required_files/mtda_mtree.json
 required_files/mtda_mtree_version.txt
 required_files/Msnps_hg38.vcf.gz
+required_files/openy_bridge.tsv.gz
 
 /cram_assets/
 /android/app/src/main/jniLibs/

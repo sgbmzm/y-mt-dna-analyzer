@@ -150,5 +150,9 @@ Plan for better results with low-coverage BAM / CRAM: [docs/plus-low-coverage-ha
 - **SNP names and positions** (`Msnps_hg38`, `Msnps_hg19`): [ISOGG YBrowse](https://ybrowse.org), by Thomas Krahn.
 - **Jewish groups:** [JewishDNA](https://jewishdna.net) with Avotaynu Online.
 - **Kohen and Levite branches:** [Leveitavotam](https://sgbmzm.github.io/leveitavotam/).
+- **Mutations that are not on the YFull tree** (`openy_bridge.tsv.gz`): [Open Y](https://ysnp.info), by Michael Cooley -
+  a merge of the public trees of FTDNA, YFull and TheYTree. The table (mutation -> the nearest branch above it that is on
+  the YFull tree) is built in GitHub from the files Open Y publishes for download, with every update of the YFull tree
+  (`additions/build_openy_bridge.py`). The program itself never accesses any company's site automatically.
 - **Reference sequences** of chrY and mtDNA (for CRAM and for the tree search): UCSC, GRCh37 / GRCh38.
 - **samtools / HTSlib** (MIT/Expat), yclade, networkx, tk-hebrew-fix.

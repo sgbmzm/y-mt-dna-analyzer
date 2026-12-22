@@ -989,6 +989,9 @@ class MainActivity : Activity() {
             "- SNP names and positions: ISOGG YBrowse (https://ybrowse.org), by Thomas Krahn.\n" +
             "- Jewish groups: JewishDNA (https://jewishdna.net) with Avotaynu Online. Kohen and Levite branches: Leveitavotam " +
             "(https://sgbmzm.github.io/leveitavotam/).\n" +
+            "- Mutations that are not on the YFull tree: the merged tree of Open Y (https://ysnp.info), by Michael " +
+            "Cooley - a merge of the public trees of FTDNA, YFull and TheYTree. The app uses a table built from its " +
+            "downloadable files (no automatic access to any company's site).\n" +
             "- Reference sequences of chrY and mtDNA: UCSC / GRCh37 and GRCh38.\n\n" +
             "Components: samtools and HTSlib (MIT/Expat license - the 'Licenses' button), yclade, networkx, platformdirs, Chaquopy.\n\n" +
             "Source code: https://github.com/sgbmzm/y-mt-dna-analyzer\n\n" +
@@ -1003,6 +1006,9 @@ class MainActivity : Activity() {
             "- שמות ומיקומים של מוטציות: ISOGG YBrowse ‏(https://ybrowse.org), של תומאס קראן.\n" +
             "- הקבוצות היהודיות: JewishDNA ‏(https://jewishdna.net) עם Avotaynu Online. ענפי כוהנים ולוויים: לבית אבותם " +
             "(https://sgbmzm.github.io/leveitavotam/).\n" +
+            "- מוטציות שאינן בעץ של YFull: העץ המאוחד של Open Y ‏(https://ysnp.info), של מייקל קולי – מיזוג של העצים " +
+            "הציבוריים של FTDNA, YFull ו-TheYTree. האפליקציה משתמשת בטבלה שנבנית מהקבצים שהוא מפרסם להורדה " +
+            "(בלי שום גישה אוטומטית לאתר של חברה כלשהי).\n" +
             "- רצפי הייחוס של chrY ושל mtDNA: ‏UCSC / GRCh37 ו־GRCh38.\n\n" +
             "רכיבים: samtools ו־HTSlib (רישיון MIT/Expat – הכפתור 'רישיונות'), yclade, networkx, platformdirs, Chaquopy.\n\n" +
             "קוד המקור: https://github.com/sgbmzm/y-mt-dna-analyzer\n\n" +

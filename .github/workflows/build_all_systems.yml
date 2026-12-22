@@ -138,6 +138,7 @@ jobs:
           --add-data required_files/kohanim_leviim.csv:. \
           --add-data required_files/Msnps_hg19.vcf.gz:. \
           --add-data required_files/Msnps_hg38.vcf.gz:. \
+          --add-data required_files/openy_bridge.tsv.gz:. \
           --add-data cram_assets:cram_assets \
           --add-data assets/app_icon_64.png:assets \
           --icon assets/app_icon.png \
@@ -169,6 +170,7 @@ jobs:
         --add-data required_files/kohanim_leviim.csv${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
+        --add-data required_files/openy_bridge.tsv.gz${{ matrix.sep }}. \
         --add-data cram_assets${{ matrix.sep }}cram_assets \
         --add-data assets/app_icon_64.png${{ matrix.sep }}assets \
         --icon assets/app_icon.ico \
@@ -285,6 +287,7 @@ jobs:
         --add-data required_files/kohanim_leviim.csv${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg19.vcf.gz${{ matrix.sep }}. \
         --add-data required_files/Msnps_hg38.vcf.gz${{ matrix.sep }}. \
+        --add-data required_files/openy_bridge.tsv.gz${{ matrix.sep }}. \
         --add-data cram_assets${{ matrix.sep }}cram_assets \
         --add-data assets/app_icon_64.png${{ matrix.sep }}assets \
         --icon assets/app_icon.ico \

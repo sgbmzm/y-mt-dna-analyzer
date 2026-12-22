@@ -28,7 +28,8 @@ Y-DNA (הקו האבהי) ו-mtDNA (הקו האימהי): לכל קו יש את 
 - בקובצי BAM ו-CRAM בכיסוי נמוך ייתכן שתופיע גם השורה "כנראה גם ענף צעיר יותר: ... (סבירות כ-...%)". התוצאה הראשית לא משתנה.
 - קובץ BAM או CRAM של אישה מקבל "אין בקובץ כרומוזום Y", ולא ענף.
 
-חיפוש בעץ: מקלידים שם של מוטציה (למשל M253), מיקום גנומי או שם של ענף, ומקבלים איפה הוא נמצא בעץ. כשנפתח קובץ, מופיע גם מה מצבו אצלך. כשמקלידים כמה ענפים מופרדים בפסיק, מוצג הענף המשותף שלהם."""),
+חיפוש בעץ: מקלידים שם של מוטציה (למשל M253), מיקום גנומי או שם של ענף, ומקבלים איפה הוא נמצא בעץ. כשנפתח קובץ, מופיע גם מה מצבו אצלך. כשמקלידים כמה ענפים מופרדים בפסיק, מוצג הענף המשותף שלהם.
+מוטציה שאינה בעץ של YFull (למשל כזו שנמצאת רק בעץ של FTDNA) מקבלת מיקום משוער: הענף הקרוב מעליה שכן נמצא בעץ של YFull, לפי העץ המאוחד של Open Y. התשובה אומרת שהמיקום משוער, וקבוצה יהודית מדווחת רק כשהענף הזה כבר נמצא בתוכה. כשהעץ המאוחד מפצל ענף עמוק יותר מהעץ של YFull, מופיעה על כך שורת מידע."""),
 ("שושלות יהודיות", """כל המידע על שושלות יהודיות נמצא בלשונית "שושלות יהודיות". בה נבדק אם הענף שלך שייך לאחת הקבוצות שבאתר jewishdna.net:
 - בקו האבהי: הקבוצות של פרויקט "אבותינו" (AB).
 - בקו האימהי: הקבוצות של JewishDNA.
@@ -85,7 +86,8 @@ More in the Y-DNA tab, when a file is open:
 - In low-coverage BAM and CRAM files a line "Probably also a younger branch: ... (likelihood about ...%)" may appear. The main result does not change.
 - A woman's BAM or CRAM file gets "no Y chromosome in this file", not a branch.
 
-Search the tree: type a mutation name (for example M253), a genomic position or a branch name, and see where it sits on the tree. When a file is open, you also see its state in your sample. Type several branches separated by commas to see their common branch."""),
+Search the tree: type a mutation name (for example M253), a genomic position or a branch name, and see where it sits on the tree. When a file is open, you also see its state in your sample. Type several branches separated by commas to see their common branch.
+A mutation that is not on the YFull tree (for example one that is only on the FTDNA tree) gets an approximate location: the nearest branch above it that is on the YFull tree, according to the merged tree of Open Y. The answer says that the location is approximate, and a Jewish group is reported only when that branch is already inside it. When the merged tree splits a branch deeper than the YFull tree does, an information line says so."""),
 ("Jewish lineages", """All the information on Jewish lineages is in the "Jewish lineages" tab. It checks whether your branch belongs to one of the groups listed on jewishdna.net:
 - Paternal line: the "Avotaynu" (AB) project groups.
 - Maternal line: the JewishDNA groups.

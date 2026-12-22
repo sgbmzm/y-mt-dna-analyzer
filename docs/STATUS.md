@@ -91,6 +91,22 @@
 - **tk_hebrew_fix** (מאגר נפרד): רעיון לא מפורסם - לזרז את `line_fits` בבדיקת גבולות בבתים לפני החישוב המלא.
   לא נחוץ כרגע (התוכנה כבר לא קוראת לו על כל מילה); אם עושים - גרסה 0.5.3 לפי הכללים של המאגר ההוא.
 
+## Open Y bridge (mutations that are not on the YFull tree) - done, not released yet
+- Measured on the data: of the 46,234 mutations whose FTDNA branch is named after them and that are missing from YFull,
+  the merged tree of Open Y covers 45,138 (97.6%); YBrowse's own branch column covers only about 11%, so it was not used.
+  Hiding a known branch and asking for its parent gave the right answer in about 98% of 38,630 checks (about 1.7% wrong),
+  which is why the answer is marked as approximate and is used only when the mutation is not on the YFull tree itself
+  (there, Open Y agreed with YFull in 98.5% of checks and added nothing).
+- The table is built in `update_yfull_tree.yml` with every tree update (and manually with `rebuild_bridge`), and is kept
+  in the `required_large_files` release like the trees. It is NOT in git (`.gitignore`).
+- Open Y's own terms: non-commercial use, with credit to the project and the site, and the author asks to be told.
+  Open Y also writes that FTDNA, YFull, TheYTree and YBrowse keep all rights to their data, and that FTDNA's JSON link
+  is not published until it is clear how FTDNA wants it circulated. Decided with the user: credit in About and README,
+  no automatic access from the program to FTDNA's site. Still to do: write to Michael Cooley (ysnp.info), and consider
+  asking FTDNA itself whether a user-clicked single request to their public Discover data would be allowed.
+- Still open: the information line about deeper FTDNA sub-branches is only in "Search the tree"; it could also be added
+  to the main result of a DNA file.
+
 ## Done
 - 1.2.0 (2026-12-06): first public version - Windows, Linux, Mac. 1.2.1: Android (Jewish lineages tab, mtDNA search).
   1.2.2: "My results" without the Jewish lineages button.

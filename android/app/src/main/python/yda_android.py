@@ -301,7 +301,8 @@ def search(files_dir, lang, query, build):
         text, links, state = m.y_search_lookup(
             tree, query, build or "hg38", ref=ref, lift=_s.get("lift"), hg19_to_hg38=_hg19_to_hg38,
             user=user, user_ref=_s.get("reference") if user is not None else None,
-            mine=_s.get("mine", "") if user is not None else "")
+            mine=_s.get("mine", "") if user is not None else "",
+            bridge=m.load_openy_bridge(_s["paths"].get("openy_bridge_path")))
         extra, extra_links = m.y_search_groups(tree, state, _s.get("ab"), bool(_s.get("ab")), _s.get("kl") or [])
         if extra:  # "שושלות יהודיות": מסגרת נפרדת בתחתית התשובה, כמו במחשב
             text += "\n\n" + "\n".join(["── " + _he(lang, "Jewish lineages", "שושלות יהודיות") + " ──"] + extra)

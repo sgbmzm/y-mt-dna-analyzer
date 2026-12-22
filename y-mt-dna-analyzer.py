@@ -1029,6 +1029,9 @@ def main(keep=None):
             "- SNP names and positions: ISOGG YBrowse (https://ybrowse.org), by Thomas Krahn.\n"
             "- Jewish groups: JewishDNA (jewishdna.net) with Avotaynu Online. Kohen and Levite branches: Leveitavotam "
             "(https://sgbmzm.github.io/leveitavotam/).\n"
+            "- Mutations that are not on the YFull tree: the merged tree of Open Y (https://ysnp.info), by Michael "
+            "Cooley - a merge of the public trees of FTDNA, YFull and TheYTree. The program uses a table built from "
+            "its downloadable files (no automatic access to any company's site).\n"
             "- Reference sequences of chrY and mtDNA: UCSC / GRCh37 and GRCh38.\n\n"
             f"Components: samtools and HTSlib (MIT/Expat license; license texts in {bin_dir}), yclade, networkx, tk-hebrew-fix.\n\n"
             "The results are estimates only. Use at your own risk.",
@@ -1043,6 +1046,9 @@ def main(keep=None):
             "- שמות ומיקומים של מוטציות: ISOGG YBrowse ‏(https://ybrowse.org), של תומאס קראן.\n"
             "- הקבוצות היהודיות: JewishDNA ‏(jewishdna.net) עם Avotaynu Online. ענפי כוהנים ולוויים: לבית אבותם "
             "(https://sgbmzm.github.io/leveitavotam/).\n"
+            "- מוטציות שאינן בעץ של YFull: העץ המאוחד של Open Y ‏(https://ysnp.info), של מייקל קולי – מיזוג של "
+            "העצים הציבוריים של FTDNA, YFull ו-TheYTree. התוכנה משתמשת בטבלה שנבנית מהקבצים שהוא מפרסם להורדה "
+            "(בלי שום גישה אוטומטית לאתר של חברה כלשהי).\n"
             "- רצפי הייחוס של chrY ושל mtDNA: ‏UCSC / GRCh37 ו־GRCh38.\n\n"
             f"רכיבים: samtools ו־HTSlib (רישיון MIT/Expat; נוסח הרישיון בתיקייה {bin_dir}), yclade, networkx, tk-hebrew-fix.\n\n"
             "התוצאות הן הערכה בלבד. השימוש באחריות המשתמש.")

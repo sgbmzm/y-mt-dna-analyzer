@@ -11,6 +11,23 @@ A result can be reproduced with: program version + YTree version + MTree version
 ## Planned / open
 The current state of the project and the open items: `docs/STATUS.md`.
 
+## Not released yet
+- **Mutations that are not on the YFull tree** (mostly ones that are only on the FTDNA tree) no longer give "not found"
+  in the Y "Search the tree": the answer shows the nearest branch above the mutation that is on the YFull tree, how many
+  branches up it is, and its branch on the merged tree. Based on a table built in GitHub from the downloadable files of
+  [Open Y](https://ysnp.info) - a merge of the public trees of FTDNA, YFull and TheYTree (`openy_bridge.tsv.gz`,
+  `additions/build_openy_bridge.py`); the program does not access any company's site. The table is rebuilt with every
+  update of the YFull tree, because it depends on the tree version.
+- The answer says plainly that such a location is approximate. A Jewish group or a Kohen / Levite branch is reported
+  only when the branch above is already inside it; when the group is below that branch, nothing is claimed.
+  A mutation that itself defines a Kohen cluster on the FTDNA tree is recognized as before.
+- When a branch that was found on the YFull tree is split deeper on the merged tree, an information line says how many
+  sub-branches are below it that YFull does not have (mostly from FTDNA). The result itself does not change.
+- A mutation that is on neither tree, and whose name was given by FTDNA (FT.../BY...), gets a line saying that it may
+  already be on FTDNA's own tree, with the link to open that page in the browser.
+- The table is optional: without it the Y search answers exactly as before.
+- Results did not change (`tests/results_check.py`): the change is only in the "Search the tree" tab.
+
 ## 1.2.3 (2026-12-08)
 - Android: on first open, the device language (like the computer). Menus and line tabs fit the screen width.
 - Android: the YFull / FTDNA buttons say what they open ("Open in YFull", "Open in FTDNA Discover").

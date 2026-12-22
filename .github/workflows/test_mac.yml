@@ -78,6 +78,7 @@ jobs:
           --add-data required_files/yda_yfull_tree_version.txt:. \
           --add-data required_files/Msnps_hg19.vcf.gz:. \
           --add-data required_files/Msnps_hg38.vcf.gz:. \
+          --add-data required_files/openy_bridge.tsv.gz:. \
           --hidden-import tab_mt --hidden-import tab_y \
           y-mt-dna-analyzer.py
         ls dist

@@ -4,6 +4,11 @@ name: Update YFull tree files
 
 on:
   workflow_dispatch:
+    inputs:
+      rebuild_bridge:
+        description: "Rebuild the Open Y bridge table even if the tree did not change"
+        type: boolean
+        default: false
   schedule:
     - cron: '0 0 1 * *'  # ירוץ ב־UTC בתאריך 1 של כל חודש בשעה 00:00
 
@@ -44,7 +49,7 @@ jobs:
 
     # אם העץ החדש לא תקין הבדיקה נכשלת, והעץ הישן נשאר כמו שהוא
     - uses: actions/setup-python@v5
-      if: steps.version_check.outputs.update_needed == 'true'
+      if: steps.version_check.outputs.update_needed == 'true' || inputs.rebuild_bridge
       with:
         python-version: '3.12'
 
@@ -67,3 +72,16 @@ jobs:
         fi
         gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber new/yda_yfull_tree.json new/yda_yfull_tree_version.txt
         echo "YTree: ${{ steps.version_check.outputs.old }} -> ${{ steps.version_check.outputs.new }}"
+
+    # טבלת הגישור של Open Y (מוטציה שאינה בעץ של YFull -> הענף הקרוב מעליה שכן נמצא בעץ).
+    # היא תלויה בגרסת העץ, ולכן נבנית מחדש עם כל עדכון של העץ (ובהרצה ידנית - גם בלי עדכון).
+    # אם הבנייה נכשלת (האתר של Open Y לא עונה, או שהקבצים שלו השתנו) - הטבלה הקודמת נשארת אצל המשתמשים.
+    - name: Build the Open Y bridge table
+      if: steps.version_check.outputs.update_needed == 'true' || inputs.rebuild_bridge
+      shell: bash
+      run: |
+        pip install yclade
+        mkdir -p required_files
+        python additions/build_openy_bridge.py new/yda_yfull_tree.json new/yda_yfull_tree_version.txt \
+          required_files/openy_bridge.tsv.gz
+        gh release upload required_large_files -R "$GITHUB_REPOSITORY" --clobber required_files/openy_bridge.tsv.gz

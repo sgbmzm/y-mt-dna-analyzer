@@ -72,6 +72,7 @@ This software has two modes of operation:
 The raw DNA files can be loaded into the software as they come from the testing company, even without extraction.
 
 2. Without raw DNA file: Used to search for information on a specific variant on the Y chromosome, using the search box, by searching by SNP name or by genomic position, and also to find the appropriate branch on the yfull tree for the specific variant typed in the search box. This mode is only possible when no user DNA file is loaded.
+A mutation that is not on the YFull tree (for example one that is only on the FTDNA tree) gets an approximate location: the nearest branch above it that is on the YFull tree, from the merged tree of Open Y (https://ysnp.info - the public trees of FTDNA, YFull and TheYTree).
 All modes of operation require loading an appropriate reference file, HG19 or HG38. The appropriate reference for a raw DNA file is usually identified automatically. If not automatically detected, and in the case of no raw DNA file, the user must select which reference to load.
 
 Note: The genomic position is different between the two references for each variant.
@@ -153,6 +154,7 @@ https://github.com/sgbmzm/y-mt-dna-analyzer/tree/main
 אפשר לטעון את קובצי ה-DNA הגולמיים כמו שהם מגיעים מחברת הבדיקה, גם בלי לחלץ אותם.
 
 2. בלי קובץ DNA גולמי: חיפוש מידע על ווריאנט מסוים בכרומוזום Y, בעזרת תיבת החיפוש, לפי שם ה-SNP או לפי מיקום גנומי, וגם מציאת הענף המתאים לווריאנט שהוקלד. אפשרי רק כשלא נטען קובץ DNA של משתמש.
+מוטציה שאינה בעץ של YFull (למשל כזו שנמצאת רק בעץ של FTDNA) מקבלת מיקום משוער: הענף הקרוב מעליה שכן נמצא בעץ של YFull, מתוך העץ המאוחד של Open Y ‏(https://ysnp.info – העצים הציבוריים של FTDNA, YFull ו-TheYTree).
 בכל אופני העבודה צריך לטעון קובץ רפרנס מתאים, HG19 או HG38. הרפרנס המתאים לקובץ DNA גולמי מזוהה בדרך כלל אוטומטית. אם הוא לא זוהה, או כשאין קובץ DNA, המשתמש בוחר איזה רפרנס לטעון.
 
 שים לב: לכל ווריאנט יש מיקום גנומי שונה בכל אחד משני הרפרנסים.
@@ -251,8 +253,11 @@ def resource_path(relative_path):
                     # איזור הטיפול בקבצים הדרושים לתוכנה
 ######################################################################################################
 
+# טבלת הגישור של Open Y: מוטציה שאינה בעץ של YFull -> הענף הקרוב מעליה שכן נמצא בעץ (ראו openy_bridge למטה)
+OPENY_BRIDGE_FILE = "openy_bridge.tsv.gz"
+
 # שמות הקבצים הדרושים לתוכנה, והכתובות שמהן מורידים אותם
-REPO_RAW = "https://raw.githubusercontent.com/sgbmzm/y-mt-dna-analyzer/main/required_files/"
+REPO_RAW ="https://raw.githubusercontent.com/sgbmzm/y-mt-dna-analyzer/main/required_files/"
 REPO_LARGE = "https://github.com/sgbmzm/y-mt-dna-analyzer/releases/download/required_large_files/"
 # לכל קובץ: רשימת כתובות לנסות לפי הסדר (המאגר, ולעצים - גם ישירות מ-YFull)
 REQUIRED_FILES_DOWNLOAD = [
@@ -262,7 +267,11 @@ REQUIRED_FILES_DOWNLOAD = [
      "yda_yfull_tree.json"),
     ((REPO_RAW + "Msnps_hg19.vcf.gz",), "Msnps_hg19.vcf.gz"),
     ((REPO_LARGE + "Msnps_hg38.vcf.gz",), "Msnps_hg38.vcf.gz"),
+    ((REPO_LARGE + OPENY_BRIDGE_FILE,), OPENY_BRIDGE_FILE),
 ]
+
+# הורדות שאינן חובה: אם הן נכשלות לא מודיעים למשתמש על כישלון (התוכנה עובדת גם בלעדיהן)
+OPTIONAL_DOWNLOADS = (OPENY_BRIDGE_FILE,)
 
 
 def required_file_paths(get_path):
@@ -273,7 +282,13 @@ def required_file_paths(get_path):
         "Msnps_hg19_path": get_path("Msnps_hg19.vcf.gz"),
         "yda_tree_path": get_path("yda_yfull_tree.json"),
         "yda_tree_version": get_path("yda_yfull_tree_version.txt"),
+        "openy_bridge_path": get_path(OPENY_BRIDGE_FILE),
     }
+
+
+# קבצים שאינם חובה: בלי קובץ הקבוצות אין מידע על הקבוצות היהודיות, ובלי טבלת הגישור של Open Y
+# החיפוש בעץ עובד בדיוק כמו קודם - רק בלי המידע על מוטציות שאינן בעץ של YFull
+OPTIONAL_FILES = ("ab_groups_snp_path", "openy_bridge_path")
 
 
 def find_required_files():
@@ -287,11 +302,12 @@ def find_required_files():
              os.path.join(os.path.abspath("."), "required_files"))
     for base in bases:
         paths = required_file_paths(lambda name, b=base: os.path.join(b, name))
-        # רשימת קבוצות אבותינו - לא חובה: בלעדיה פשוט אין מידע על הקבוצות (הלשונית "שושלות יהודיות" מפנה לאתר שלהם)
-        if all(os.path.exists(f) for k, f in paths.items() if k != "ab_groups_snp_path"):
-            if not os.path.exists(paths["ab_groups_snp_path"]):
-                paths["ab_groups_snp_path"] = next((os.path.join(b, "ab_groups_snp.csv") for b in bases
-                                                    if b and os.path.exists(os.path.join(b, "ab_groups_snp.csv"))), None)
+        if all(os.path.exists(f) for k, f in paths.items() if k not in OPTIONAL_FILES):
+            # הקבצים שאינם חובה מחפשים בכל המקומות (הם עשויים להיות בתיקייה אחרת, או לא להיות בכלל)
+            for key, name in (("ab_groups_snp_path", "ab_groups_snp.csv"), ("openy_bridge_path", OPENY_BRIDGE_FILE)):
+                if not os.path.exists(paths[key]):
+                    paths[key] = next((os.path.join(b, name) for b in bases
+                                       if b and os.path.exists(os.path.join(b, name))), None)
             return paths
     return None
 
@@ -322,7 +338,8 @@ def download_required_files(progress=None):
                 errors.append(f"{url}: {e}")
         if errors:
             print("\n".join(errors))
-            failed_files.append(f"{filename} ({'; '.join(errors)})")
+            if filename not in OPTIONAL_DOWNLOADS:
+                failed_files.append(f"{filename} ({'; '.join(errors)})")
         if progress:
             progress(i, len(REQUIRED_FILES_DOWNLOAD))
     return failed_files
@@ -3165,6 +3182,111 @@ def likely_deeper(bam_path, y_name, clade, tree, reference, executable=None):
     return (current, prob) if current != clade else None
 
 
+######################################################################################################
+                    # טבלת הגישור של Open Y (מוטציות שאינן בעץ של YFull)
+######################################################################################################
+# מוטציות רבות קיימות בעץ של FTDNA ולא בעץ של YFull, ולכן חיפוש שלהן לא החזיר שום תוצאה.
+# Open Y (https://ysnp.info) ממזג את העצים הציבוריים של FTDNA, YFull ו-TheYTree לעץ אחד.
+# מהקבצים שלו נבנית מראש (additions/build_openy_bridge.py, ב-GitHub) טבלה שבה לכל מוטציה כזו:
+# הענף שלה בעץ המאוחד, והענף הקרוב מעליה שכן נמצא בעץ של YFull. כך החיפוש נותן מיקום משוער גם למוטציות האלה,
+# בלי שום גישה אוטומטית לאתר של FTDNA. הטבלה גם אומרת לכל ענף של YFull אילו תתי-ענפים יש מתחתיו בעץ המאוחד.
+#
+# הקובץ הוא טקסט דחוס, ובו שתי מחרוזות ממוינות (מוטציות, ואחר כך ענפים) - ולכן החיפוש בו הוא חיפוש בינארי,
+# בלי להחזיק מילון של מאות אלפי שמות בזיכרון.
+
+OPENY_SITE = "https://ysnp.info"
+_openy_cache = {}
+
+
+def load_openy_bridge(path):
+    """
+    טוען את טבלת הגישור. מחזיר מילון (data, snps, clades, meta) או None אם אין קובץ / הוא לא תקין.
+    נטען פעם אחת (לפי הנתיב וזמן השינוי של הקובץ)
+    """
+    if not path or not os.path.exists(path):
+        return None
+    key = (path, os.path.getmtime(path))
+    if key in _openy_cache:
+        return _openy_cache[key]
+    try:
+        with gzip.open(path, "rb") as f:
+            data = f.read()
+        meta = {}
+        start = 0
+        while data.startswith(b"#", start) and not data.startswith(b"##", start):
+            end = data.index(b"\n", start)
+            parts = data[start + 1:end].decode("utf-8", "replace").split(" ", 1)
+            meta[parts[0]] = parts[1] if len(parts) > 1 else ""
+            start = end + 1
+        split = data.index(b"\n##clades\n", start)
+        bridge = {"data": data, "snps": (start, split + 1), "clades": (split + len(b"\n##clades\n"), len(data)),
+                  "meta": meta}
+    except Exception as e:
+        print(f"openy bridge: {e}", file=sys.stderr)
+        return None
+    _openy_cache.clear()
+    _openy_cache[key] = bridge
+    return bridge
+
+
+def _openy_find(bridge, region, key):
+    """חיפוש בינארי של שורה שמתחילה ב-key ואחריו טאב, בתוך מחרוזת ממוינת של שורות"""
+    data = bridge["data"]
+    low, high = bridge[region]
+    needle = key.encode("utf-8") + b"\t"
+    while low < high:
+        middle = (low + high) // 2
+        line_start = data.rfind(b"\n", low, middle) + 1
+        if line_start < low:
+            line_start = low
+        line_end = data.find(b"\n", line_start, high)
+        if line_end == -1:
+            line_end = high
+        line = data[line_start:line_end]
+        if line.startswith(needle):
+            return line.decode("utf-8", "replace").split("\t")
+        if line < needle:
+            low = line_end + 1
+        else:
+            high = line_start
+    return None
+
+
+def openy_snp(bridge, name):
+    """
+    מוטציה שאינה בעץ של YFull -> {"clade": הענף הקרוב מעליה בעץ של YFull, "levels": כמה ענפים למעלה,
+    "branch": הענף שלה בעץ המאוחד}. None אם היא לא בטבלה (או שהיא כן בעץ של YFull)
+    """
+    if not bridge or not name:
+        return None
+    row = _openy_find(bridge, "snps", name.strip().upper())
+    if not row or len(row) < 4:
+        return None
+    try:
+        levels = int(row[2])
+    except ValueError:
+        return None
+    return {"clade": row[1], "levels": levels, "branch": row[3]}
+
+
+def openy_deeper(bridge, clade):
+    """תתי-הענפים שבעץ המאוחד נמצאים ישירות מתחת לענף, ואינם בעץ של YFull (רובם מהעץ של FTDNA)"""
+    if not bridge or not clade:
+        return []
+    row = _openy_find(bridge, "clades", clade.replace("*", ""))
+    return row[1].split() if row and len(row) > 1 else []
+
+
+def openy_credit():
+    """שורת הקרדיט לטבלה (מוצגת בחיפוש כשמשתמשים בה)"""
+    return T(f"Location from the merged tree of Open Y ({OPENY_SITE}) - the public trees of FTDNA, YFull and TheYTree.",
+             f"המיקום לפי העץ המאוחד של Open Y ‏({OPENY_SITE}) – העצים הציבוריים של FTDNA, YFull ו-TheYTree.")
+
+
+# שמות של מוטציות שהתגלו ונקראו ב-FTDNA (FT, FTA...FTZ, BY) - רק לפיהן מציעים לפתוח את הדף של FTDNA
+FTDNA_NAME_PATTERN = re.compile(r"^(?:FT[A-Z]?|BY)\d+$")
+
+
 # ---------------------------------------------------------------------------------------------
 # בדיקה ידנית של מיקום (לשונית "חיפוש בעץ"): האות ברפרנס (מהרצף של Y שבתוכנה, cram_assets/ref),
 # ומה יש בקובץ הפתוח במיקום הזה - גם במיקום שאין לו שם, וגם במוטציה שאינה בעץ של YFull.
@@ -3291,13 +3413,14 @@ def _y_file_lines(user, lift, pos, build, ref_letter, alt, run):
 
 
 def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=None, user=None, user_ref=None, mine="",
-                    run=None):
+                    run=None, bridge=None):
     """
     חיפוש בעץ לקו האבהי. לא משנה את התוצאה של המשתמש. מחזיר (טקסט, [(שם קישור, כתובת)], מצב);
     מצב = {"clades": [...], "snp": ...} - בשביל y_search_groups (החלק "שושלות יהודיות" בתשובה).
     t: עץ YFull. build: הרפרנס של מיקום שהוקלד. ref: הרפרנס המלא hg38 (positions / names), lift: hg38 -> hg19.
     hg19_to_hg38(pos): המרה הפוכה (רק כשמקלידים מיקום ב-hg19). user: הקובץ הפתוח (או None), user_ref: הרפרנס שלו.
     mine: הענף של המשתמש (רק כשפתוח קובץ). run(func, *args): להרצת בדיקה בקובץ (במחשב - ברקע, והחלון ממשיך להגיב)
+    bridge: טבלת הגישור של Open Y (load_openy_bridge), למוטציות שאינן בעץ של YFull. בלעדיה התשובה כמו קודם
     """
     run = run or (lambda func, *args: func(*args))
     state = {"clades": [], "snp": None}
@@ -3340,10 +3463,46 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
         canon = t.snp_aliases.get(name, name)
         if canon in snp_to_clades:
             clades, snp = list(snp_to_clades[canon]), canon.split("/")[0]
+    # מוטציה שאינה בעץ של YFull: הענף הקרוב מעליה, לפי טבלת הגישור של Open Y (רק כשלא נמצאה בעץ עצמו)
+    approx, used_openy = None, False
+    if not clades and bridge is not None:
+        for name in [q] + [n.strip().upper() for r in rows for n in str(r.get("name") or "").split(",")]:
+            approx = openy_snp(bridge, name)
+            if approx:
+                approx["name"] = name  # השם שנמצא בטבלה (כשהוקלד מיקום, או שם אחר של אותה מוטציה)
+                break
+    if approx:
+        clades, snp = [approx["clade"]], None
+        state["approx"] = dict(approx, snp=approx["name"])
+        shown_name = approx["name"] if approx["name"] != q else q
+        if shown_name != q:
+            lines.append(T(f"The mutation at this position is {shown_name}.",
+                           f"המוטציה במיקום הזה היא {shown_name}."))
+        if approx["levels"]:
+            up = T("one branch up" if approx["levels"] == 1 else f"{approx['levels']} branches up",
+                   "ענף אחד למעלה" if approx["levels"] == 1 else f"{approx['levels']} ענפים למעלה")
+            lines.append(T(f"'{shown_name}' is not on the YFull tree. On the merged tree it is branch {approx['branch']},",
+                           f"'{shown_name}' לא נמצא בעץ של YFull. בעץ המאוחד היא בענף {approx['branch']},"))
+            lines.append(T(f"and the nearest branch above it that is on the YFull tree ({up}) is:",
+                           f"והענף הקרוב מעליה שכן נמצא בעץ של YFull ({up}) הוא:"))
+        else:
+            lines.append(T(f"'{shown_name}' is not a name on the YFull tree, but its branch on the merged tree "
+                           f"({approx['branch']}) is on the YFull tree as:",
+                           f"'{shown_name}' אינו שם בעץ של YFull, אבל הענף שלו בעץ המאוחד ‏({approx['branch']}) "
+                           f"נמצא בעץ של YFull בשם:"))
     if not clades and pos38 and rows:
-        # מוטציה עם שם ומיקום, שאינה בעץ של YFull (למשל רק בעץ של FTDNA): המיקום, השינוי, ומה יש בקובץ
-        lines.insert(0, T(f"'{q}' is not on the YFull tree (it may be on the FTDNA tree).",
-                          f"'{q}' לא נמצא בעץ של YFull (ייתכן שהוא בעץ של FTDNA)."))
+        # מוטציה עם שם ומיקום, שאינה בעץ של YFull ואינה בטבלת הגישור: המיקום, השינוי, ומה יש בקובץ
+        first = [T(f"'{q}' is not on the YFull tree, and not on the merged tree of Open Y either."
+                   if bridge is not None else f"'{q}' is not on the YFull tree (it may be on the FTDNA tree).",
+                   f"'{q}' לא נמצא בעץ של YFull, וגם לא בעץ המאוחד של Open Y."
+                   if bridge is not None else f"'{q}' לא נמצא בעץ של YFull (ייתכן שהוא בעץ של FTDNA).")]
+        if FTDNA_NAME_PATTERN.match(q):
+            # המוטציה רשומה ב-YBrowse ושמה ניתן לה ב-FTDNA: ייתכן שהיא כבר בעץ שלהם, והמשתמש יראה זאת בדפדפן
+            first.append(T("Its name was given by FTDNA, so it may already be on their tree, which is newer than the "
+                           "merged tree. You can open the page and see.",
+                           "את שמה נתנו ב-FTDNA, ולכן ייתכן שהיא כבר בעץ שלהם, שמעודכן יותר מהעץ המאוחד. "
+                           "אפשר לפתוח את הדף ולראות."))
+        lines[:0] = first
         lines += _y_file_lines(user, lift, pos38, "hg38", rows[0].get("ref"), rows[0].get("alt"), run)
         state["snp"] = q  # אשכול כוהנים שמוגדר רק ב-FTDNA לפי ה-SNP הזה
         return "\n".join(lines), ([(T("Open in FTDNA Discover", "פתח ב־FTDNA Discover"),
@@ -3380,6 +3539,15 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
         if age:
             lines.append(T(f"Formed about {age.formed:,} years ago; common ancestor about {age.most_recent_common_ancestor:,} years ago",
                            f"נוצר לפני כ־{age.formed:,} שנה; אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
+        # העץ של FTDNA מפצל ענפים עמוק יותר מהעץ של YFull: מה יש מתחת לענף הזה בעץ המאוחד (שורת מידע בלבד)
+        below = openy_deeper(bridge, clade) if bridge is not None else []
+        if below:
+            used_openy = True
+            shown_below = ", ".join(below[:4]) + (" ..." if len(below) > 4 else "")
+            lines.append(T(f"Below it, the merged tree has {len(below)} sub-branch(es) that the YFull tree does not "
+                           f"have (mostly from FTDNA): {shown_below}",
+                           f"מתחתיו יש בעץ המאוחד {len(below)} תתי-ענפים שאינם בעץ של YFull (רובם מהעץ של FTDNA): "
+                           f"{shown_below}"))
         lines.append(T(f"▸ Path in the tree ({len(path) - 1} branches, top to bottom)",
                        f"▸ המסלול בעץ ({len(path) - 1} ענפים, מלמעלה למטה)"))
         lines += [f"  › {node}" for node in path[1:]]
@@ -3411,7 +3579,22 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
                    T(f"{c} is on another branch of the tree, not on the line of your branch ({mine}).",
                      f"{c} נמצא בענף אחר של העץ, לא בקו של הענף שלך ({mine})."))
             lines.append(T("Link to your branch: ", "הקשר לענף שלך: ") + rel)
+    if approx:
+        lines.append("")
+        lines.append(T("This location is approximate: the mutation itself is not on the YFull tree, and what is shown "
+                       "is the nearest branch above it. A Jewish group is reported only when that branch is already "
+                       "inside it.",
+                       "המיקום הזה משוער: המוטציה עצמה אינה בעץ של YFull, ומה שמוצג הוא הענף הקרוב מעליה. "
+                       "קבוצה יהודית מדווחת רק כאשר הענף הזה כבר נמצא בתוכה."))
+    if approx or used_openy:
+        lines.append(openy_credit())
     return "\n".join(lines), links, state
+
+
+def _kl_by_snp(kl_rows, snp):
+    """אשכולות כוהנים / לוויים שמוגדרים בעץ של FTDNA לפי המוטציה הזו"""
+    snp = (snp or "").strip().upper()
+    return [r for r in (kl_rows or []) if snp and (r.get("ftdna") or "").split("-")[-1].upper() == snp]
 
 
 def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
@@ -3423,7 +3606,7 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
     lines, links = [], []
     snp = (state or {}).get("snp")
     if snp:  # מוטציה שאינה בעץ של YFull: אשכול כוהנים שמוגדר ב-FTDNA לפיה
-        rows = [r for r in (kl_rows or []) if (r.get("ftdna") or "").split("-")[-1].upper() == snp]
+        rows = _kl_by_snp(kl_rows, snp)
         if rows:
             lines += [T("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
                         "✓ המוטציה הזו מגדירה אשכול של כוהנים / לוויים (בעץ של FTDNA):"),
@@ -3432,6 +3615,17 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
         return lines, links
     if t is None or not clades:
         return [], []
+    approx, own_ids = (state or {}).get("approx"), set()
+    if approx:
+        # המוטציה עצמה אינה בעץ של YFull. קודם כל: אולי היא עצמה מגדירה אשכול כוהנים בעץ של FTDNA
+        own = _kl_by_snp(kl_rows, approx["snp"])
+        own_ids = {r.get("id") for r in own}
+        if own:
+            lines += [T("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
+                        "✓ המוטציה הזו מגדירה אשכול של כוהנים / לוויים (בעץ של FTDNA):"),
+                      "   " + ", ".join(kl_name(r) for r in own)]
+            links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
+    start = len(lines)
     for i, clade in enumerate(clades[:3]):
         if len(clades) > 1:
             lines.append(clade + ":")
@@ -3452,11 +3646,16 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
         kl = kl_match(clade, kl_rows or [], t)
         if kl:
             kstate = kl[0][0]
-            rows = [r for s, r in kl if s == kstate]
+            rows = [r for s, r in kl if s == kstate and r.get("id") not in own_ids]  # בלי אשכול שכבר נאמר למעלה
+        if kl and rows:
             lines.append({"in": T("✓ This branch is inside a Kohen / Levite branch:", "✓ הענף הזה נמצא בתוך ענף של כוהנים / לוויים:"),
                           "maybe": T("? This branch may belong to a Kohen / Levite branch:", "? ייתכן שהענף הזה שייך לענף של כוהנים / לוויים:"),
                           "above": T("Below this branch there is a Kohen / Levite branch:", "מתחת לענף הזה יש ענף של כוהנים / לוויים:")}[kstate])
             lines.append("   " + ", ".join(kl_name(r) for r in rows))
             if i == 0:
                 links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
+    if approx and len(lines) > start:
+        # ענף שנמצא בתוך קבוצה - גם מה שמתחתיו בתוכה. אבל כשהקבוצה מתחת לענף אי אפשר לדעת, ולכן זה רק "מתחת"
+        lines.insert(start, T(f"According to the nearest branch above {approx['snp']} on the YFull tree ({approx['clade']}):",
+                              f"לפי הענף הקרוב מעל {approx['snp']} בעץ של YFull ‏({approx['clade']}):"))
     return lines, links

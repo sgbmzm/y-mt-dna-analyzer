@@ -162,6 +162,7 @@ def get_required_files():
 
     # כל המשתנים הללו יהפכו לגלובליים לכל התוכנה ויוגדרו בפונקצייה זו
     global is_required_files_exist, ab_groups_snp_path, snps_hg38_path, Msnps_hg19_path, yda_tree_path, yda_tree_version, yfull_tree_data
+    global openy_bridge_path
 
     # מחפשים את הקבצים בתיקיית הנתונים של התוכנה ואחר כך בתיקייה שממנה רצה התוכנה
     paths = find_required_files()
@@ -178,6 +179,7 @@ def get_required_files():
     ab_groups_snp_path = paths.get("ab_groups_snp_path")
     snps_hg38_path = paths.get("snps_hg38_path")
     Msnps_hg19_path = paths.get("Msnps_hg19_path")
+    openy_bridge_path = paths.get("openy_bridge_path")
     yda_tree_path = paths.get("yda_tree_path")
     yda_tree_version = paths.get("yda_tree_version")
 
@@ -212,13 +214,13 @@ def get_required_files():
 # הנתיבים הנוכחיים לקבצים הדרושים במבנה שפונקציות הליבה מקבלות
 def current_paths():
     return {"ab_groups_snp_path": ab_groups_snp_path, "snps_hg38_path": snps_hg38_path, "Msnps_hg19_path": Msnps_hg19_path,
-            "yda_tree_path": yda_tree_path, "yda_tree_version": yda_tree_version}
+            "yda_tree_path": yda_tree_path, "yda_tree_version": yda_tree_version, "openy_bridge_path": openy_bridge_path}
 
 ####################################################################################################
                 # משתנים גלובליים עבור התוכנה
 ##########################################################################################################
 
-ab_groups_snp_path = snps_hg38_path = Msnps_hg19_path = yda_tree_path = yda_tree_version = None
+ab_groups_snp_path = snps_hg38_path = Msnps_hg19_path = yda_tree_path = yda_tree_version = openy_bridge_path = None
 yfull_tree_data = None
 tree_loading = False  # העץ נטען עכשיו (החלון ממשיך להגיב, ואפשר כבר ללחוץ על "פתח קובץ")
 
@@ -999,7 +1001,8 @@ def search_lookup(query, build="hg38"):
         yfull_tree_data, query, build, ref=ref, lift=_search_ref.get("lift"), hg19_to_hg38=_hg19_to_hg38,
         user=last_user_data if has_file else None,
         user_ref=current_reference if (user_loaded and reference_loaded) else None,
-        mine=(last_home.get("name") or "") if (user_loaded and last_dna_file) else "", run=_ui_run)
+        mine=(last_home.get("name") or "") if (user_loaded and last_dna_file) else "", run=_ui_run,
+        bridge=_core.load_openy_bridge(openy_bridge_path))
     _last_search.clear()
     _last_search.update(state)
     return text, links
