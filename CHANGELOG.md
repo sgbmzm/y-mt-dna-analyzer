@@ -24,7 +24,7 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - When a branch that was found on the YFull tree is split deeper on the merged tree, an information line says how many
   sub-branches are below it that YFull does not have (mostly from FTDNA). The result itself does not change.
 - A mutation that is on neither tree, and whose name was given by FTDNA (FT.../BY...), gets a line saying that it may
-  already be on FTDNA's own tree, with the link to open that page in the browser.
+  already be on FTDNA's own tree, with a link that opens the FTDNA Discover site in the browser.
 - The table is optional: without it the Y search answers exactly as before.
 - Results did not change (`tests/results_check.py`): the change is only in the "Search the tree" tab.
 

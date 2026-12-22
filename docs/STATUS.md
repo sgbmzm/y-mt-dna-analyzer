@@ -101,9 +101,8 @@
   in the `required_large_files` release like the trees. It is NOT in git (`.gitignore`).
 - Open Y's own terms: non-commercial use, with credit to the project and the site, and the author asks to be told.
   Open Y also writes that FTDNA, YFull, TheYTree and YBrowse keep all rights to their data, and that FTDNA's JSON link
-  is not published until it is clear how FTDNA wants it circulated. Decided with the user: credit in About and README,
-  no automatic access from the program to FTDNA's site. Still to do: write to Michael Cooley (ysnp.info), and consider
-  asking FTDNA itself whether a user-clicked single request to their public Discover data would be allowed.
+  is not published until it is clear how FTDNA wants it circulated. Credit is given in About and README, and the program
+  does not access FTDNA's site automatically. The user decided not to write to anyone about it (2026-12-22).
 - Still open: the information line about deeper FTDNA sub-branches is only in "Search the tree"; it could also be added
   to the main result of a DNA file.
 

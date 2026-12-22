@@ -3440,6 +3440,10 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
         pos38 = ((int(q) if build == "hg38" else (hg19_to_hg38(int(q)) if hg19_to_hg38 else None)) if q.isdigit()
                  else ref.names.get(q))
         rows = [r for r in (ref.positions.get(pos38) or []) if isinstance(r, dict)] if pos38 else []
+        # הוקלד שם: רק שמות של אותו שינוי בדיוק (באותו מיקום ייתכן גם שינוי אחר, והוא מוטציה אחרת)
+        typed = next((r for r in rows if q in str(r.get("name") or "").upper().split(",")), None)
+        if typed and not q.isdigit():
+            rows = [typed] + [r for r in rows if r is not typed and (r.get("ref"), r.get("alt")) == (typed.get("ref"), typed.get("alt"))]
     lines = []
     if pos38:
         hit = lift.convert(pos38) if lift else None
@@ -3499,15 +3503,14 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
         if FTDNA_NAME_PATTERN.match(q):
             # המוטציה רשומה ב-YBrowse ושמה ניתן לה ב-FTDNA: ייתכן שהיא כבר בעץ שלהם, והמשתמש יראה זאת בדפדפן
             first.append(T("Its name was given by FTDNA, so it may already be on their tree, which is newer than the "
-                           "merged tree. You can open the page and see.",
+                           "merged tree. You can open their site and search for it there.",
                            "את שמה נתנו ב-FTDNA, ולכן ייתכן שהיא כבר בעץ שלהם, שמעודכן יותר מהעץ המאוחד. "
-                           "אפשר לפתוח את הדף ולראות."))
+                           "אפשר לפתוח את האתר שלהם ולחפש אותה שם."))
         lines[:0] = first
         lines += _y_file_lines(user, lift, pos38, "hg38", rows[0].get("ref"), rows[0].get("alt"), run)
         state["snp"] = q  # אשכול כוהנים שמוגדר רק ב-FTDNA לפי ה-SNP הזה
-        return "\n".join(lines), ([(T("Open in FTDNA Discover", "פתח ב־FTDNA Discover"),
-                                    f"https://discover.familytreedna.com/y-dna/{q[:1].upper()}-{q}/tree/")]
-                                  if q[:1].isalpha() else []), state
+        # כתובת של ענף דורשת את אות ההפלוגרופ, והיא לא ידועה כאן - לכן נפתח דף החיפוש הראשי
+        return "\n".join(lines), [(T("Open FTDNA Discover", "פתח את FTDNA Discover"), "https://discover.familytreedna.com/")], state
     if not clades:
         return T(f"'{q}' was not found in the YFull tree. Type a SNP name (for example Y3088), a position, or a branch "
                  "(for example J-FT245638).",
@@ -3544,16 +3547,17 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
         if below:
             used_openy = True
             shown_below = ", ".join(below[:4]) + (" ..." if len(below) > 4 else "")
-            lines.append(T(f"Below it, the merged tree has {len(below)} sub-branch(es) that the YFull tree does not "
+            lines.append(T(f"Below it, the merged tree has {len(below)} direct sub-branch(es) that the YFull tree does not "
                            f"have (mostly from FTDNA): {shown_below}",
-                           f"מתחתיו יש בעץ המאוחד {len(below)} תתי-ענפים שאינם בעץ של YFull (רובם מהעץ של FTDNA): "
+                           f"מתחתיו יש בעץ המאוחד {len(below)} תתי־ענפים ישירים שאינם בעץ של YFull (רובם מהעץ של FTDNA): "
                            f"{shown_below}"))
         lines.append(T(f"▸ Path in the tree ({len(path) - 1} branches, top to bottom)",
                        f"▸ המסלול בעץ ({len(path) - 1} ענפים, מלמעלה למטה)"))
         lines += [f"  › {node}" for node in path[1:]]
         if i == 0:
             links[:0] = [(T("Open in YFull", "פתח ב־YFull"), f"https://www.yfull.com/tree/{clade}/"),
-                         (T("Open in FTDNA Discover", "פתח ב־FTDNA Discover"), f"https://discover.familytreedna.com/y-dna/{clade}/tree/")]
+                         (T("Open in FTDNA Discover", "פתח ב־FTDNA Discover"),
+                          f"https://discover.familytreedna.com/y-dna/{approx['branch'] if approx else clade}/tree/")]
     if user is not None and user_ref is not None:  # יש קובץ: מה יש בו
         names = [q] + (t.snp_aliases.get(snp, snp).split("/") if snp else [])
         user_row = next((u for u in (lookup_snp(n, user_ref.positions, user_ref.names, user.user_snps_dict, True)[1]
