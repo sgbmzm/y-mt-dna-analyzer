@@ -3429,8 +3429,9 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
         return T("The Y-DNA tree is not loaded yet.", "העץ של Y-DNA עדיין לא נטען."), [], state
     # שם של ענף כמו שכותבים אותו ב-FTDNA (J-FTF8525, J1-ZS222), שאינו שם של ענף ב-YFull: מחפשים את המוטציה שעל שמה הוא נקרא
     branch_name = re.match(r"^[A-Z][0-9A-Z]{0,14}-([A-Z]+[0-9][0-9A-Z.]*)$", q)
+    typed_branch = ""
     if branch_name and q not in t.graph:
-        q = branch_name.group(1)
+        typed_branch, q = q, branch_name.group(1)
     snp_to_clades = _snp_to_clades_cache.get(id(t))
     if snp_to_clades is None:
         snp_to_clades = {}
@@ -3479,6 +3480,18 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
             if approx:
                 approx["name"] = name  # השם שנמצא בטבלה (כשהוקלד מיקום, או שם אחר של אותה מוטציה)
                 break
+    # הוקלד שם ענף עם אות הפלוגרופ שאינה מתאימה למוטציה (R-FTF8525 במקום J-FTF8525): לא מתקנים בשקט, אלא שואלים.
+    # הקישור "search:..." הוא כפתור שמחפש את השם המוצע (לא כתובת באינטרנט)
+    found_in = [approx["branch"]] if approx else clades
+    if typed_branch and found_in and not any(c[:1] == typed_branch[:1] for c in found_in):
+        meant = f"{found_in[0][:1]}-{q}"
+        return "\n".join([
+            T("? The haplogroup letter is probably a typing mistake.", "? כנראה נפלה טעות באות של ההפלוגרופ."),
+            T(f"You typed {typed_branch}, but the mutation {q} is on branch {', '.join(found_in[:3])}.",
+              f"הקלדת {typed_branch}, אבל המוטציה {q} נמצאת בענף {', '.join(found_in[:3])}."),
+            T(f"Did you mean {meant}? If so, click the button. If not, check the name and type it again.",
+              f"האם התכוונת אל {meant}? אם כן, לחץ על הכפתור. אם לא, בדוק את השם והקלד שוב.")]), \
+            [(T(f"Yes, search {meant}", f"כן, חפש {meant}"), f"search:{meant}")], state
     if approx:
         clades, snp = [approx["clade"]], None
         state["approx"] = dict(approx, snp=approx["name"])
@@ -3490,7 +3503,7 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
             up = T("one branch up" if approx["levels"] == 1 else f"{approx['levels']} branches up",
                    "ענף אחד למעלה" if approx["levels"] == 1 else f"{approx['levels']} ענפים למעלה")
             lines.append(T(f"'{shown_name}' is not on the YFull tree. On the merged tree it is branch {approx['branch']},",
-                           f"'{shown_name}' לא נמצא בעץ של YFull. בעץ המאוחד היא בענף {approx['branch']},"))
+                           f"המוטציה {shown_name} אינה בעץ של YFull. בעץ המאוחד היא בענף {approx['branch']},"))
             lines.append(T(f"and the nearest branch above it that is on the YFull tree ({up}) is:",
                            f"והענף הקרוב מעליה שכן נמצא בעץ של YFull ({up}) הוא:"))
         else:
@@ -3617,7 +3630,7 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
         rows = _kl_by_snp(kl_rows, snp)
         if rows:
             lines += [T("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
-                        "✓ המוטציה הזו מגדירה אשכול של כוהנים / לוויים (בעץ של FTDNA):"),
+                        "✓ לפי העץ של FTDNA, המוטציה הזו מגדירה אשכול של כוהנים / לוויים:"),
                       "   " + ", ".join(kl_name(r) for r in rows)]
             links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
         return lines, links
@@ -3630,7 +3643,7 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
         own_ids = {r.get("id") for r in own}
         if own:
             lines += [T("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
-                        "✓ המוטציה הזו מגדירה אשכול של כוהנים / לוויים (בעץ של FTDNA):"),
+                        "✓ לפי העץ של FTDNA, המוטציה הזו מגדירה אשכול של כוהנים / לוויים:"),
                       "   " + ", ".join(kl_name(r) for r in own)]
             links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
     start = len(lines)

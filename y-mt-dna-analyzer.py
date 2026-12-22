@@ -934,7 +934,14 @@ def main(keep=None):
                 if url in seen:  # אותו קישור פעם אחת בלבד
                     continue
                 seen.add(url)
-                tk.Button(links, text=label, command=lambda u=url: webbrowser.open_new(u)).pack(side=side, padx=4)
+                # "search:..." - הצעה לחפש שם אחר (למשל כשנראה שנפלה טעות באות), ולא כתובת באינטרנט
+                action = (lambda u=url: search_for(u[7:])) if url.startswith("search:") else (lambda u=url: webbrowser.open_new(u))
+                tk.Button(links, text=label, command=action).pack(side=side, padx=4)
+
+        def search_for(name):
+            entry.delete(0, "end")
+            entry.insert(0, name)
+            search()
 
         tk.Button(row2, text=L("Search", "חפש"), command=search, **{**ui_style.PRIMARY_BUTTON, "font": ui_style.BODY_BOLD,
                                                                    "pady": 3}).pack(side=side, padx=4)

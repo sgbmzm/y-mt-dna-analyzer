@@ -1613,6 +1613,7 @@ class MainActivity : Activity() {
                 }
             }
             searchButton.setOnClickListener { doSearch() }
+            searchFor = { name -> edit.setText(name); doSearch() }
             edit.setOnEditorActionListener { _, _, _ -> doSearch(); true }
             if (lastText.isNotEmpty() && query.isEmpty()) render(result, linksRow)
             AlertDialog.Builder(this@MainActivity).setTitle(t("Search the tree", "חיפוש בעץ"))
@@ -1620,6 +1621,9 @@ class MainActivity : Activity() {
                 .setPositiveButton(t("Close", "סגור"), null).show()
             if (query.isNotEmpty()) doSearch()
         }
+
+        /** חיפוש של שם מוצע (הכפתור "כן, חפש ...") - נקבע כשהמסך נפתח */
+        private var searchFor: ((String) -> Unit)? = null
 
         /** הטקסט בצבעים כמו במחשב. המסלול בעץ מקופל - לחיצה על "▸" פותחת / סוגרת */
         private fun render(view: TextView, linksRow: LinearLayout) {
@@ -1651,7 +1655,11 @@ class MainActivity : Activity() {
             linksRow.removeAllViews()
             for (k in 0 until lastLinks.length()) {
                 val l = lastLinks.getJSONArray(k)
-                linksRow.addView(button(l.getString(0)) { openUrl(l.getString(1)) })
+                val url = l.getString(1)
+                // "search:..." - הצעה לחפש שם אחר (למשל כשנראה שנפלה טעות באות), ולא כתובת באינטרנט
+                linksRow.addView(button(l.getString(0)) {
+                    if (url.startsWith("search:")) searchFor?.invoke(url.removePrefix("search:")) else openUrl(url)
+                })
             }
         }
     }

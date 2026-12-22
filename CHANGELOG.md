@@ -26,7 +26,8 @@ The current state of the project and the open items: `docs/STATUS.md`.
 - A mutation that is on neither tree, and whose name was given by FTDNA (FT.../BY...), gets a line saying that it may
   already be on FTDNA's own tree, with a link that opens the FTDNA Discover site in the browser.
 - The Y search also accepts a branch name as FTDNA writes it (J-FTF8525, J1-ZS222): it is searched by its mutation.
-  Before, only the mutation name alone (FTF8525, ZS222) was found.
+  Before, only the mutation name alone (FTF8525, ZS222) was found. When the haplogroup letter does not fit the mutation
+  (R-FTF8525), the answer says it is probably a typing mistake and asks, with a button that searches the right name.
 - The table is optional: without it the Y search answers exactly as before.
 - Results did not change (`tests/results_check.py`): the change is only in the "Search the tree" tab.
 
