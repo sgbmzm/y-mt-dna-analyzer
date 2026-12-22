@@ -69,6 +69,8 @@
 - 2026-12-02: אפליקציית האנדרואיד נבדקה באמולטור (`test_android.yml`) עם תוצאת ה-Y החדשה - עובדת.
 
 ## פתוח
+- **קטן, נראה בצילומים של 1.3.0 (ראה קלוד, לא חדש בגרסה זו):** במק הכיתוב הלבן על הכפתור "פתח קובץ דנ״א" כמעט לא נראה (מק
+  מתעלם מצבע הרקע של הכפתור); באנדרואיד במסך צר הכיתוב `hg19` בחיפוש נשבר לשתי שורות.
 - **אחרי 1.2.3 (2026-12-08):** לנסות בטלפון אמיתי: הקלדת טווחים במוטציות mtDNA, וכפתור "ביטול" בטעינת CRAM / הורדה מ-EBI (לא צולמו באמולטור).
   פתוח מ-`to_do.txt`: "בעיה ברפרנס לאבותינו 5 Y14891" - לא נבדק עדיין.
   מחשב, ווריאנטים של Y שהוקלדו: בלשונית "שושלות יהודיות" ענפי הכוהנים והלוויים כותבים "עוד אין תוצאה בקו האבהי"
@@ -92,7 +94,7 @@
 - **tk_hebrew_fix** (מאגר נפרד): רעיון לא מפורסם - לזרז את `line_fits` בבדיקת גבולות בבתים לפני החישוב המלא.
   לא נחוץ כרגע (התוכנה כבר לא קוראת לו על כל מילה); אם עושים - גרסה 0.5.3 לפי הכללים של המאגר ההוא.
 
-## Open Y bridge (mutations that are not on the YFull tree) - done, not released yet
+## Open Y bridge (mutations that are not on the YFull tree) - released in 1.3.0
 - Measured on the data: of the 46,234 mutations whose FTDNA branch is named after them and that are missing from YFull,
   the merged tree of Open Y covers 45,138 (97.6%); YBrowse's own branch column covers only about 11%, so it was not used.
   Hiding a known branch and asking for its parent gave the right answer in about 98% of 38,630 checks (about 1.7% wrong),
@@ -107,7 +109,7 @@
 - Still open: the information line about deeper FTDNA sub-branches is only in "Search the tree"; it could also be added
   to the main result of a DNA file.
 
-## מקלדת עברית והדבקה של טקסט ענק (22/12/2026) - במאגר, עוד לא בגרסה רשמית
+## מקלדת עברית והדבקה של טקסט ענק (22/12/2026) - יצא בגרסה 1.3.0
 **בקשת המשתמש:** שאי אפשר יהיה להדביק בטעות טקסט של מאות עמודים ולתקוע את התוכנה; ושהקיצורים יעבדו גם במקלדת עברית.
 
 - **מקלדת עברית:** `htk.fix_shortcuts(root)` מיד אחרי יצירת החלון ב-`main()` (לא ב-`hebrew_ui.install()`, שרץ לפני שיש
@@ -122,7 +124,8 @@
 
 **מדידות של קלוד (לינוקס, Tk 8.6):** חלון טקסט עם מיליון תווים קפא 42 שניות אחרי הקלדת תו אחד; עם 100,000 - 0.4 שנייה.
 רצף mtDNA מלא: כ-60 שניות של חישוב, שקודם רצו בחלון עצמו; עכשיו הקפיאה הארוכה ביותר בדרך הייתה 2 שניות.
-**בדיקה:** `tests/paste_limit_test.py` (רץ גם בבנייה של ווינדוס). קוד ה-Kotlin הודר בלי שגיאות, אבל **לא נבדק עוד במכשיר או באמולטור**.
+**בדיקה:** `tests/paste_limit_test.py` (רץ גם בבנייה של ווינדוס). באנדרואיד: `test_android.yml` מדביק הדבקה
+אמיתית בכל ארבעת השדות (קצרה מתקבלת, ארוכה מדי נדחית) ונכשל אם אחד מהם לא עבר.
 
 **פתוח:** לזרז את היישור של רצף מודבק מלא (`align_semiglobal` - זמן וזיכרון לפי ריבוע האורך, כ-280MB לרצף מלא). קובץ FASTA מלא
 הולך בדרך אחרת ומהירה (`process_fasta`). לא שונה עכשיו, כי שינוי בשיטה עלול לשנות תוצאות וצריך השוואה.
@@ -130,6 +133,12 @@
 ## Done
 - 1.2.0 (2026-12-06): first public version - Windows, Linux, Mac. 1.2.1: Android (Jewish lineages tab, mtDNA search).
   1.2.2: "My results" without the Jewish lineages button.
+- **1.3.0 (2026-12-22):** mutations that are not on the YFull tree, shortcuts with a Hebrew keyboard, huge pastes refused.
+  Released for all systems at the user's request, from commit `45f1cda`. Checks by Claude before the release: Android
+  emulator (run 51014911481: file, SNPs, mutations, Jewish lineages, search incl. J-FTF8525, pasting into the 4 fields),
+  Windows screenshots (51014920082), Mac (51014915634), results unchanged, parity. Not checked on a real phone.
+  The Mac part of the official build failed twice only because GitHub had no free Mac runner, and passed the third time; it was re-run alone
+  with "Re-run failed jobs" (the same commit; the other files are not touched).
 - 1.2.3 (2026-12-08): Android at the level of the computer version (tasks 1-9 below, fixes list 1-8), "Type Y-DNA SNPs"
   on the computer, the Y search in the shared code, the computer / Android parity check (`docs/PARITY.md`).
   Released for all systems; merged to `main` (2026-12-08), the working branch deleted.
