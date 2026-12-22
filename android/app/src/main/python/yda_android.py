@@ -145,7 +145,7 @@ def _kohen(lang, name, user):
                              "מתחת לענף שלך יש ענף של כוהנים / לוויים – הקובץ לא מגיע מספיק עמוק כדי לדעת:")}[state]
     details = "\n".join((r.get("where") or "") + (f"  ·  TMRCA ~{r['tmrca']}" if r.get("tmrca") else "") for r in rows)
     return {"state": {"in": "in", "maybe": "maybe", "above": "unknown"}[state], "headline": headline,
-            "ids": ", ".join(m.kl_name(r) for r in rows), "details": details}
+            "ids": "\n".join(m.kl_name(r) for r in rows), "details": details}
 
 
 def _run_clades(lang, snp_string, run_for_user):

@@ -3048,7 +3048,42 @@ def kl_name(row):
     if kind == "levi":
         return T(f"Levite branch ({row.get('ab') or row['clade']})", f"ענף לוויים ({row.get('ab') or row['clade']})")
     name = row.get("ftdna") if row.get("approx") else row["clade"]
-    return T(f"Provisional Kohen cluster ({name})", f"אשכול כוהנים זמני ({name})")
+    # סעיף 11b באתר: יש בענף כוהנים, אבל הוא עדיין לא הוגדר שם כענף כוהנים (בעיקר בגלל מיעוט נדגמים)
+    return T(f"{name} - a branch with Kohanim, not yet defined as a Kohen branch",
+             f"{name} – ענף שיש בו כוהנים, אבל עדיין לא הוגדר כענף כוהנים")
+
+
+def kl_search_lines(relation, rows):
+    """
+    שורות על ענפי כוהנים / לוויים בתשובת "חיפוש בעץ". כל המידע הזה הוא מהאתר "לבית אבותם", וכך נאמר בכותרת.
+    relation: "defines" (המוטציה שחיפשו מגדירה את הענף), "in", "maybe", "above",
+    "is" (חיפשו את הענף עצמו, והוא עדיין לא מוגדר באתר)
+    """
+    if not rows:
+        return []
+    if relation == "defines" and all(r.get("status") == "confirmed" for r in rows):
+        head = T("✓ According to the Leveitavotam site, this mutation defines a Kohen / Levite branch:",
+                 "✓ לפי האתר 'לבית אבותם', המוטציה הזו מגדירה ענף של כוהנים / לוויים:")
+    else:
+        head = {"defines": T("? According to the Leveitavotam site, this mutation defines this branch:",
+                             "? לפי האתר 'לבית אבותם', המוטציה הזו מגדירה את הענף הבא:"),
+                "in": T("✓ According to the Leveitavotam site, this branch is inside a Kohen / Levite branch:",
+                        "✓ לפי האתר 'לבית אבותם', הענף הזה נמצא בתוך ענף של כוהנים / לוויים:"),
+                "maybe": T("? According to the Leveitavotam site, this branch may belong to:",
+                           "? לפי האתר 'לבית אבותם', ייתכן שהענף הזה שייך לענף הבא:"),
+                "is": T("? According to the Leveitavotam site, this is:", "? לפי האתר 'לבית אבותם', זהו:"),
+                "above": T("According to the Leveitavotam site, below this branch there is:",
+                           "לפי האתר 'לבית אבותם', מתחת לענף הזה נמצא:")}[relation]
+    lines = [head]
+    for r in rows:
+        lines.append("   " + kl_name(r))
+        if len(rows) <= 3:  # הגיל והתפוצה לפי האתר (כשיש הרבה ענפים - רק השמות)
+            if r.get("tmrca"):
+                lines.append(T(f"   Its common ancestor according to the site: about {r['tmrca']} years ago",
+                               f"   האב המשותף שלו לפי האתר: לפני כ־{r['tmrca']} שנה"))
+            if r.get("where"):
+                lines.append(T("   Where, according to the site: ", "   תפוצה לפי האתר: ") + r["where"])
+    return lines
 
 
 def kl_text(matches):
@@ -3637,9 +3672,7 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
     if snp:  # מוטציה שאינה בעץ של YFull: אשכול כוהנים שמוגדר ב-FTDNA לפיה
         rows = _kl_by_snp(kl_rows, snp)
         if rows:
-            lines += [T("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
-                        "✓ לפי העץ של FTDNA, המוטציה הזו מגדירה אשכול של כוהנים / לוויים:"),
-                      "   " + ", ".join(kl_name(r) for r in rows)]
+            lines += kl_search_lines("defines", rows)
             links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
         return lines, links
     if t is None or not clades:
@@ -3650,11 +3683,7 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
         own = _kl_by_snp(kl_rows, approx["snp"])
         own_ids = {r.get("id") for r in own}
         if own:
-            lines += [T("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
-                        "✓ לפי העץ של FTDNA, המוטציה הזו מגדירה אשכול של כוהנים / לוויים:"),
-                      "   " + ", ".join(kl_name(r) for r in own)]
-            lines += [T(f"   Common ancestor of the cluster: about {r['tmrca']} years ago (according to Leveitavotam)",
-                        f"   אב משותף של האשכול: לפני כ־{r['tmrca']} שנה, לפי 'לבית אבותם'") for r in own if r.get("tmrca")]
+            lines += kl_search_lines("defines", own)
             links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
     start = len(lines)
     for i, clade in enumerate(clades[:3]):
@@ -3679,10 +3708,9 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
             kstate = kl[0][0]
             rows = [r for s, r in kl if s == kstate and r.get("id") not in own_ids]  # בלי אשכול שכבר נאמר למעלה
         if kl and rows:
-            lines.append({"in": T("✓ This branch is inside a Kohen / Levite branch:", "✓ הענף הזה נמצא בתוך ענף של כוהנים / לוויים:"),
-                          "maybe": T("? This branch may belong to a Kohen / Levite branch:", "? ייתכן שהענף הזה שייך לענף של כוהנים / לוויים:"),
-                          "above": T("Below this branch there is a Kohen / Levite branch:", "מתחת לענף הזה יש ענף של כוהנים / לוויים:")}[kstate])
-            lines.append("   " + ", ".join(kl_name(r) for r in rows))
+            if kstate == "maybe" and all(r["clade"] == clade and not r.get("approx") and not r.get("below") for r in rows):
+                kstate = "is"
+            lines += kl_search_lines(kstate, rows)
             if i == 0:
                 links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
     if approx and len(lines) > start:

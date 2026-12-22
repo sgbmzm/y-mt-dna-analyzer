@@ -788,7 +788,7 @@ def kohen_info():
         return None
     state = last_kl[0][0]
     rows = [r for s, r in last_kl if s == state]
-    ids = ", ".join(_core.kl_name(r) for r in rows)
+    ids = "\n".join(_core.kl_name(r) for r in rows)
     headline = {"in": L("Your branch is inside a Kohen / Levite branch:", "הענף שלך נמצא בתוך ענף של כוהנים / לוויים:"),
                 "maybe": L("Your branch may belong to a Kohen / Levite branch:", "ייתכן שהענף שלך שייך לענף של כוהנים / לוויים:"),
                 "above": L("Below your branch there is a Kohen / Levite branch - your file does not reach deep enough to tell:",
