@@ -696,6 +696,7 @@ def typed_snps(on_typed=None):
         "ווריאנטים חיוביים, מופרדים בפסיקים או ברווחים, לדוגמה:  M172, L24, Z435\n"
         "מינוס מסמן ווריאנט שלילי (למשל L25-). הענף נמצא בעץ של YFull.")).pack(padx=10, pady=5)
     box = tk.Text(win, width=80, height=6, wrap="word")
+    hebrew_ui.limit_paste(box, "snps", he)
     box.pack(padx=10, pady=5)
     box.focus_set()
 

@@ -1,6 +1,6 @@
 # מצב הפרויקט - y-mt-dna-analyzer
 
-עודכן: 2026-12-08. קובץ זה מתאר איפה הפרויקט עומד ומה עוד פתוח, כדי שמי שממשיך (אדם או בינה מלאכותית) לא יתחיל מאפס.
+עודכן: 2026-12-22. קובץ זה מתאר איפה הפרויקט עומד ומה עוד פתוח, כדי שמי שממשיך (אדם או בינה מלאכותית) לא יתחיל מאפס.
 רשימת השינויים לפי גרסה: `CHANGELOG.md`.
 
 ## המאגר
@@ -30,8 +30,9 @@
 - `freeze_log.py` - יומן האטות: כשהחלון לא מגיב יותר מ-2 שניות נרשם לקובץ `freeze_log.txt` (בתיקיית הנתונים)
   כמה זמן ובאיזה חלק של התוכנה. נפתח מ"קבצים נפרדים..." -> "יומן האטות". **כך מאתרים קפיאות אצל המשתמש** -
   לא לנחש, לבקש ממנו את היומן.
-- `hebrew_ui.py` - עברית בכל החלונות, דרך החבילה `tk-hebrew-fix` (PyPI, `>=0.5.2`, בלי גבול עליון).
+- `hebrew_ui.py` - עברית בכל החלונות, דרך החבילה `tk-hebrew-fix` (PyPI, `>=0.8`, בלי גבול עליון).
   הכללים של החבילה (לא לשבור שום דבר שעבד; גופנים בווינדוס) נמצאים במאגר `sgbmzm/tk_hebrew_fix`.
+- `input_limits.py` - גבולות האורך של שדות ההקלדה וההדבקה (משותף למחשב ולאנדרואיד).
 - `android/` - אפליקציית אנדרואיד (Kotlin + Chaquopy) שמשתמשת באותם `yda_core.py` / `mtda_core.py`.
 
 ## החלטות חשובות (שלא יבוטלו בטעות)
@@ -106,13 +107,25 @@
 - Still open: the information line about deeper FTDNA sub-branches is only in "Search the tree"; it could also be added
   to the main result of a DNA file.
 
-## Waiting for tk_hebrew_fix 0.8.0 (keyboard shortcuts with a Hebrew keyboard)
-- With a Hebrew keyboard, Ctrl+V (and Ctrl+C / Ctrl+X / Ctrl+A) do nothing in this program - Tk goes by the letter the key
-  gave ("ה"), not by the physical key. New in tk_hebrew_fix 0.8.0: `fix_shortcuts(root)`, tested and working on the user's
-  Windows machine, but **0.8.0 is not published to PyPI yet** (and 0.7.0 was never published either - a decision is needed
-  there first; see `docs/HANDOFF.md` of the tk_hebrew_fix repo).
-- When it is published: add `htk.fix_shortcuts(root)` once after the window is created (hebrew_ui / y-mt-dna-analyzer.py),
-  and build. Nothing else changes.
+## מקלדת עברית והדבקה של טקסט ענק (22/12/2026) - במאגר, עוד לא בגרסה רשמית
+**בקשת המשתמש:** שאי אפשר יהיה להדביק בטעות טקסט של מאות עמודים ולתקוע את התוכנה; ושהקיצורים יעבדו גם במקלדת עברית.
+
+- **מקלדת עברית:** `htk.fix_shortcuts(root)` מיד אחרי יצירת החלון ב-`main()` (לא ב-`hebrew_ui.install()`, שרץ לפני שיש
+  חלון; החלפת שפה פותחת חלון חדש, וגם הוא צריך את הקריאה). דורש `tk-hebrew-fix>=0.8`.
+- **גבולות ההדבקה** כתובים רק ב-`input_limits.py`, משותף למחשב ולאנדרואיד: חיפוש 2,000 תווים, ווריאנטים של Y 100,000,
+  מוטציות / רצף mtDNA ‏20,000, טווחים 500. במחשב: `hebrew_ui.limit_paste`. באנדרואיד: `limitInput` ב-`MainActivity.kt`.
+  **כל שדה הקלדה חדש צריך לקבל גבול.**
+- **הטקסט נדחה כולו ולא נחתך** (לא לשנות): רשימת מוטציות או רצף שנחתכו באמצע היו נותנים תוצאה שגויה בלי שיודעים.
+- חלון המוטציות של mtDNA מכניס לבד רשימה שנמצאת בלוח; גם שם טקסט ארוך מדי לא נכנס.
+- טקסט רגיל שהודבק כמוטציות: עד 20 הערות "לא מובן" ועוד שורת סיכום, ולא אלפי שורות.
+- **רצף מודבק מיושר ברקע** (`ui_wait`), ובינתיים אי אפשר לפתוח קובץ או להחליף שפה (`progress_bar.busy`).
+
+**מדידות של קלוד (לינוקס, Tk 8.6):** חלון טקסט עם מיליון תווים קפא 42 שניות אחרי הקלדת תו אחד; עם 100,000 - 0.4 שנייה.
+רצף mtDNA מלא: כ-60 שניות של חישוב, שקודם רצו בחלון עצמו; עכשיו הקפיאה הארוכה ביותר בדרך הייתה 2 שניות.
+**בדיקה:** `tests/paste_limit_test.py` (רץ גם בבנייה של ווינדוס). קוד ה-Kotlin הודר בלי שגיאות, אבל **לא נבדק עוד במכשיר או באמולטור**.
+
+**פתוח:** לזרז את היישור של רצף מודבק מלא (`align_semiglobal` - זמן וזיכרון לפי ריבוע האורך, כ-280MB לרצף מלא). קובץ FASTA מלא
+הולך בדרך אחרת ומהירה (`process_fasta`). לא שונה עכשיו, כי שינוי בשיטה עלול לשנות תוצאות וצריך השוואה.
 
 ## Done
 - 1.2.0 (2026-12-06): first public version - Windows, Linux, Mac. 1.2.1: Android (Jewish lineages tab, mtDNA search).

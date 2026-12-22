@@ -34,6 +34,14 @@ The current state of the project and the open items: `docs/STATUS.md`.
   from that site. "Provisional Kohen cluster" is now "a branch with Kohanim, not yet defined as a Kohen branch" (orange, not green).
 - The table is optional: without it the Y search answers exactly as before.
 - Results did not change (`tests/results_check.py`): the change is only in the "Search the tree" tab.
+- **Copy, paste, cut and select-all (Ctrl+C / V / X / A) also work when the keyboard is in Hebrew** (computer;
+  needs tk-hebrew-fix 0.8 or newer).
+- **Pasting a huge text by mistake no longer freezes the program** (computer and Android): a text that is too long for the
+  field is refused, with a message. It is never cut, because a cut list or sequence would give a wrong result. Limits:
+  search 2,000 characters, Y-DNA SNPs 100,000, mtDNA mutations or a sequence 20,000 (a full sequence fits), ranges 500.
+- A pasted mtDNA sequence is aligned in the background, so the window keeps responding (a full sequence takes about a
+  minute). The result is the same.
+- Ordinary text pasted as mtDNA mutations: up to 20 "not understood" notes and one line with the number of the rest.
 
 ## 1.2.3 (2026-12-08)
 - Android: on first open, the device language (like the computer). Menus and line tabs fit the screen width.

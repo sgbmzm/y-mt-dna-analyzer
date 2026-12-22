@@ -52,6 +52,8 @@ def main(keep=None):
     L = app_lang.L
 
     root = tk.Tk()
+    import hebrew_ui
+    hebrew_ui.htk.fix_shortcuts(root)  # Ctrl+C / V / X / A גם כשהמקלדת בעברית. לכל חלון ראשי (החלפת שפה פותחת חלון חדש)
     import ui_style
     ui_style.apply(root)  # עיצוב אחד לכל החלונות
     if he:
@@ -104,7 +106,6 @@ def main(keep=None):
     update_action = tk.Button(update_bar)
     update_close = tk.Button(update_bar, text="✕", relief="flat", bg="#e3f2fd", command=lambda: update_bar.pack_forget())
 
-    import hebrew_ui
     notice = hebrew_ui.DisplayVar(root)
     notice.set(L("Use this software at your own risk. The developer is not responsible for the results.",
                  "השימוש בתוכנה הוא באחריות המשתמש בלבד. מפתח התוכנה אינו אחראי לתוצאות הניתוח."))
@@ -834,6 +835,7 @@ def main(keep=None):
         row2 = tk.Frame(box)
         row2.pack(anchor=anchor, pady=(6, 0))
         entry = hebrew_ui.entry(tk.Entry(row2, width=34, font=(ui_style.FONT, 12)), he)
+        hebrew_ui.limit_paste(entry, "search", he)
         entry.pack(side=side, padx=4)
         hints = {"y": L("A mutation, a position or a branch, for example: Y3088 · J-FT245638 · J-L283",
                         "מוטציה, מיקום או ענף, למשל: Y3088 · J-FT245638 · J-L283"),
@@ -1093,6 +1095,8 @@ def main(keep=None):
             mt("toggle_experts")()
 
         def typed():
+            if status.flow:  # באמצע קריאת קובץ או יישור של רצף
+                return
             notebook.select(f_mt)
             mt("manual_input")()
 

@@ -186,6 +186,20 @@ class MainActivity : Activity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
+    /** הדבקה (או הקלדה) שתעבור את הגבול נדחית כולה, עם הודעה. הגבולות וההודעה: input_limits.py, כמו במחשב */
+    private fun limitInput(edit: EditText, kind: String) {
+        val limits = Python.getInstance().getModule("input_limits")
+        val max = limits.callAttr("limit", kind).toInt()
+        edit.filters = arrayOf<android.text.InputFilter>(android.text.InputFilter { _, start, end, dest, dstart, dend ->
+            val total = dest.length - (dend - dstart) + (end - start)
+            if (total <= max) null
+            else {
+                Toast.makeText(this, limits.callAttr("message", kind, total, he).toString(), Toast.LENGTH_LONG).show()
+                dest.subSequence(dstart, dend)  // מה שהיה שם קודם נשאר
+            }
+        })
+    }
+
     private fun elapsedText(start: Long): String {
         val seconds = (android.os.SystemClock.elapsedRealtime() - start) / 1000L
         val clock = String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
@@ -1189,6 +1203,7 @@ class MainActivity : Activity() {
             val edit = EditText(this@MainActivity).apply {
                 minLines = 3; gravity = Gravity.TOP; textDirection = View.TEXT_DIRECTION_LTR; hint = "M172+, L24+"
             }
+            limitInput(edit, "snps")
             AlertDialog.Builder(this@MainActivity)
                 .setTitle(t("Positive SNPs", "ווריאנטים חיוביים"))
                 .setMessage(t("Positive SNPs, separated by commas or spaces. A minus (-) marks a negative SNP.",
@@ -1388,6 +1403,7 @@ class MainActivity : Activity() {
                          "מוטציות ביחס ל-rCRS, לדוגמה 73G 263G 16519C - או הדבק רצף DNA.")
             })
             val edit = EditText(this@MainActivity).apply { minLines = 3; gravity = Gravity.TOP; textDirection = View.TEXT_DIRECTION_LTR }
+            limitInput(edit, "mutations")
             box.addView(edit)
             box.addView(TextView(this@MainActivity).apply {
                 text = t("What was tested? (this changes the result a lot)", "מה נבדק? (זה משנה מאוד את התוצאה)")
@@ -1408,6 +1424,7 @@ class MainActivity : Activity() {
                 hint = "16024-16383, 57-372"; textDirection = View.TEXT_DIRECTION_LTR; isSingleLine = true
                 setOnFocusChangeListener { _, focused -> if (focused) group.check(102) }
             }
+            limitInput(ranges, "ranges")
             box.addView(ranges)
             val presets = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
             for ((name, value) in listOf("HVR1" to "16024-16383", "HVR2" to "57-372", "HVR1+HVR2" to "16024-16383,57-372",
@@ -1562,6 +1579,7 @@ class MainActivity : Activity() {
                 isSingleLine = true; textDirection = View.TEXT_DIRECTION_LTR; setText(query)
                 imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             }
+            limitInput(edit, "search")
             box.addView(edit)
             val hint = note("", 12f)
             box.addView(hint)

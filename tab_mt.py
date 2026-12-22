@@ -39,6 +39,7 @@ import app_lang  # noqa: E402
 import hebrew_ui  # noqa: E402
 import tk_hebrew_fix as htk  # noqa: E402
 import help_window  # noqa: E402
+import input_limits  # noqa: E402
 SETTINGS_FILE = app_lang.SETTINGS_FILE
 
 
@@ -345,9 +346,12 @@ def run_gui(state=None, parent=None, on_result=None):
             "או הדבק רצף DNA (למשל קריאת סנגר). המיקום והכיוון שלו נמצאים אוטומטית\n"
             "(גם הפוך ומעגלי). בלי נתוני איכות, כל בסיס ברצף המודבק נלקח בחשבון.")).pack(padx=10, pady=5)
         t = tk.Text(win, width=90, height=8, wrap="word")
+        hebrew_ui.limit_paste(t, "mutations", he)
         t.pack(padx=10, pady=5)
-        try:
-            t.insert("1.0", root.clipboard_get() if re.search(r"\d{2,5}[ACGT]", root.clipboard_get()) else "")
+        try:  # רשימת מוטציות שכבר בלוח נכנסת לבד. טקסט ארוך מדי לא נכנס (כנראה הועתק משהו אחר)
+            copied = root.clipboard_get()
+            if not input_limits.too_long("mutations", len(copied)) and re.search(r"\d{2,5}[ACGT]", copied):
+                t.insert("1.0", copied)
         except Exception:
             pass
 
@@ -368,6 +372,7 @@ def run_gui(state=None, parent=None, on_result=None):
                                      "הטווחים האלה (בתוכם, מיקום שלא ברשימה זהה ל-rCRS):"),
                        variable=mode, value="ranges").pack(side="left")
         ranges_entry = hebrew_ui.entry(tk.Entry(row_r, width=24), he)
+        hebrew_ui.limit_paste(ranges_entry, "ranges", he)
         ranges_entry.pack(side="left", padx=4)
         presets = tk.Frame(cov)
         presets.pack(anchor="w", padx=24, pady=2)
@@ -388,7 +393,12 @@ def run_gui(state=None, parent=None, on_result=None):
             try:
                 if looks_like_sequence(text):
                     seq = re.sub(r"[\s-]+", "", text).upper()
-                    sample = process_sanger([("pasted sequence", seq, [40] * len(seq))], g["rcrs"], "pasted", source="pasted sequence")
+                    import ui_wait  # היישור של רצף מלא לוקח כדקה: ברקע, והחלון ממשיך להגיב
+                    progress_bar.work(L("Aligning the sequence (a full sequence takes about a minute) ...",
+                                        "מיישר את הרצף (רצף מלא לוקח בערך דקה) ..."))
+                    with progress_bar.busy():  # בינתיים אי אפשר לפתוח קובץ אחר או להחליף שפה
+                        sample = ui_wait.run(root, process_sanger, [("pasted sequence", seq, [40] * len(seq))], g["rcrs"],
+                                             "pasted", source="pasted sequence")
                     label = L("Pasted sequence", "רצף מודבק")
                 else:
                     sample = parse_mutation_list(text, g["rcrs"], coverage=coverage)
@@ -398,6 +408,7 @@ def run_gui(state=None, parent=None, on_result=None):
             except Exception:
                 ui_parts.report_failure("mtDNA", "Could not read the mutation list.", "לא הצלחתי לקרוא את רשימת המוטציות.",
                                         traceback.format_exc())
+                progress_bar.fail(L("Failed reading the input", "קריאת הקלט נכשלה"), "mt")
                 return
             if g.get("on_typed"):  # קלט חדש: התוצאה של Y מהקובץ הקודם (אולי של אדם אחר) נמחקת
                 g["on_typed"]()
@@ -543,8 +554,12 @@ def run_gui(state=None, parent=None, on_result=None):
 
     def paste():
         try:
+            copied = root.clipboard_get().strip()
+            if input_limits.too_long("search", len(copied)):
+                messagebox.showwarning(L("Paste", "הדבקה"), input_limits.message("search", len(copied), he), parent=root)
+                return
             entry_search.delete(0, "end")
-            entry_search.insert(0, root.clipboard_get().strip())
+            entry_search.insert(0, copied)
         except Exception:
             pass
 
@@ -692,6 +707,7 @@ def run_gui(state=None, parent=None, on_result=None):
     search = tk.LabelFrame(left, text=L("Check: haplogroup / position / mutation", "בדיקה: הפלוגרופ / מיקום / מוטציה"))
     search.pack(fill="x", pady=8)
     entry_search = hebrew_ui.entry(tk.Entry(search, width=22), he)
+    hebrew_ui.limit_paste(entry_search, "search", he)
     entry_search.pack(padx=5, pady=3)
     entry_search.bind("<Return>", lambda e: check_search())
     row = tk.Frame(search)

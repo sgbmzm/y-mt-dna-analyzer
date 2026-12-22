@@ -672,6 +672,7 @@ def parse_mutation_list(text, rcrs, name="manual", coverage="listed"):
     s = Sample(name, "manual mutation list", rcrs)
     s.full = False
     ins = {}
+    unknown = 0
     for tok in re.split(r"[\s,;]+", text.strip()):
         tok = tok.strip().upper()
         if not tok:
@@ -701,7 +702,12 @@ def parse_mutation_list(text, rcrs, name="manual", coverage="listed"):
                 else:  # הטרופלסמיה בקוד IUPAC - לא בטוח, לכן לא משתמשים במיקום
                     s.notes.append(T(f"{tok}: heteroplasmy (IUPAC) - ignored", f"{tok}: הטרופלסמיה (IUPAC) - לא בשימוש"))
             continue
-        s.notes.append(T(f"'{tok}' not understood - ignored", f"'{tok}' לא מובן - לא בשימוש"))
+        unknown += 1
+        if unknown <= 20:  # הודבק טקסט רגיל: לא אלפי שורות של הערות (הן גם מאטות את החלון)
+            s.notes.append(T(f"'{tok}' not understood - ignored", f"'{tok}' לא מובן - לא בשימוש"))
+    if unknown > 20:
+        s.notes.append(T(f"... and {unknown - 20:,} more items that were not understood - ignored",
+                         f"... ועוד {unknown - 20:,} פריטים לא מובנים - לא בשימוש"))
     for p, d in ins.items():
         s.insertions.append((p, "".join(d[k] for k in sorted(d))))
     return apply_coverage(s, coverage)

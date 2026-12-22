@@ -90,7 +90,7 @@ jobs:
     - name: Install mtda common dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install platformdirs yclade networkx "tk-hebrew-fix>=0.5.2" certifi
+        pip install platformdirs yclade networkx "tk-hebrew-fix>=0.8" certifi
 
     - name: Install pillow and pyinstaller
       run: |
@@ -122,6 +122,11 @@ jobs:
       env:
         CRAM_NETWORK_TEST: "1"
       run: python tests/cram_plus_smoke.py
+
+    # הדבקה של טקסט ענק נדחית, וקיצורי המקלדת פועלים גם במקלדת עברית (צריך חלון, ולכן בווינדוס בלבד)
+    - name: Paste limit and keyboard shortcuts test
+      if: runner.os == 'Windows'
+      run: python tests/paste_limit_test.py
 
     # ---- Mac: אפליקציה רגילה (.app) ----
     - name: Build Mac app

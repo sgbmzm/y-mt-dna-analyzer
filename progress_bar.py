@@ -7,6 +7,7 @@
 # ניקוי קובץ, ניקוי רפרנס, בדיקת ווריאנט, קובץ נפרד לקו אחד - מעדכנים את השורה מיד,
 # וכשהקו האימהי והקו האבהי באים ממקורות שונים מופיעה אזהרה לבדוק שזה אותו אדם.
 # כשאין פס (כל חלק של התוכנה לבד) - הקריאות לא עושות כלום
+import contextlib
 import tkinter as tk
 from tkinter import ttk
 
@@ -175,6 +176,19 @@ def work(text, value=None, maximum=None):
         panel.say(text, value, maximum)
         panel.winfo_toplevel().update()
     _safe(go)
+
+
+@contextlib.contextmanager
+def busy():
+    """בזמן חישוב ארוך ברקע שלא התחיל מפתיחת קובץ: אי אפשר להתחיל פעולה אחרת (כמו באמצע פתיחת קובץ)"""
+    before = panel.flow if panel is not None else False
+    if panel is not None:
+        panel.flow = True
+    try:
+        yield
+    finally:
+        if panel is not None:
+            panel.flow = before
 
 
 def note(text, color="gray25"):

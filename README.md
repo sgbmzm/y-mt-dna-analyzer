@@ -78,13 +78,14 @@ All versions: [Releases](https://github.com/sgbmzm/y-mt-dna-analyzer/releases). 
 | `tab_y.py` + `yda_core.py` | Y-DNA: window + logic |
 | `tab_mt.py` + `mtda_core.py` | mtDNA: window + logic |
 | `app_lang.py` | the display language (English / Hebrew) |
-| `hebrew_ui.py` | Hebrew display: every text shown on screen goes through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) (`pip install tk-hebrew-fix`, version 0.5.2 or newer) |
+| `hebrew_ui.py` | Hebrew display: every text shown on screen goes through [tk_hebrew_fix](https://github.com/sgbmzm/tk_hebrew_fix) (`pip install tk-hebrew-fix`, version 0.8 or newer) |
+| `input_limits.py` | the longest text that each typing field accepts (shared with Android) |
 | `app_version.py` | the program version |
 | `android/` | the Android app (the same two cores, through Chaquopy) |
 | `required_files/` | the small data files |
 
 To run the python code (recommended through https://thonny.org/): download all the files above, keep them in one folder,
-and install the libraries: `pip install tk-hebrew-fix yclade networkx platformdirs`
+and install the libraries: `pip install --upgrade tk-hebrew-fix yclade networkx platformdirs`
 (in Thonny: Tools -> Manage packages). `tk-hebrew-fix` (Hebrew display) is needed for the whole program; the other three for the Y part.
 
 The large data files are not kept in the code. They are in the release

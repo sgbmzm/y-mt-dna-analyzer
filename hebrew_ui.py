@@ -1,5 +1,5 @@
 # עברית בממשק: כל טקסט שמוצג על המסך עובר דרך המודול tk_hebrew_fix
-# (https://github.com/sgbmzm/tk_hebrew_fix). מותקן כחבילה: pip install tk-hebrew-fix (גרסה 0.5.2 ומעלה).
+# (https://github.com/sgbmzm/tk_hebrew_fix). מותקן כחבילה: pip install tk-hebrew-fix (גרסה 0.8 ומעלה).
 #
 # install() נקרא פעם אחת בתחילת התוכנה, לפני שנבנה החלון. מאז:
 #   - טקסט של תוויות, כפתורים, תפריטים, לשוניות וטבלאות  -> htk.prepare (פעם אחת בדיוק)
@@ -16,13 +16,17 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import commondialog, messagebox, ttk
 
+import input_limits
+
 try:
     import tk_hebrew_fix as htk
-except ImportError:  # החבילה לא מותקנת (הרצה מהקוד)
+    if not hasattr(htk, "fix_shortcuts"):
+        raise ImportError("tk-hebrew-fix is older than 0.8")
+except ImportError:  # החבילה לא מותקנת, או ישנה מדי (הרצה מהקוד)
     import sys
-    _msg = ("This program needs the Python package tk-hebrew-fix (Hebrew display).\n\n"
+    _msg = ("This program needs the Python package tk-hebrew-fix, version 0.8 or newer (Hebrew display).\n\n"
             "In Thonny: Tools -> Manage packages -> install:  tk-hebrew-fix\n"
-            "(or in a terminal:  pip install tk-hebrew-fix)\n\n"
+            "(or in a terminal:  pip install --upgrade tk-hebrew-fix)\n\n"
             "Then close and reopen the program.")
     try:
         from tkinter import messagebox as _mb
@@ -205,6 +209,41 @@ def entry(widget, he):
     """שדה הקלדה. בעברית (בווינדוס): הקלדה מעורבת מוצגת נכון. את הערך קוראים עם htk.entry_get"""
     if he:
         htk.fix_entry(widget)
+    return widget
+
+
+def limit_paste(widget, kind, he):
+    """שדה הקלדה או חלון טקסט: הדבקה שתעבור את הגבול (input_limits) נדחית כולה, עם הודעה, לפני שהיא נכנסת לשדה.
+    תופס כל דרך הדבקה של Tk: Ctrl+V (גם במקלדת עברית), Shift+Insert, ובלינוקס גם הכפתור האמצעי של העכבר"""
+    is_text = isinstance(widget, tk.Text)
+
+    def now():
+        """כמה תווים יש בשדה, וכמה מהם מסומנים (ההדבקה מחליפה אותם)"""
+        if is_text:
+            total = widget.count("1.0", "end-1c", "chars")
+            chosen = widget.count("sel.first", "sel.last", "chars") if widget.tag_ranges("sel") else 0
+            number = lambda x: (x[0] if isinstance(x, tuple) else x) or 0  # פייתון 3.13 מחזיר מספר, וקודם tuple
+            return number(total), number(chosen)
+        chosen = widget.index("sel.last") - widget.index("sel.first") if widget.selection_present() else 0
+        return len(widget.get()), chosen
+
+    def check(selection):
+        def handler(_event):
+            try:
+                new = len(widget.selection_get(selection=selection))
+            except tk.TclError:  # אין טקסט בלוח - Tk מטפל בזה כרגיל
+                return None
+            total, chosen = now()
+            # בלינוקס Tk מחליף את המסומן רק בחלק מהמקרים. ההפרש זניח לעומת הגבול
+            if not input_limits.too_long(kind, total - chosen + new):
+                return None
+            messagebox.showwarning("הדבקה" if he else "Paste", input_limits.message(kind, total - chosen + new, he),
+                                   parent=widget.winfo_toplevel())
+            return "break"
+        return handler
+
+    widget.bind("<<Paste>>", check("CLIPBOARD"))
+    widget.bind("<<PasteSelection>>", check("PRIMARY"))
     return widget
 
 
