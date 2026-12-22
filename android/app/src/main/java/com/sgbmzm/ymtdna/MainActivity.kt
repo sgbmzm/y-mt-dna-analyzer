@@ -1635,7 +1635,8 @@ class MainActivity : Activity() {
                 val end = sb.length
                 fun span(o: Any) = sb.setSpan(o, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 when {
-                    row.startsWith("■") || " מגדירה את הענף " in row || " defines the branch " in row ->
+                    row.startsWith("■") || (!row.startsWith("✓") && !row.startsWith("?") &&
+                        (" מגדירה את הענף " in row || " defines the branch " in row)) ->
                         { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(blue)); span(RelativeSizeSpan(1.1f)) }
                     row.startsWith("✓") || row.startsWith("בקובץ שלך: ✓") || row.startsWith("In your file: ✓") ->
                         { span(StyleSpan(Typeface.BOLD)); span(ForegroundColorSpan(green)) }

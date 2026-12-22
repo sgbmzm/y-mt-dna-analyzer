@@ -3645,11 +3645,7 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
             lines.append(T("Link to your branch: ", "הקשר לענף שלך: ") + rel)
     if approx:
         lines.append("")
-        lines.append(T("This location is approximate: the mutation itself is not on the YFull tree, and what is shown "
-                       "is the nearest branch above it. A Jewish group is reported only when that branch is already "
-                       "inside it.",
-                       "המיקום הזה משוער: המוטציה עצמה אינה בעץ של YFull, ומה שמוצג הוא הענף הקרוב מעליה. "
-                       "קבוצה יהודית מדווחת רק כאשר הענף הזה כבר נמצא בתוכה."))
+        lines.append(T("The location is approximate.", "המיקום משוער."))
     if approx or used_openy:
         lines.append(openy_credit())
     return "\n".join(lines), links, state

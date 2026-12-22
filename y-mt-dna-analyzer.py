@@ -881,7 +881,8 @@ def main(keep=None):
             font = tkfont.Font(font=(ui_style.FONT, 11))
             width = max(300, result.winfo_width() - 40)
             for line in text.split("\n"):
-                tags = ("head",) if line.startswith("■") or " מגדירה את הענף " in line or " defines the branch " in line else \
+                tags = ("head",) if line.startswith("■") or (not line.startswith(("✓", "?")) and (
+                    " מגדירה את הענף " in line or " defines the branch " in line)) else \
                     ("good",) if line.startswith(("✓", "בקובץ שלך: ✓", "In your file: ✓")) else \
                     ("maybe",) if line.startswith(("?", "בקובץ שלך: ✗", "In your file: ✗")) else \
                     ("toggle",) if line.startswith("▸") else ("path",) if line.startswith("  ›") else \
