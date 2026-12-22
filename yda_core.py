@@ -3427,6 +3427,10 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
     q = query.strip().upper()[:40]
     if not q or t is None:
         return T("The Y-DNA tree is not loaded yet.", "העץ של Y-DNA עדיין לא נטען."), [], state
+    # שם של ענף כמו שכותבים אותו ב-FTDNA (J-FTF8525, J1-ZS222), שאינו שם של ענף ב-YFull: מחפשים את המוטציה שעל שמה הוא נקרא
+    branch_name = re.match(r"^[A-Z][0-9A-Z]{0,14}-([A-Z]+[0-9][0-9A-Z.]*)$", q)
+    if branch_name and q not in t.graph:
+        q = branch_name.group(1)
     snp_to_clades = _snp_to_clades_cache.get(id(t))
     if snp_to_clades is None:
         snp_to_clades = {}
