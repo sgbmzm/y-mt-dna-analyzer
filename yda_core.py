@@ -3556,7 +3556,15 @@ def y_search_lookup(t, query, build="hg38", ref=None, lift=None, hg19_to_hg38=No
         if snp and shown != snp:  # השם הראשי ב-YFull, בשורה משלו (כדי שהעברית והאנגלית לא יתערבבו)
             lines.append(T(f"(also called {snp})", f"(נקראת גם: {snp})"))
         age = t.clade_age_infos.get(clade)
-        if age:
+        if age and approx and approx["levels"]:
+            # הגיל הוא של הענף שמעל, ולא של המוטציה שחיפשו: הענף שלה צעיר יותר, ואין לו גיל ב-YFull
+            lines.append(T(f"The age of {clade} (not of {shown_name}): formed about {age.formed:,} years ago; "
+                           f"common ancestor about {age.most_recent_common_ancestor:,} years ago",
+                           f"הגיל של {clade} (לא של {shown_name}): נוצר לפני כ־{age.formed:,} שנה; "
+                           f"אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
+            lines.append(T(f"The branch of {shown_name} is below it, so it is not older, and may be much younger.",
+                           f"הענף של {shown_name} נמצא מתחתיו, ולכן אינו עתיק ממנו, וייתכן שהוא צעיר בהרבה."))
+        elif age:
             lines.append(T(f"Formed about {age.formed:,} years ago; common ancestor about {age.most_recent_common_ancestor:,} years ago",
                            f"נוצר לפני כ־{age.formed:,} שנה; אב משותף לפני כ־{age.most_recent_common_ancestor:,} שנה"))
         # העץ של FTDNA מפצל ענפים עמוק יותר מהעץ של YFull: מה יש מתחת לענף הזה בעץ המאוחד (שורת מידע בלבד)
@@ -3645,6 +3653,8 @@ def y_search_groups(t, state, ab_data, ab_ok, kl_rows):
             lines += [T("✓ This mutation defines a Kohen / Levite cluster (on the FTDNA tree):",
                         "✓ לפי העץ של FTDNA, המוטציה הזו מגדירה אשכול של כוהנים / לוויים:"),
                       "   " + ", ".join(kl_name(r) for r in own)]
+            lines += [T(f"   Common ancestor of the cluster: about {r['tmrca']} years ago (according to Leveitavotam)",
+                        f"   אב משותף של האשכול: לפני כ־{r['tmrca']} שנה, לפי 'לבית אבותם'") for r in own if r.get("tmrca")]
             links.append((T("Open Leveitavotam", "פתח את 'לבית אבותם'"), KL_SITE))
     start = len(lines)
     for i, clade in enumerate(clades[:3]):

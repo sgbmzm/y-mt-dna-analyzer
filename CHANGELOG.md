@@ -18,6 +18,8 @@ The current state of the project and the open items: `docs/STATUS.md`.
   [Open Y](https://ysnp.info) - a merge of the public trees of FTDNA, YFull and TheYTree (`openy_bridge.tsv.gz`,
   `additions/build_openy_bridge.py`); the program does not access any company's site. The table is rebuilt with every
   update of the YFull tree, because it depends on the tree version.
+- The age shown is marked as the age of the branch above, not of the mutation; for a Kohen cluster defined by the mutation,
+  the age from Leveitavotam is shown too.
 - The answer says plainly that such a location is approximate. A Jewish group or a Kohen / Levite branch is reported
   only when the branch above is already inside it; when the group is below that branch, nothing is claimed.
   A mutation that itself defines a Kohen cluster on the FTDNA tree is recognized as before.
